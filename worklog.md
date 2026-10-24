@@ -3740,3 +3740,24 @@ Stage Summary:
 - En el navbar de desktop (h-12=48px), el logo mide 57×30px (altura 30px, deja 9px de padding vertical). En el drawer móvil, 50×26px.
 - Se eliminó la etiqueta de texto "LEMCORP" redundante del navbar (desktop y móvil) porque el wordmark ya está dentro del logo.
 - Bonus: se corrigió un bug CSS preexistente (`var(--muted-foreground/10)` inválido) que impedía que `bun run dev` (Turbopack) compilara la página — ahora usa `color-mix()` estándar.
+
+---
+Task ID: INTRO-NO-CDN
+Agent: general-purpose (main)
+Task: Eliminar el script de Tailwind CDN del public/intro.html que generaba un warning de "should not be used in production" en consola.
+
+Work Log:
+- Identificado el problema: `public/intro.html` línea 6 cargaba `<script src="https://cdn.tailwindcss.com"></script>` (Tailwind Play CDN). Este CDN está pensado solo para desarrollo/prototipado y genera el warning en consola: "cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI".
+- Verificado que el CDN NO se usaba en absoluto: grep de todas las clases `class="..."` en intro.html mostró solo 3 clases custom (`crosshair-node`, `hw-dash`, `log-char`), todas definidas en el propio bloque `<style>` del archivo. No había ninguna clase utilitaria de Tailwind. El CDN era peso muerto.
+- Eliminada la línea `<script src="https://cdn.tailwindcss.com"></script>` del `<head>` del intro.html.
+- Verificación con Agent Browser:
+  * `curl http://localhost:3000/intro.html` → HTTP 200 ✓
+  * Título de página: "LEMCORP LOGISTICS — Intro Animation" ✓
+  * `document.querySelector('#main-svg')` → encontrado, viewBox="0 0 1000 580" ✓ (la animación SVG sigue intacta)
+  * `agent-browser console` → **vacío**, sin warnings ✓ (antes mostraba "cdn.tailwindcss.com should not be used in production")
+  * `grep -c "cdn.tailwindcss.com" public/intro.html` → 0 referencias ✓
+
+Stage Summary:
+- El intro.html ya no carga el Tailwind Play CDN. Esto resuelve el warning de producción en consola y elimina una petición HTTP externa innecesaria (~300KB) en cada carga de la intro.
+- La animación de intro funciona idéntica — no había dependencia real del CDN porque no se usaban clases utilitarias de Tailwind, solo CSS custom en el propio `<style>` del archivo.
+- En producción (Vercel), el Next.js app usa Tailwind propio vía PostCSS (configuración estándar), y el intro.html ahora es 100% autónomo (HTML + CSS + SVG + JS inline, sin dependencias externas).
