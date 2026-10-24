@@ -134,10 +134,9 @@ export function Navbar() {
       style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       <div className="flex h-12 items-center gap-1 px-4 lg:px-6">
-        {/* Logo LEMCORP + nombre */}
-        <Link href="/" className="press flex shrink-0 items-center gap-2">
-          <LemcorpLogo size={22} className="text-foreground" />
-          <span className="text-[15px] font-semibold tracking-tight text-foreground">LEMCORP</span>
+        {/* Logo LEMCORP LOGISTICS (carretera + wordmark) */}
+        <Link href="/" className="press flex shrink-0 items-center" aria-label="LEMCORP LOGISTICS — Inicio">
+          <LemcorpLogo size={30} className="text-foreground" />
         </Link>
 
         <div className="mx-1 h-7 w-px bg-border" />
@@ -308,9 +307,8 @@ export function Navbar() {
           <div className="fixed inset-0 z-[90] bg-black/40 backdrop-blur-sm anim-overlay-in lg:hidden" onClick={() => setDrawerOpen(false)} />
           <aside className="fixed left-0 top-0 z-[100] flex h-full w-[300px] max-w-[85vw] flex-col border-r border-border bg-card shadow-2xl anim-drawer-in lg:hidden" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
             <div className="flex items-center justify-between border-b border-border px-4 py-3.5">
-              <div className="flex items-center gap-2">
-                <LemcorpLogo size={20} className="text-foreground" />
-                <span className="text-[15px] font-semibold tracking-tight text-foreground">LEMCORP</span>
+              <div className="flex items-center">
+                <LemcorpLogo size={26} className="text-foreground" />
               </div>
               <button onClick={() => setDrawerOpen(false)} className="press flex h-9 w-9 items-center justify-center text-muted-foreground hover:text-foreground" aria-label="Cerrar menú">
                 <X className="h-5 w-5" strokeWidth={1.5} />

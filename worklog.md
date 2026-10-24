@@ -3697,3 +3697,46 @@ Stage Summary:
 - La barra de acciones es sticky bottom, así que el operador siempre ve Guardar/Exportar/Descartar incluso cuando la lista de capturas es larga.
 - En móvil todo se apila en 1 columna (input primero, configuración después) manteniendo el flujo natural de pistoleo.
 - Toda la lógica crítica de pistoleo (Web Audio beep, 3 niveles de validación de duplicados, edición inline de filas, modales de preview/duplicados, exportar Excel, paginación) 100% preservada y funcional.
+
+---
+Task ID: LEMCORP-LOGO-INTRO
+Agent: general-purpose (main)
+Task: Reemplazar el logo "cuadrado" (cuadrícula 3x3 con centro relleno) por el logo real de LEMCORP de la intro, con fondo transparente.
+
+Work Log:
+- Identificado el "cuadrado": el componente `src/components/lem/lemcorp-logo.tsx` renderizaba un SVG de cuadrícula 3x3 con el centro relleno (9 rectángulos). Este era el logo cuadrado que el usuario quería reemplazar.
+- Analizado `public/intro.html` (958 líneas) para extraer el logo estático de LEMCORP LOGISTICS. El logo de la intro se compone de:
+  * FASE 2 — Carretera en perspectiva: 3 bordes grises (#B8C2CC: curb-outer, curb-tail, curb-inner-tuck) + asfalto azul (#003882) + 7 líneas blancas discontinuas.
+  * FASE 3 — Wordmark "LEMCORP": L E M en azul corporativo (#003882, las barras diagonales de la M usaban acentos rojos en la intro que quedaban cubiertos por el azul en el estado final) + C O R P en rojo corporativo (#D11218) con halo blanco (stencil stroke 10 + fill sin stroke).
+  * FASE 4 — Submarca "LOGISTICS": 9 letras (L O G I S T I C S) en negro industrial (#0A0A0A) con halo blanco (stencil stroke 7 + fill sin stroke).
+- Excluidos los elementos solo-animación: guías arquitectónicas (blueprint), trazadores cinéticos rojo/azul, lightstream blanco, wide-lane-cut, sheen óptico final, máscaras/clipPaths.
+- Calculado el bounding box del contenido: x[72, 942], y[66, 512] → viewBox="60 55 890 465" (ratio 1.914:1) para ajustar el logo sin espacio vacío excesivo.
+- Reescrito `src/components/lem/lemcorp-logo.tsx`:
+  * `size` prop ahora representa la ALTURA en px; el ancho se calcula con `Math.round(size * 890/465)`.
+  * SVG con `viewBox="60 55 890 465"`, `role="img"`, `aria-label="LEMCORP LOGISTICS"`.
+  * 42 paths totales: 11 (carretera) + 5 (LEM azul) + 8 (CORP rojo con halo, 4 letras × 2 capas) + 18 (LOGISTICS negro con halo, 9 letras × 2 capas).
+  * Fondo 100% transparente (sin rect de fondo, sin bg).
+  * Colores corporativos exactos de la intro: #B8C2CC (gris), #003882 (azul), #D11218 (rojo), #FFFFFF (blanco), #0A0A0A (negro).
+- Actualizado `src/components/lem/navbar.tsx`:
+  * Desktop (línea 137-140): reemplazado `<LemcorpLogo size={22}> + <span>LEMCORP</span>` por `<LemcorpLogo size={30}>` solo. Eliminada la etiqueta de texto "LEMCORP" redundante (el logo ya contiene el wordmark completo). Añadido `aria-label="LEMCORP LOGISTICS — Inicio"` al Link.
+  * Mobile drawer (línea 309-312): reemplazado `<LemcorpLogo size={20}> + <span>LEMCORP</span>` por `<LemcorpLogo size={26}>` solo.
+- Corregido un error CSS preexistente que bloqueaba Turbopack dev: `src/app/globals.css` línea 587 tenía `var(--muted-foreground/10)` (sintaxis inválida — no se puede usar el modificador `/opacidad` dentro de `var()`). Reemplazado por `color-mix(in srgb, var(--muted-foreground) 10%, transparent)`. Esto era solo un warning en `bun run build` pero causaba HTTP 500 en `bun run dev` (Turbopack). Limpiado `.next` cache y reiniciado dev server.
+
+Verificación (Agent Browser):
+- Dev server corriendo en puerto 3000 (PID verificado, `ss -tlnp` confirma LISTEN en *:3000).
+- `curl http://localhost:3000/` → HTTP 200 ✓.
+- Título de página: "LEMCORP — LEMCORP Logistics" ✓.
+- DOM check: `document.querySelector('header svg[aria-label="LEMCORP LOGISTICS"]')` → encontrado, width=57 height=30, viewBox="60 55 890 465", 42 paths ✓.
+- DOM check mobile drawer: `document.querySelector('aside svg[aria-label="LEMCORP LOGISTICS"]')` → encontrado, width=50 height=26, 42 paths ✓.
+- `agent-browser errors` → sin errores de página ✓.
+- `agent-browser console` → solo warnings benignos (React DevTools promo, Tailwind CDN warning de intro.html, Fast Refresh logs) ✓.
+- `bun run lint` → 0 errores ✓.
+- Intro overlay (iframe de la animación) descartado clickeando en él para acceder al navbar.
+
+Stage Summary:
+- El "cuadrado" (cuadrícula 3x3) fue reemplazado por el logo completo de la intro de LEMCORP LOGISTICS como SVG vectorial estático y transparente.
+- El logo ahora incluye los 3 elementos icónicos de la marca: carretera en perspectiva azul con líneas blancas, wordmark LEMCORP (LEM azul + CORP rojo con halo blanco), y submarca LOGISTICS (negro con halo blanco).
+- Fondo 100% transparente — se ve correctamente sobre cualquier fondo (card/90 backdrop-blur del navbar, bg-card del drawer).
+- En el navbar de desktop (h-12=48px), el logo mide 57×30px (altura 30px, deja 9px de padding vertical). En el drawer móvil, 50×26px.
+- Se eliminó la etiqueta de texto "LEMCORP" redundante del navbar (desktop y móvil) porque el wordmark ya está dentro del logo.
+- Bonus: se corrigió un bug CSS preexistente (`var(--muted-foreground/10)` inválido) que impedía que `bun run dev` (Turbopack) compilara la página — ahora usa `color-mix()` estándar.
