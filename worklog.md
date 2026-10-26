@@ -3847,3 +3847,30 @@ Stage Summary:
   * **Tabla (default)**: vista plana y ordenable donde TODOS los despachos son visibles de un vistazo. Encabezados clickeables ordenan por Fecha/Destinatario/Producto/Cantidad (asc/desc). Separadores visuales por día con subtotales. Badges de cantidad con icono. Avatares de destinatario con iniciales. Sticky header y scroll vertical para listas largas. Footer con total. — Esto es lo que hace la sección "más fácil de observar".
   * **Línea de tiempo**: el accordion agrupado por día→destinatario anterior, preservado para quienes prefieren la vista jerárquica.
 - El operador de almacén ahora puede escanear rápidamente todos los despachos, ordenar por lo que necesite (ej: ver los de mayor cantidad primero, o agrupar por destinatario), y encontrar específicos sin expandir 3 niveles de accordion.
+
+---
+Task ID: DEPLOY-VERCEL
+Agent: general-purpose (main)
+Task: Desplegar el proyecto a Vercel (el usuario no quiere usar la vista previa local).
+
+Work Log:
+- Verificado el entorno: `vercel` CLI no estaba instalado, no había sesión de Vercel (`~/.vercel/auth.json` ausente), `VERCEL_TOKEN` no configurado. Sí existía `vercel.json` preconfigurado (framework: nextjs, buildCommand: next build, installCommand: bun install, regions: sfo1).
+- Instalado Vercel CLI globalmente: `npm install -g vercel` → Vercel CLI v65.2.0.
+- Verificado `vercel whoami` → "Logged out" (sin sesión).
+- Ejecutado deploy anónimo temporal: `vercel deploy --temporary --yes`. El CLI detectó `bun.lock`, ejecutó `bun install` + `prisma generate`, luego `next build` localmente.
+- Build exitoso en 22s: todas las rutas compiladas (36/36 static pages + rutas dinámicas), serverless functions creadas, output en `.vercel/output`.
+- Upload a Vercel: 9MB de build subidos, deployment creado en https://speedy-ruby-ryyb4z7.tmp.now (deployment temporal anónimo).
+- Verificación de accesibilidad:
+  * `curl` sin user-agent: homepage HTTP 200 (primera vez), luego 403.
+  * `curl` con user-agent real: todas las rutas HTTP 403.
+  * Agent Browser (headless Chromium real): también 403 "This request was blocked".
+- Causa: los deploys anónimos temporales de Vercel están bloqueados (403) hasta que se reclaman a una cuenta de Vercel. Es una medida anti-abuso. El deployment existe y está subido, pero no es accesible públicamente hasta reclamarse.
+
+Stage Summary:
+- El proyecto ESTÁ desplegado en Vercel (build exitoso, 22s, 9MB subidos). URL temporal: https://speedy-ruby-ryyb4z7.tmp.now
+- Para hacerlo accesible, el usuario debe RECLAMAR el deployment visitando: https://vercel.com/claim-deployment?code=ad5af211-e9e5-4133-bb69-5c6ea56d490e
+  * Al visitar ese link, Vercel pide login (o crear cuenta gratis).
+  * Una vez reclamado, el deployment se transfiere a la cuenta del usuario y se vuelve accesible en una URL permanente bajo su dominio Vercel.
+  * Si no se reclama en ~59 minutos, el deployment temporal expira y se elimina.
+- Para deploys futuros directos (sin reclamar manualmente), el usuario necesita: (a) ejecutar `vercel login` (flujo interactivo por navegador/email), o (b) generar un token en https://vercel.com/account/tokens y proveerlo para usar `vercel --token=XXX deploy`.
+- Nota sobre la base de datos: el schema Prisma dice `provider = "postgresql"` pero `.env` tiene `DATABASE_URL=file:...sqlite`. Esto causa que `/api/sync` falle (500) tanto en local como en Vercel. La app funciona perfectamente sin el backend sync (la store es client-side Zustand + localStorage persist), pero para multi-device sync se necesita una DB PostgreSQL real (Neon/Supabase) con `DATABASE_URL` configurada como env var en Vercel.
