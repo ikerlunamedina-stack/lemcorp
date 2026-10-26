@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState, useRef } from "react";
+import { Fragment, useMemo, useState, useRef } from "react";
 import {
   TrendingDown, Trash2, Check, AlertTriangle, Package, Users,
   Send, MapPin, ClipboardPaste, FileSpreadsheet, Save, Sparkles,
   ChevronDown, ChevronRight, User, Loader2, Calendar, FileUp,
-  TrendingUp, Hash, Clock,
+  TrendingUp, Hash, Clock, Table2, ListTree, ArrowUp, ArrowDown, ChevronsUpDown,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { fmtNum } from "@/lib/num";
@@ -62,6 +62,9 @@ export function DespachosView() {
   const [filterToday, setFilterToday] = useState(false);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [expandedTecnico, setExpandedTecnico] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"tabla" | "timeline">("tabla");
+  const [sortKey, setSortKey] = useState<"fecha" | "destinatario" | "producto" | "cantidad">("fecha");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [analizando, setAnalizando] = useState(false);
   const [resultadoIA, setResultadoIA] = useState<{ ok: number; fail: number; fails: string[]; totalUnidades: number; porTecnico: Record<string, number>; porDia: Record<string, number> } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -162,6 +165,25 @@ export function DespachosView() {
     }
     return result;
   }, [porDia]);
+
+  // Lista plana y ordenada para la vista de tabla
+  const sortedDespachos = useMemo(() => {
+    const arr = [...filteredDespachos];
+    arr.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "fecha") cmp = a.fecha - b.fecha;
+      else if (sortKey === "destinatario") cmp = (a.tecnico ?? "").localeCompare(b.tecnico ?? "", "es");
+      else if (sortKey === "producto") cmp = a.producto.localeCompare(b.producto, "es");
+      else if (sortKey === "cantidad") cmp = a.cantidad - b.cantidad;
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+    return arr;
+  }, [filteredDespachos, sortKey, sortDir]);
+
+  const toggleSort = (key: typeof sortKey) => {
+    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(key); setSortDir("desc"); }
+  };
 
   // Stats
   const totalDespachado = despachos.reduce((s, d) => s + d.cantidad, 0);
@@ -318,12 +340,39 @@ export function DespachosView() {
           <Calendar className="h-3.5 w-3.5" {...ICON_PROPS} />
           {filterToday ? "Solo hoy" : "Ver todos"}
         </button>
+        {/* Toggle de vista: Tabla (plana y ordenable) vs Línea de tiempo (agrupada) */}
+        <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+          <button
+            onClick={() => setViewMode("tabla")}
+            className={cn(
+              "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
+              viewMode === "tabla"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+            title="Vista de tabla plana — ordena por cualquier columna"
+          >
+            <Table2 className="h-3.5 w-3.5" {...ICON_PROPS} /> Tabla
+          </button>
+          <button
+            onClick={() => setViewMode("timeline")}
+            className={cn(
+              "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
+              viewMode === "timeline"
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+            title="Vista agrupada por día y destinatario"
+          >
+            <ListTree className="h-3.5 w-3.5" {...ICON_PROPS} /> Línea de tiempo
+          </button>
+        </div>
         <span className="text-[11px] text-muted-foreground">
           {filteredDespachos.length} despacho(s) · {porDia.length} día(s)
         </span>
       </div>
 
-      {/* Historial por día (timeline) */}
+      {/* Historial — vista de tabla plana o línea de tiempo */}
       {filteredDespachos.length === 0 ? (
         <div className="anim-fade-in mt-6 rounded-lg border border-dashed border-border bg-background px-4 py-16 text-center">
           <ClipboardPaste className="mx-auto h-10 w-10 text-muted-foreground/40" {...ICON_PROPS} />
@@ -336,7 +385,161 @@ export function DespachosView() {
               : "Cambia el filtro o la búsqueda"}
           </p>
         </div>
+      ) : viewMode === "tabla" ? (
+        /* ============ VISTA DE TABLA PLANA Y ORDENABLE ============ */
+        <div className="anim-fade-in mt-4 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <div className="max-h-[calc(100vh-320px)] overflow-auto scroll-thin">
+            <table className="w-full text-[13px]">
+              {/* Encabezado ordenable */}
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="border-b border-border">
+                  <SortableTh
+                    label="Fecha"
+                    align="left"
+                    active={sortKey === "fecha"}
+                    dir={sortDir}
+                    onClick={() => toggleSort("fecha")}
+                    className="w-[88px]"
+                  />
+                  <SortableTh
+                    label="Destinatario"
+                    align="left"
+                    active={sortKey === "destinatario"}
+                    dir={sortDir}
+                    onClick={() => toggleSort("destinatario")}
+                  />
+                  <SortableTh
+                    label="Producto"
+                    align="left"
+                    active={sortKey === "producto"}
+                    dir={sortDir}
+                    onClick={() => toggleSort("producto")}
+                  />
+                  <th className="px-3 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Destino
+                  </th>
+                  <SortableTh
+                    label="Cantidad"
+                    align="right"
+                    active={sortKey === "cantidad"}
+                    dir={sortDir}
+                    onClick={() => toggleSort("cantidad")}
+                    className="w-[110px]"
+                  />
+                  <th className="w-10 px-2" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {sortedDespachos.map((d, i) => {
+                  const prev = sortedDespachos[i - 1];
+                  const showDateSep = !prev || !isSameDay(prev.fecha, d.fecha);
+                  const isToday = isSameDay(d.fecha, today);
+                  return (
+                    <Fragment key={d.id}>
+                      {showDateSep && (
+                        <tr className="bg-muted/40">
+                          <td colSpan={6} className="px-4 py-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-foreground">
+                                {fechaCorta(d.fecha)}
+                              </span>
+                              <span className="text-[10px] capitalize text-muted-foreground">
+                                {diaSemana(d.fecha)}
+                              </span>
+                              {isToday && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-background">
+                                  <span className="h-1 w-1 rounded-full bg-background" /> Hoy
+                                </span>
+                              )}
+                              {/* Subtotal del día (solo si hay más de 1 despacho en el día) */}
+                              {(() => {
+                                const dayItems = sortedDespachos.filter((x) => isSameDay(x.fecha, d.fecha));
+                                if (dayItems.length <= 1) return null;
+                                const dayTotal = dayItems.reduce((s, x) => s + x.cantidad, 0);
+                                const dayTecnicos = new Set(dayItems.map((x) => x.tecnico).filter(Boolean)).size;
+                                return (
+                                  <span className="ml-auto text-[10px] font-medium tabular-nums text-muted-foreground">
+                                    {dayItems.length} despachos · {dayTecnicos} destinatarios · {fmtNum(dayTotal)} und
+                                  </span>
+                                );
+                              })()}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      <tr className="group transition-colors hover:bg-muted/30">
+                        {/* Hora */}
+                        <td className="px-4 py-2.5 text-[11px] tabular-nums text-muted-foreground">
+                          {new Date(d.fecha).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" })}
+                        </td>
+                        {/* Destinatario */}
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-bold uppercase text-foreground">
+                              {(d.tecnico || "?").slice(0, 2)}
+                            </span>
+                            <span className="truncate text-[12px] font-medium text-foreground">
+                              {d.tecnico || "—"}
+                            </span>
+                          </div>
+                        </td>
+                        {/* Producto + SKU */}
+                        <td className="px-3 py-2.5">
+                          <p className="truncate text-[12px] font-medium text-foreground">{d.producto}</p>
+                          <p className="font-mono text-[10px] text-muted-foreground">{d.sku}</p>
+                        </td>
+                        {/* Destino */}
+                        <td className="px-3 py-2.5 text-[11px] text-muted-foreground">
+                          {d.destino ? (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-2.5 w-2.5" {...ICON_PROPS} /> {d.destino}
+                            </span>
+                          ) : "—"}
+                        </td>
+                        {/* Cantidad */}
+                        <td className="px-3 py-2.5 text-right">
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-[12px] font-bold tabular-nums text-foreground">
+                            <Package className="h-3 w-3 text-muted-foreground" {...ICON_PROPS} />
+                            {fmtNum(d.cantidad)}
+                          </span>
+                        </td>
+                        {/* Acciones */}
+                        <td className="px-2 py-2.5 text-right">
+                          <button
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: "Eliminar despacho",
+                                description: `¿Eliminar el despacho de ${d.cantidad} × ${d.producto || d.sku}? Se devolverá el stock.`,
+                                critical: !!d.series?.length,
+                                details: `Fecha: ${new Date(d.fecha).toLocaleString("es-PE")}\nSKU: ${d.sku}\nTécnico: ${d.tecnico || "—"}${d.series?.length ? `\nSeries: ${d.series.length}` : ""}\n\n${d.series?.length ? "Las series volverán a estar disponibles." : "El stock será restaurado."}`,
+                              });
+                              if (ok) deleteDespacho(d.id);
+                            }}
+                            title="Eliminar (devuelve stock)"
+                            className="rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" {...ICON_PROPS} />
+                          </button>
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {/* Footer con total */}
+          <div className="flex items-center justify-between border-t border-border bg-muted/30 px-4 py-2 text-[11px]">
+            <span className="text-muted-foreground">
+              Mostrando <span className="font-medium tabular-nums text-foreground">{sortedDespachos.length}</span> despacho(s) · {porDia.length} día(s)
+            </span>
+            <span className="font-medium tabular-nums text-foreground">
+              Total: {fmtNum(sortedDespachos.reduce((s, d) => s + d.cantidad, 0))} und
+            </span>
+          </div>
+        </div>
       ) : (
+        /* ============ VISTA LÍNEA DE TIEMPO (agrupada por día → destinatario) ============ */
         <div className="anim-fade-in mt-4 overflow-hidden rounded-lg bg-card shadow-sm">
           <div className="divide-y divide-border">
             {porDia.map(([dia, items]) => {
@@ -620,5 +823,45 @@ function StatCard({ label, value, sub, icon, highlight }: { label: string; value
       <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">{label}</p>
       {sub && <p className="text-[10px] text-muted-foreground/70">{sub}</p>}
     </div>
+  );
+}
+
+/** Encabezado de columna ordenable para la vista de tabla de despachos */
+function SortableTh({
+  label,
+  align,
+  active,
+  dir,
+  onClick,
+  className,
+}: {
+  label: string;
+  align: "left" | "right";
+  active: boolean;
+  dir: "asc" | "desc";
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <th
+      onClick={onClick}
+      className={cn(
+        "cursor-pointer select-none px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider transition-colors hover:bg-muted/40",
+        align === "right" ? "text-right" : "text-left",
+        active ? "text-foreground" : "text-muted-foreground",
+        className
+      )}
+    >
+      <span className={cn("inline-flex items-center gap-1", align === "right" && "flex-row-reverse")}>
+        {label}
+        {active ? (
+          dir === "asc"
+            ? <ArrowUp className="h-3 w-3" {...ICON_PROPS} />
+            : <ArrowDown className="h-3 w-3" {...ICON_PROPS} />
+        ) : (
+          <ChevronsUpDown className="h-3 w-3 opacity-40" {...ICON_PROPS} />
+        )}
+      </span>
+    </th>
   );
 }

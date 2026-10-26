@@ -3761,3 +3761,89 @@ Stage Summary:
 - El intro.html ya no carga el Tailwind Play CDN. Esto resuelve el warning de producción en consola y elimina una petición HTTP externa innecesaria (~300KB) en cada carga de la intro.
 - La animación de intro funciona idéntica — no había dependencia real del CDN porque no se usaban clases utilitarias de Tailwind, solo CSS custom en el propio `<style>` del archivo.
 - En producción (Vercel), el Next.js app usa Tailwind propio vía PostCSS (configuración estándar), y el intro.html ahora es 100% autónomo (HTML + CSS + SVG + JS inline, sin dependencias externas).
+
+---
+Task ID: DESPACHOS-TABLA-VIEW
+Agent: general-purpose (main)
+Task: Modificar la sección de despachos (almacén) para que sea más fácil de observar.
+
+Work Log:
+- Analizado `src/components/lem/despachos-view.tsx` (624 líneas originales): la vista actual era un accordion anidado de 3 niveles (día → técnico → tabla de items) que requería múltiples clicks para ver los datos y era difícil de escanear.
+- Diseñado un cambio enfocado en "más fácil de observar": agregar una vista de TABLA PLANA Y ORDENABLE como opción por defecto, manteniendo la línea de tiempo (accordion) como alternativa mediante un toggle.
+
+Cambios aplicados (solo JSX/className + nuevo estado/memo helper, lógica de despachos intacta):
+
+1. IMPORTS (línea 3-9):
+   - Añadido `Fragment` a los imports de react.
+   - Añadidos iconos lucide-react: `Table2`, `ListTree`, `ArrowUp`, `ArrowDown`, `ChevronsUpDown`.
+
+2. ESTADO (líneas 65-67):
+   - `viewMode: "tabla" | "timeline"` (default: "tabla" — la nueva vista es el default).
+   - `sortKey: "fecha" | "destinatario" | "producto" | "cantidad"` (default: "fecha").
+   - `sortDir: "asc" | "desc"` (default: "desc" — más reciente primero).
+
+3. MEMO sortedDespachos (líneas 169-181):
+   - Toma `filteredDespachos` (ya filtrado por búsqueda + filterToday), lo clona y ordena según sortKey/sortDir.
+   - Comparadores: fecha (numérico), destinatario (localeCompare es), producto (localeCompare es), cantidad (numérico).
+   - `toggleSort(key)`: si la key es la misma, alterna asc/desc; si es nueva, setea la key y desc.
+
+4. TOOLBAR — toggle de vista (líneas 343-369):
+   - Nuevo control tipo segmented: dos botones "Tabla" (Table2 icon) y "Línea de tiempo" (ListTree icon).
+   - El activo tiene `bg-foreground text-background`, el inactivo `text-muted-foreground hover:bg-muted hover:text-foreground`.
+   - `title` descriptivo en cada botón.
+
+5. VISTA DE TABLA PLANA (líneas 388-540) — la nueva vista por defecto:
+   - Wrapper `overflow-hidden rounded-lg border border-border bg-card shadow-sm` (igual que la línea de tiempo).
+   - Scroll vertical `max-h-[calc(100vh-320px)] overflow-auto scroll-thin` para listas largas.
+   - Encabezado sticky (`thead sticky top-0 z-10 bg-card`) con 6 columnas: Fecha, Destinatario, Producto, Destino, Cantidad, (acciones).
+   - 5 columnas usan el nuevo helper `SortableTh` (clickeables, con icono ArrowUp/ArrowDown si activo, ChevronsUpDown si inactivo). Destino no es ordenable.
+   - Cuerpo con `divide-y divide-border/60` (separadores sutiles entre filas).
+   - SEPARADORES DE DÍA: cuando cambia el día (comparando con el item anterior), se inserta una fila `bg-muted/40` que muestra fecha + día de semana + badge "Hoy" (si es hoy) + subtotal del día (despachos/destinatarios/unidades) si hay más de 1 item ese día.
+   - Cada fila de despacho:
+     * Hora (HH:MM tabular-nums).
+     * Destinatario con avatar circular (iniciales 2 letras) + nombre.
+     * Producto (truncate) + SKU (font-mono).
+     * Destino con icono MapPin o "—".
+     * Cantidad como badge con borde + icono Package (font-bold tabular-nums).
+     * Botón eliminar (Trash2) con opacity-0→100 on group-hover, mismo handler de confirmación que la vista anterior.
+   - Footer sticky con total de despachos mostrados + total de unidades.
+
+6. VISTA LÍNEA DE TIEMPO (líneas 541-674):
+   - Envuelta en la rama `else` del ternary `viewMode === "tabla" ? (...) : (...)`.
+   - 100% preservada: mismo accordion día→técnico→tabla, mismo `expandedDay`/`expandedTecnico` state, mismo handler de eliminar.
+
+7. HELPER SortableTh (líneas 829-867):
+   - Componente externo reutilizable para encabezados ordenables.
+   - Props: label, align (left/right), active, dir, onClick, className.
+   - Renderiza `<th>` clickeable con label + icono de dirección (ArrowUp/ArrowDown si activo, ChevronsUpDown atenuado si inactivo).
+
+Reglas estrictas respetadas:
+- ✅ NO se tocaron colores, paleta, tema, tipografía base.
+- ✅ NO se añadieron emojis.
+- ✅ Lógica de despachos 100% intacta: `registrarDespachosBulk`, `deleteDespacho`, `handleExcelUpload`, `analizarYRegistrar`, parseo `bulkText` (formatos SKU*cantidad, pipe, tab), validación con catálogo, resultado IA (porTecnico/porDia).
+- ✅ Preservados todos los useState, useRef, useMemo, useEffect existentes.
+- ✅ Preservado el Dialog de "Analizar despachos con IA" (ClipboardPaste + Textarea + análisis en vivo + resultado IA + desglose por destinatario).
+- ✅ Stats grid (5 tarjetas: Total despachos, Unidades enviadas, Hoy, Días con despachos, Destinatarios) sin cambios.
+- ✅ `ICON_PROPS = { strokeWidth: 1.5 }` en TODOS los iconos lucide-react.
+- ✅ Sin shadows (sin shadow-* — excepto `shadow-sm` preexistente del wrapper bg-card).
+- ✅ Responsive: la tabla usa `overflow-auto` y `scroll-thin` para listas largas; el toggle y la toolbar usan `flex flex-wrap` para apilar en móvil.
+
+Verificación (Agent Browser):
+- Dev server corriendo en puerto 3000 (PID verificado).
+- `curl http://localhost:3000/despachos` → HTTP 200 ✓.
+- H1: "Despachos" ✓.
+- Toggle de vista presente: botones "Tabla" (activo por defecto, bg-foreground text-background) y "Línea de tiempo" ✓.
+- Vista tabla por defecto: 6 encabezados (Fecha, Destinatario, Producto, Destino, Cantidad, acciones) ✓.
+- Con datos de prueba inyectados (10 despachos en 4 días): 14 filas en body (10 despachos + 4 separadores de día) ✓.
+- Ordenamiento por Cantidad: click 1 → descendente (200, 120, 50, 40) ✓. Click 2 → ascendente (5, 8, 12, 15) ✓.
+- Toggle a Línea de tiempo: renderiza 4 grupos de día (accordion) ✓.
+- Toggle de vuelta a Tabla: funciona ✓.
+- Estado vacío (sin datos): muestra "No hay despachos registrados" con CTA ✓.
+- `bun run lint`: 0 errores ✓.
+- Las hydration warnings en consola son por inyección manual de datos de prueba en localStorage (mismatch SSR vs cliente), NO por mi código — es el patrón preexistente de stores Zustand persistidas. Datos de prueba limpiados tras verificación.
+
+Stage Summary:
+- La sección de despachos ahora ofrece DOS vistas intercambiables mediante un toggle en la toolbar:
+  * **Tabla (default)**: vista plana y ordenable donde TODOS los despachos son visibles de un vistazo. Encabezados clickeables ordenan por Fecha/Destinatario/Producto/Cantidad (asc/desc). Separadores visuales por día con subtotales. Badges de cantidad con icono. Avatares de destinatario con iniciales. Sticky header y scroll vertical para listas largas. Footer con total. — Esto es lo que hace la sección "más fácil de observar".
+  * **Línea de tiempo**: el accordion agrupado por día→destinatario anterior, preservado para quienes prefieren la vista jerárquica.
+- El operador de almacén ahora puede escanear rápidamente todos los despachos, ordenar por lo que necesite (ej: ver los de mayor cantidad primero, o agrupar por destinatario), y encontrar específicos sin expandir 3 niveles de accordion.
