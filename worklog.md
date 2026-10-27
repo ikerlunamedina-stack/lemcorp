@@ -3874,3 +3874,56 @@ Stage Summary:
   * Si no se reclama en ~59 minutos, el deployment temporal expira y se elimina.
 - Para deploys futuros directos (sin reclamar manualmente), el usuario necesita: (a) ejecutar `vercel login` (flujo interactivo por navegador/email), o (b) generar un token en https://vercel.com/account/tokens y proveerlo para usar `vercel --token=XXX deploy`.
 - Nota sobre la base de datos: el schema Prisma dice `provider = "postgresql"` pero `.env` tiene `DATABASE_URL=file:...sqlite`. Esto causa que `/api/sync` falle (500) tanto en local como en Vercel. La app funciona perfectamente sin el backend sync (la store es client-side Zustand + localStorage persist), pero para multi-device sync se necesita una DB PostgreSQL real (Neon/Supabase) con `DATABASE_URL` configurada como env var en Vercel.
+
+---
+Task ID: ALARMA-HORARIO-MP3
+Agent: general-purpose (main)
+Task: Reproducir la alarma (ringtone MP3 del usuario) cuando empieza una actividad del horario.
+
+Work Log:
+- Archivo recibido: `/home/z/my-project/upload/universfield-ringtone-023-376906.mp3` (221518 bytes). Copiado a `public/alarma-horario.mp3` para que sea servido estáticamente por Next.js.
+- Analizado el flujo existente de horarios:
+  * `src/lib/types.ts`: interfaz `Horario` ya tenía campo `ultimoDisparo?: string` (ISO date) para tracking de disparos diarios.
+  * `src/lib/store.ts`: ya existían `checkHorario()` (devuelve actividades del día que están ocurriendo ahora y no se dispararon hoy), `marcarHorarioDisparado(id, fechaISO)`, `addHorarioItem`, `updateHorarioItem`, `deleteHorarioItem`.
+  * `src/components/lem/notification-stack.tsx`: ya tenía un `useEffect` que corre `checkHorario()` cada 30s (+ inmediatamente on mount) y dispara notificación full-screen + TTS para cada match.
+- Faltaba solo la alarma MP3. Implementación:
+
+1. SETTING (src/lib/types.ts):
+   - Añadido `alarmaHorario: boolean` al interfaz `Settings`.
+   - Añadido `alarmaHorario: true` al `DEFAULT_SETTINGS` (ON por defecto — el usuario quiere la alarma).
+
+2. HELPER (src/lib/alarma.ts — NUEVO):
+   - `playAlarmaHorario()`: crea (y cachea) un `HTMLAudioElement` con `src="/alarma-horario.mp3"`, `preload="auto"`, `volume=1`. En cada llamada reinicia `currentTime=0` y llama `play()`. Captura silenciosamente el reject del promise si el navegador bloquea autoplay (no rompe el flujo de notificaciones). El `Audio` se crea perezosamente (solo en browser, SSR-safe con `typeof window === "undefined"`).
+
+3. INTEGRACIÓN (src/components/lem/notification-stack.tsx):
+   - Import `playAlarmaHorario` de `@/lib/alarma`.
+   - Nuevo selector `alarmaHorarioEnabled = useStore((s) => s.settings.alarmaHorario)`.
+   - En el `useEffect` de check horario: antes del loop de matches, si `matches.length > 0 && alarmaHorarioEnabled` → `playAlarmaHorario()` (una sola vez por batch de matches, no una por actividad). Agregado `alarmaHorarioEnabled` al array de deps del useEffect.
+
+4. TOGGLE EN CONFIG (src/components/lem/config-view.tsx):
+   - Imports: añadidos `BellRing` y `Play` de lucide-react; `playAlarmaHorario` de `@/lib/alarma`.
+   - En la sección "Alertas" (después del toggle de "Alertas de bajo stock"), añadida una fila "Alarma de horario" con:
+     * Descripción: "Reproduce el ringtone cuando empieza una actividad del horario del almacén".
+     * Botón "Probar" (icono Play) que llama `playAlarmaHorario()` para testear el sonido al instante.
+     * Switch enlazado a `settings.alarmaHorario` con `setSetting("alarmaHorario", v)`.
+
+Verificación (Agent Browser):
+- Dev server corriendo, `curl http://localhost:3000/alarma-horario.mp3` → HTTP 200, 221518 bytes ✓.
+- Página /config: 4 switches presentes (Validación de prefijo · Alertas de bajo stock · **Alarma de horario** · TTS) ✓.
+- Botón "Probar" presente y funcional ✓.
+- Click en "Probar": `GET /alarma-horario.mp3 (Media) 206` (streaming de audio confirmado en network) ✓. Sin errores en consola ✓.
+- Prueba de integración E2E: inyectado un horario para hoy empezando "ahora" (02:31-03:00, tipo despacho) con `alarmaHorario=true`. Tras reload:
+  * `checkHorario()` corrió on mount, detectó la actividad.
+  * `playAlarmaHorario()` disparado (MP3 solicitado).
+  * Notificación full-screen apareció ("Horario del almacén" presente en el DOM).
+  * `ultimoDisparo` seteado a "2026-10-27" — confirma que todo el flujo corrió (check → alarma → notif → marcarDisparado).
+- `bun run lint`: 0 errores ✓.
+- Datos de prueba limpiados tras verificación.
+
+Stage Summary:
+- La alarma MP3 (ringtone del usuario) ahora suena automáticamente cuando empieza una actividad del horario del almacén.
+- El flujo: cada 30s (+ on mount), `checkHorario()` revisa si alguna actividad del día está ocurriendo (hora actual en [horaInicio, horaFin)) y no se disparó hoy → reproduce el ringtone + dispara notificación full-screen estilo iOS + (opcional) TTS anunciando "Es hora de {actividad}".
+- El usuario puede: (a) activar/desactivar la alarma desde Config → Alertas → "Alarma de horario", (b) probar el sonido al instante con el botón "Probar".
+- El setting `alarmaHorario` queda persistido en localStorage (junto al resto de settings) entre sesiones.
+- SSR-safe: el `Audio` solo se crea en el navegador; el helper es no-op en servidor.
+- Resiliente: si el navegador bloquea autoplay de audio, el error se captura y no afecta las notificaciones visuales.

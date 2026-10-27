@@ -18,6 +18,8 @@ import {
   Volume2,
   Brain,
   VolumeX,
+  BellRing,
+  Play,
   Square,
   LogOut,
 } from "lucide-react";
@@ -39,6 +41,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { speak, stopSpeaking, ttsDisponible } from "@/lib/tts";
+import { playAlarmaHorario } from "@/lib/alarma";
 
 const TEMAS: { value: Tema; label: string; icon: typeof Sun }[] = [
   { value: "claro", label: "Claro", icon: Sun },
@@ -266,6 +269,29 @@ export function ConfigView() {
             checked={settings.lowStockAlerts}
             onCheckedChange={(v) => setSetting("lowStockAlerts", v)}
           />
+        </div>
+        {/* Alarma de horario — ringtone MP3 cuando empieza una actividad */}
+        <div className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-medium text-foreground">Alarma de horario</p>
+            <p className="text-[11px] text-muted-foreground">
+              Reproduce el ringtone cuando empieza una actividad del horario del almacén
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => playAlarmaHorario()}
+              title="Probar alarma"
+              className="press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[12px] font-medium text-foreground hover:bg-muted"
+            >
+              <Play className="h-3.5 w-3.5" {...ICON_PROPS} />
+              Probar
+            </button>
+            <Switch
+              checked={settings.alarmaHorario}
+              onCheckedChange={(v) => setSetting("alarmaHorario", v)}
+            />
+          </div>
         </div>
       </section>
 

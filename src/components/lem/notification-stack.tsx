@@ -13,6 +13,7 @@ import {
   Eye,
 } from "lucide-react";
 import { speak } from "@/lib/tts";
+import { playAlarmaHorario } from "@/lib/alarma";
 
 interface FullScreenNotif {
   id: string;
@@ -46,6 +47,7 @@ export function NotificationStack() {
   const checkHorario = useStore((s) => s.checkHorario);
   const marcarHorarioDisparado = useStore((s) => s.marcarHorarioDisparado);
   const vozEnabled = useStore((s) => s.settings.voz);
+  const alarmaHorarioEnabled = useStore((s) => s.settings.alarmaHorario);
   const router = useRouter();
 
   // Notificación a pantalla completa (estilo iOS)
@@ -104,6 +106,10 @@ export function NotificationStack() {
   useEffect(() => {
     const check = () => {
       const matches = checkHorario();
+      if (matches.length > 0 && alarmaHorarioEnabled) {
+        // Reproduce el ringtone MP3 una sola vez cuando empieza la(s) actividad(es)
+        playAlarmaHorario();
+      }
       for (const h of matches) {
         const ahora = new Date();
         const fechaISO = `${ahora.getFullYear()}-${(ahora.getMonth() + 1)
@@ -126,7 +132,7 @@ export function NotificationStack() {
     check();
     const id = setInterval(check, 30000);
     return () => clearInterval(id);
-  }, [checkHorario, marcarHorarioDisparado, addNotificacion, dispararFull]);
+  }, [checkHorario, marcarHorarioDisparado, addNotificacion, dispararFull, alarmaHorarioEnabled]);
 
   // Auto-dismiss después de 15 segundos
   useEffect(() => {
