@@ -3927,3 +3927,42 @@ Stage Summary:
 - El setting `alarmaHorario` queda persistido en localStorage (junto al resto de settings) entre sesiones.
 - SSR-safe: el `Audio` solo se crea en el navegador; el helper es no-op en servidor.
 - Resiliente: si el navegador bloquea autoplay de audio, el error se captura y no afecta las notificaciones visuales.
+
+---
+Task ID: ALARMA-NO-PITIDO
+Agent: general-purpose (main)
+Task: El usuario reporta que suena un "pitido" de alarma en vez del ringtone MP3 que subió. Hacer que el ringtone sea el sonido principal (sin pitido).
+
+Diagnóstico:
+- El MP3 estaba correcto (md5 del upload y de public/alarma-horario.mp3 coinciden: 490a34a5b447ce5fc18c2a93838c2a75).
+- El único beep en el código era playBeepError (pistoleo, Web Audio API) — no relacionado con horario.
+- Dos causas raíz del "pitido":
+  1. **Política de autoplay del navegador**: si el usuario no interactuó con la página, el navegador BLOQUEA play() del <audio> MP3. Mi catch silencioso lo ignoraba → no sonaba el ringtone.
+  2. **Interferencia del TTS**: cuando settings.voz=true, dispararFull() llamaba speak("Es hora de {actividad}"). Sin voz española instalada, el TTS puede sonar como un pitido robótico, y competía con el ringtone.
+
+Fix 1 — Desbloqueo de audio (src/lib/alarma.ts):
+- Añadido mecanismo de "audio unlock": listeners {once:true, passive:true} para click, touchstart, keydown, pointerdown en window.
+- En la primera interacción del usuario, se reproduce el audio muted=true brevemente y se resetea a muted=false. Esto "despierta" el contexto de audio del navegador y permite que las siguientes play() funcionen sin interacción directa (típico bypass de la política de autoplay).
+- playAlarmaHorario() ahora fuerza a.muted=false antes de play() para asegurar que el sonido sea audible.
+
+Fix 2 — Saltar TTS cuando suena la alarma (src/components/lem/notification-stack.tsx):
+- Añadido flag `silent?: boolean` al interfaz FullScreenNotif.
+- dispararFull() ahora verifica: `if (vozEnabled && !n.silent) speak(...)` → si silent=true, NO se llama al TTS.
+- En el loop de horario matches, se pasa `silent: alarmaHorarioEnabled` al dispararFull → cuando la alarma MP3 está activada, el ringtone es el sonido principal y el TTS no compite (no pitido).
+- Si alarmaHorario está desactivada pero voz activada, el TTS sigue anunciando "Es hora de {actividad}" como antes (fallback).
+
+Verificación (Agent Browser):
+- Click en "Probar" (botón de config): GET /alarma-horario.mp3 206 ✓. speechSynthesis.speaking=false ✓ (no TTS).
+- Prueba E2E: inyectado horario para hoy empezando "ahora" con alarmaHorario=true y voz=true. Tras reload:
+  * GET /alarma-horario.mp3 206 (segunda request — disparada por checkHorario() on mount, no por el botón Probar) ✓.
+  * speechSynthesis.speaking=false, pending=false ✓ (TTS saltado por silent=true — NO pitido).
+  * Notificación full-screen apareció ("Horario del almacén" + "Despacho camión" en DOM) ✓.
+  * ultimoDisparo seteado a "2026-10-28" ✓ (todo el flujo corrió: check → alarma MP3 → notif → marcarDisparado).
+- bun run lint: 0 errores ✓.
+- Datos de prueba limpiados.
+
+Stage Summary:
+- Cuando empieza un horario, ahora suena EL RINGTONE MP3 (no un pitido).
+- Dos capas de fix: (1) el audio se desbloquea en la primera interacción del usuario para vencer la política de autoplay del navegador; (2) el TTS no se llama cuando la alarma MP3 está activa, evitando que la voz robótica compita con el ringtone.
+- El flujo completo: checkHorario() detecta actividad empezando → playAlarmaHorario() reproduce el MP3 → dispararFull(silent=true) muestra la notificación full-screen SIN TTS → marcarHorarioDisparado() marca la fecha.
+- Si el usuario desactiva "Alarma de horario" pero deja "Voz" activada, el TTS sigue anunciando los horarios (fallback a voz). Si ambas están desactivadas, solo notificación visual.

@@ -25,6 +25,8 @@ interface FullScreenNotif {
   viewDestino?: "ia" | "horario";
   // id interno para hacer tracking
   internalKey: string;
+  // si true, NO se llama a speak() (la alarma MP3 es el sonido principal)
+  silent?: boolean;
 }
 
 const AUTO_DISMISS_MS = 15_000;
@@ -58,7 +60,8 @@ export function NotificationStack() {
     (n: FullScreenNotif) => {
       setFullNotif((prev) => prev ?? n); // solo la primera si hay varias
       // Hablar el recordatorio en voz alta si está activado
-      if (vozEnabled) {
+      // (salvo cuando n.silent=true → la alarma MP3 es el sonido principal)
+      if (vozEnabled && !n.silent) {
         speak(n.textoVoz);
       }
     },
@@ -118,6 +121,7 @@ export function NotificationStack() {
         marcarHorarioDisparado(h.id, fechaISO);
         addNotificacion("Horario", `${a12h(h.horaInicio)} · ${h.actividad}`, "horario");
         // Disparar notificación full-screen
+        // Si la alarma MP3 sonó, saltar TTS (silent=true) para que el ringtone sea el sonido principal
         dispararFull({
           id: h.id,
           internalKey: `hor-${h.id}-${fechaISO}`,
@@ -126,6 +130,7 @@ export function NotificationStack() {
           tipo: "horario",
           textoVoz: `Es hora de ${h.actividad}`,
           viewDestino: "horario",
+          silent: alarmaHorarioEnabled,
         });
       }
     };
