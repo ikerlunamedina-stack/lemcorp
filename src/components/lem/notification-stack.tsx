@@ -105,38 +105,98 @@ export function NotificationStack() {
     return () => clearInterval(id);
   }, [checkRecordatorios, marcarRecordatorioDisparado, addNotificacion, dispararFull]);
 
-  // Check horario cada 30 segundos (rango-based, no requiere minuto exacto)
+  // Check horario — usa Web Worker para no ser throttleado en pestañas en segundo plano
+  // + setInterval de respaldo + visibilitychange para check inmediato al volver a la pestaña
   useEffect(() => {
-    const check = () => {
-      const matches = checkHorario();
-      if (matches.length > 0 && alarmaHorarioEnabled) {
-        // Reproduce el ringtone MP3 una sola vez cuando empieza la(s) actividad(es)
-        playAlarmaHorario();
-      }
-      for (const h of matches) {
-        const ahora = new Date();
-        const fechaISO = `${ahora.getFullYear()}-${(ahora.getMonth() + 1)
-          .toString()
-          .padStart(2, "0")}-${ahora.getDate().toString().padStart(2, "0")}`;
-        marcarHorarioDisparado(h.id, fechaISO);
-        addNotificacion("Horario", `${a12h(h.horaInicio)} · ${h.actividad}`, "horario");
-        // Disparar notificación full-screen
-        // Si la alarma MP3 sonó, saltar TTS (silent=true) para que el ringtone sea el sonido principal
-        dispararFull({
-          id: h.id,
-          internalKey: `hor-${h.id}-${fechaISO}`,
-          titulo: "Horario del almacén",
-          cuerpo: `${a12h(h.horaInicio)} – ${a12h(h.horaFin)} · ${h.actividad}`,
-          tipo: "horario",
-          textoVoz: `Es hora de ${h.actividad}`,
-          viewDestino: "horario",
-          silent: alarmaHorarioEnabled,
-        });
+    let running = false;
+    const check = async () => {
+      if (running) return; // evitar checks superpuestos
+      running = true;
+      try {
+        const matches = checkHorario();
+        if (matches.length === 0) return;
+
+        // Reproduce el ringtone MP3 — si el navegador bloquea el autoplay,
+        // playAlarmaHorario reintenta por hasta 20s hasta que el usuario interactúe.
+        // Devuelve false si fue bloqueado definitivamente.
+        let alarmPlayed = true;
+        if (alarmaHorarioEnabled) {
+          alarmPlayed = await playAlarmaHorario();
+        }
+
+        // Si la alarma estaba activada pero NO sonó (autoplay bloqueado),
+        // NO marcar ultimoDisparo → el próximo tick del worker reintentará.
+        // Esto evita que el horario se marque como "disparado" sin que el usuario haya escuchado el ringtone.
+        if (alarmaHorarioEnabled && !alarmPlayed) return;
+
+        for (const h of matches) {
+          const ahora = new Date();
+          const fechaISO = `${ahora.getFullYear()}-${(ahora.getMonth() + 1)
+            .toString()
+            .padStart(2, "0")}-${ahora.getDate().toString().padStart(2, "0")}`;
+          marcarHorarioDisparado(h.id, fechaISO);
+          addNotificacion("Horario", `${a12h(h.horaInicio)} · ${h.actividad}`, "horario");
+          // Disparar notificación full-screen
+          // Si la alarma MP3 sonó, saltar TTS (silent=true) para que el ringtone sea el sonido principal
+          dispararFull({
+            id: h.id,
+            internalKey: `hor-${h.id}-${fechaISO}`,
+            titulo: "Horario del almacén",
+            cuerpo: `${a12h(h.horaInicio)} – ${a12h(h.horaFin)} · ${h.actividad}`,
+            tipo: "horario",
+            textoVoz: `Es hora de ${h.actividad}`,
+            viewDestino: "horario",
+            silent: alarmaHorarioEnabled,
+          });
+        }
+      } finally {
+        running = false;
       }
     };
     check();
-    const id = setInterval(check, 30000);
-    return () => clearInterval(id);
+    const id = setInterval(() => { void check(); }, 30000);
+
+    // Web Worker: corre en su propio thread, NO es throttleado por el navegador
+    // en pestañas en segundo plano. Tickea cada 5s y dispara el check en el hilo principal.
+    let worker: Worker | null = null;
+    try {
+      const workerCode = `
+        let timer = null;
+        self.onmessage = function(e) {
+          if (e.data.type === 'start') {
+            if (timer) clearInterval(timer);
+            timer = setInterval(function() { self.postMessage({ type: 'tick' }); }, e.data.interval || 5000);
+          } else if (e.data.type === 'stop') {
+            if (timer) { clearInterval(timer); timer = null; }
+          }
+        };
+      `;
+      const blob = new Blob([workerCode], { type: "application/javascript" });
+      worker = new Worker(URL.createObjectURL(blob));
+      worker.onmessage = (e) => {
+        if (e.data && e.data.type === "tick") void check();
+      };
+      worker.postMessage({ type: "start", interval: 5000 });
+    } catch {
+      // Worker no soportado — el setInterval de respaldo igual corre
+    }
+
+    // Al volver a la pestaña (desde background), check inmediato para no esperar al próximo tick
+    const onVis = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      clearInterval(id);
+      if (worker) {
+        try {
+          worker.postMessage({ type: "stop" });
+          worker.terminate();
+        } catch {}
+      }
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [checkHorario, marcarHorarioDisparado, addNotificacion, dispararFull, alarmaHorarioEnabled]);
 
   // Auto-dismiss después de 15 segundos

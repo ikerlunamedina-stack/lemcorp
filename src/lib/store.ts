@@ -324,7 +324,16 @@ export const useStore = create<StoreState>()(
       settings: { ...DEFAULT_SETTINGS },
       auditLog: [],
 
-      horario: [],
+      horario: [
+        {
+          id: "seed-alarma-martes-2250",
+          dia: "martes",
+          horaInicio: "22:50",
+          horaFin: "23:00",
+          actividad: "Alarma de cierre del almacén",
+          tipo: "despacho" as const,
+        },
+      ],
       memoriaIA: [],
 
       bajoStockVisto: 0,

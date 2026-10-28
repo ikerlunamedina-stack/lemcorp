@@ -34,9 +34,6 @@ function unlockAudio(): void {
   unlocked = true;
   const a = getAudio();
   if (!a) return;
-  // Reproduce silenciosamente (muted) para desbloquear el contexto de audio.
-  // Una vez que el navegador registra esta reproducción iniciada por gesto,
-  // las siguientes play() ya no son bloqueadas por la política de autoplay.
   try {
     a.muted = true;
     const p = a.play();
@@ -57,35 +54,56 @@ function unlockAudio(): void {
 }
 
 if (typeof window !== "undefined") {
-  // Registrar listeners de "primera interacción" una sola vez (once: true)
   const opts: AddEventListenerOptions = { once: true, passive: true };
   window.addEventListener("click", unlockAudio, opts);
   window.addEventListener("touchstart", unlockAudio, opts);
   window.addEventListener("keydown", unlockAudio, opts);
-  // Algunos navegadores disparan 'pointerdown' antes que 'click'
   window.addEventListener("pointerdown", unlockAudio, opts);
 }
 
 /**
  * Reproduce la alarma de horario (ringtone MP3).
- * Resiliente: si el navegador bloquea el autoplay (política de audio),
- * el error se captura silenciosamente y no rompe el flujo de notificaciones.
+ * Devuelve una Promise que resuelve `true` si el sonido se reprodujo
+ * correctamente, o `false` si el navegador bloqueó el autoplay.
  *
- * Llamar cuando checkHorario() devuelva actividades que empiezan ahora.
+ * Si la reproducción es bloqueada, reintenta cada segundo hasta que el
+ * usuario interactúe con la página (momento en que el audio se desbloquea).
  */
-export function playAlarmaHorario(): void {
-  const a = getAudio();
-  if (!a) return;
-  try {
-    // Reiniciar desde el inicio si ya estaba reproduciéndose
-    a.currentTime = 0;
-    a.muted = false;
-    const p = a.play();
-    if (p && typeof p.catch === "function") {
-      // Autoplay bloqueado o interrumpido — capturar silenciosamente
-      p.catch(() => {});
+export function playAlarmaHorario(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const a = getAudio();
+    if (!a) {
+      resolve(false);
+      return;
     }
-  } catch {
-    // noop
-  }
+    let attempts = 0;
+    const maxAttempts = 20; // reintenta por hasta 20s
+    const tryPlay = () => {
+      attempts++;
+      try {
+        a.currentTime = 0;
+        a.muted = false;
+        const p = a.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => resolve(true)).catch(() => {
+            // Autoplay bloqueado — reintentar en 1s (hasta que el usuario interactúe)
+            if (attempts < maxAttempts) {
+              setTimeout(tryPlay, 1000);
+            } else {
+              resolve(false);
+            }
+          });
+        } else {
+          resolve(true);
+        }
+      } catch {
+        if (attempts < maxAttempts) {
+          setTimeout(tryPlay, 1000);
+        } else {
+          resolve(false);
+        }
+      }
+    };
+    tryPlay();
+  });
 }
