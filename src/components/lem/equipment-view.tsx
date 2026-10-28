@@ -119,7 +119,7 @@ export function EquipmentView() {
           <div className="space-y-1.5">
             <h2 className="text-xl font-semibold">Sin equipos registrados</h2>
             <p className="max-w-md text-sm text-muted-foreground">
-              Crea o importa un archivo de equipos (averiados, en retiro, etc.) y
+              Crea o importa un archivo de equipos (averiados, despachado, etc.) y
               etiqétalo como «Equipos» para verlo agrupado por modelo aquí.
             </p>
           </div>

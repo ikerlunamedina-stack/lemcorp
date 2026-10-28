@@ -4010,3 +4010,66 @@ Stage Summary:
 - La alarma ahora funciona como YouTube/Spotify: el usuario debe hacer click en "Activar alarma" UNA VEZ al abrir la app (en la página Horario). Ese click desbloquea el audio permanentemente para esa pestaña (AudioContext.resume + Media Session API).
 - Después de ese click, cuando un horario empiece, el ringtone MP3 sonará automáticamente — incluso si el usuario está en otra pestaña (background tab), gracias al Web Worker timer (no throttleado) + Media Session API.
 - Limitación honesta: si el navegador está COMPLETAMENTE CERRADO, ninguna web puede reproducir audio (YouTube y Spotify web tampoco lo hacen — solo sus apps nativas). Para audio con navegador cerrado se necesitaría una PWA con service worker + notificaciones push, o una app nativa.
+
+---
+Task ID: DESPACHOS-NO-RETIRO-REDESIGN
+Agent: general-purpose (main)
+Task: (1) Corregir semántica: despachos de Excel no son "retiro" sino "despachados". (2) Rediseñar la vista de despachos con layout de 2 columnas como pistoleo.
+
+Work Log:
+
+PARTE 1 — Semántica "Despachado" en vez de "En retiro":
+- Analizado el flujo: `registrarDespachosBulk` (usado para Excel importado) SOLO descuenta stock del inventario y crea registros de despacho — NO cambia el estado de equipos a "en_retiro". El estado "en_retiro" solo se setea en `registrarDespacho` (despacho individual con series, línea 1314 del store).
+- El problema de semántica: el estado de equipo `en_retiro` se mostraba como "En retiro"/"Retiro" en toda la app (equipos, series, pistolear, dashboard, alertas, IA). El usuario quiere que se llame "Despachado" — un despacho significa que el equipo se envió, no que se retiró permanentemente.
+- Cambio en `src/lib/types.ts`: `ESTADO_META.en_retiro` → label "En retiro"→"Despachado", short "Retiro"→"Despachado". El valor interno `en_retiro` se mantiene (no rompe código existente), solo cambia la etiqueta mostrada.
+- Reemplazadas todas las cadenas hardcoded "En retiro"/"en retiro" → "Despachado"/"despachado" en:
+  * src/components/lem/series-view.tsx (label de sección)
+  * src/components/lem/equipos-view.tsx (label de sección)
+  * src/components/lem/dashboard-view.tsx (label de gráfico + leyenda)
+  * src/app/alertas/page.tsx (label)
+  * src/components/lem/equipment-view.tsx (descripción)
+  * src/components/lem/welcome.tsx (descripción)
+  * src/app/transferencias/page.tsx (mensaje de error)
+  * src/lib/warehouse-knowledge.ts (base de conocimiento IA)
+  * src/components/lem/ia-view.tsx (contexto de IA)
+- Verificado: `grep -rnE "En retiro|en retiro"` → 0 resultados (excepto el valor interno `en_retiro` que no se muestra).
+
+PARTE 2 — Rediseño de despachos-view con layout 2 columnas (como pistoleo):
+
+Estructura ANTES:
+- Header (título + botones) → ancho completo
+- Stats (5 StatCards en grid lg:grid-cols-5) → ancho completo
+- Toolbar (search + filter + toggle) → ancho completo
+- History (tabla/timeline) → ancho completo
+
+Estructura DESPUÉS:
+- Header (título + subtítulo + botones Subir Excel / Pegar despachos) → ancho completo
+- Grid 2 columnas `lg:grid-cols-3`:
+  * COLUMNA IZQUIERDA (lg:col-span-2): búsqueda + historial (tabla plana ordenable o línea de tiempo)
+  * COLUMNA DERECHA (1/3): KPIs 2x2 + panel Vista (toggle Tabla/Línea) + panel Filtro de fecha (Solo hoy/Ver todos) + panel Resumen (top destinatario + día con más despachos)
+
+Cambios detallados:
+1. Stats (5 StatCards horizontales en grid 5-wide) → eliminados. Reemplazados por 4 KpiCards compactos verticales en grid 2x2 en la columna derecha. Se eliminó "Días con despachos" (menos relevante) y se mantuvo: Despachos, Unidades, Hoy, Destinatarios.
+2. Toolbar (search + filter + toggle + count en una fila) → reorganizado:
+   - Search + count → columna izquierda (arriba del historial)
+   - Toggle Tabla/Línea → columna derecha en panel "Vista" (rounded-lg border border-border bg-card p-3)
+   - Filtro Solo hoy/Ver todos → columna derecha en panel "Filtro de fecha"
+3. NUEVO panel "Resumen" en columna derecha: calcula top destinatario (por unidades) y día con más despachos, se muestra solo si hay despachos. Cada uno con nombre + unidades, truncate para nombres largos.
+4. Nuevo componente helper `KpiCard` (vertical: icono+sub arriba, valor grande 20px en medio, label uppercase tracking-wider abajo) — más compacto y legible que StatCard para el sidebar.
+5. StatCard preservado (no se eliminó, por si se usa en otro lado).
+6. La tabla plana ordenable y la línea de tiempo se mantienen intactas (mismo código, solo reubicadas en la columna izquierda).
+7. Responsive: `grid-cols-1` en móvil (todo apilado), `lg:grid-cols-3` en desktop (≥1024px).
+
+Verificación (Agent Browser):
+- `bun run lint` (archivos cambiados): 0 errores ✓.
+- Página /despachos: HTTP 200 ✓.
+- Grid 2 columnas presente: `div.grid.lg:grid-cols-3` con 2 children (left `lg:col-span-2`, right `space-y-3`) ✓.
+- Con datos de prueba (6 despachos en 3 días): KpiCard values "6, 252, 3, 3" (despachos, unidades, hoy, destinatarios) ✓. Tabla: 9 body rows (6 despachos + 3 separadores de día) ✓. Panel Resumen: "Top destinatario" y "Día con más despachos" presentes ✓.
+- Página /equipos: "Despachado" en DOM = true ✓ (el rename de ESTADO_META funciona). "En retiro" ya no aparece.
+
+Stage Summary:
+- Semántica corregida: el estado de equipo que antes se llamaba "En retiro"/"Retiro" ahora se muestra como "Despachado" en TODA la app (equipos, series, pistolear, dashboard, alertas, IA). Un despacho = equipo enviado, no retirado. El valor interno `en_retiro` se mantiene para no romper el código existente.
+- Vista de despachos rediseñada con layout profesional de 2 columnas (como pistoleo): el operador ve la tabla de despachos + búsqueda en la columna izquierda (2/3), y los KPIs + controles + resumen en el sidebar derecho (1/3). Más limpio, más escaneable, más bonito.
+- Nuevo panel "Resumen" que muestra el top destinatario y el día con más despachos — info útil de un vistazo.
+- En móvil todo se apila en 1 columna (búsqueda + tabla primero, KPIs/controles después).
+- Toda la lógica de despachos (Excel import, pegar texto, validación IA, registrarDespachosBulk, deleteDespacho, tabla ordenable, línea de tiempo) 100% preservada.

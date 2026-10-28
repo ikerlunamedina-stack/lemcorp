@@ -48,7 +48,7 @@ export function WelcomeOverlay() {
     {
       icon: <Wrench className="h-5 w-5" />,
       title: "Equipos por modelo",
-      desc: "Agrupa equipos averiados o en retiro por modelo y consulta cada número de serie.",
+      desc: "Agrupa equipos averiados o despachado por modelo y consulta cada número de serie.",
     },
     {
       icon: <Zap className="h-5 w-5" />,

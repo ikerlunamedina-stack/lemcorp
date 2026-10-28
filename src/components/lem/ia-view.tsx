@@ -99,7 +99,7 @@ const MODOS_IA: ModoIA[] = [
     label: "Equipos",
     icon: Cpu,
     descripcion: "Enfoque en trazabilidad de series",
-    contexto: "Enfócate exclusivamente en EQUIPOS con serie (routers, modems, decodificadores). Responde sobre trazabilidad por serie, estado de equipos (disponible/averiado/en retiro), antigüedad de equipos en almacén y validación de series. Si la pregunta no es sobre equipos, redirige amablemente al modo correcto.",
+    contexto: "Enfócate exclusivamente en EQUIPOS con serie (routers, modems, decodificadores). Responde sobre trazabilidad por serie, estado de equipos (disponible/averiado/despachado), antigüedad de equipos en almacén y validación de series. Si la pregunta no es sobre equipos, redirige amablemente al modo correcto.",
     sugerencias: [
       { text: "¿Qué equipos están averiados?", icon: Cpu },
       { text: "¿Cuántos routers ONT hay disponibles?", icon: Package },

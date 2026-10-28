@@ -353,7 +353,7 @@ Tipos:
 Estados en LEMCORP:
 • Disponible: en almacén, listo para despachar
 • Averiado: no funciona, necesita reparación o baja
-• En retiro: fue cambiado por nuevo en casa del cliente, regresó al almacén
+• Despachado: fue cambiado por nuevo en casa del cliente, regresó al almacén
 
 Control por serie: cada equipo tiene serie única (etiqueta del fabricante). Permite trazabilidad, garantía y detección de robos.
 

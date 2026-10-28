@@ -300,7 +300,7 @@ export function EquiposView() {
               </div>
               <p className="tabular mt-1 text-2xl font-bold tabular-nums text-foreground">{fmtNum(animAveriados)}</p>
             </motion.div>
-            {/* 4. En retiro */}
+            {/* 4. Despachado */}
             <motion.div
               whileHover={{ scale: 1.02 }}
               transition={{ type: "spring", stiffness: 300, damping: 20 }}
@@ -309,7 +309,7 @@ export function EquiposView() {
             >
               <div className="flex items-center gap-1.5">
                 <Undo className="h-3 w-3 text-muted-foreground" {...ICON_PROPS} />
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">En retiro</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Despachado</p>
               </div>
               <p className="tabular mt-1 text-2xl font-bold tabular-nums text-foreground">{fmtNum(animRetiro)}</p>
             </motion.div>

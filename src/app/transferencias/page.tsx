@@ -210,7 +210,7 @@ export default function TransferenciasPage() {
       }
       if (seriesNoDisponibles.length > 0) {
         setError(
-          `${seriesNoDisponibles.length} serie(s) existen pero no están disponibles (averiadas o en retiro). ` +
+          `${seriesNoDisponibles.length} serie(s) existen pero no están disponibles (averiadas o despachado). ` +
           `No se pueden despachar equipos que no estén disponibles.`
         );
         setConfirming(false);
@@ -694,7 +694,7 @@ export default function TransferenciasPage() {
                           {seriesNoDisponibles.length} serie(s) NO disponibles
                         </p>
                         <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
-                          Existen en el inventario pero su estado no es "disponible" (averiadas o en retiro).
+                          Existen en el inventario pero su estado no es "disponible" (averiadas o despachado).
                           No se pueden despachar equipos que no estén disponibles.
                         </p>
                         <div className="mt-2 flex flex-wrap gap-1">

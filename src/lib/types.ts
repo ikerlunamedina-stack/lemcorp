@@ -45,7 +45,7 @@ export interface ESTADO_META_ENTRY {
 export const ESTADO_META: Record<EstadoEquipo, ESTADO_META_ENTRY> = {
   disponible: { label: "Disponible", short: "Disponible", icon: "check", tone: "ok" },
   averiado: { label: "Averiado", short: "Averiado", icon: "x", tone: "danger" },
-  en_retiro: { label: "En retiro", short: "Retiro", icon: "undo", tone: "warn" },
+  en_retiro: { label: "Despachado", short: "Despachado", icon: "undo", tone: "warn" },
 };
 
 // ─────────── Antigüedad de equipos ───────────

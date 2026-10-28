@@ -310,67 +310,22 @@ export function DespachosView() {
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="anim-slide-up mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 lg:grid-cols-5">
-        <StatCard label="Total despachos" value={despachos.length} icon={<Send className="h-4 w-4" {...ICON_PROPS} />} />
-        <StatCard label="Unidades enviadas" value={fmtNum(totalDespachado)} icon={<TrendingDown className="h-4 w-4" {...ICON_PROPS} />} />
-        <StatCard label="Hoy" value={despachosHoy.length} sub={`${fmtNum(totalDespachadoHoy)} und`} icon={<Calendar className="h-4 w-4" {...ICON_PROPS} />} highlight />
-        <StatCard label="Días con despachos" value={diasConDespachos} icon={<Hash className="h-4 w-4" {...ICON_PROPS} />} />
-        <StatCard label="Destinatarios" value={tecnicosUnicos} icon={<Users className="h-4 w-4" {...ICON_PROPS} />} />
-      </div>
-
-      {/* Toolbar historial */}
-      <div className="anim-slide-up mt-6 flex flex-wrap items-center gap-2">
-        <AuroraSearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder="Buscar por producto, destinatario, destino…"
-          placeholderFocused="Escribe para filtrar despachos…"
-          className="w-full sm:w-72"
-        />
-        <button
-          onClick={() => setFilterToday(!filterToday)}
-          className={cn(
-            "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors",
-            filterToday
-              ? "border-foreground bg-foreground text-background"
-              : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-          )}
-        >
-          <Calendar className="h-3.5 w-3.5" {...ICON_PROPS} />
-          {filterToday ? "Solo hoy" : "Ver todos"}
-        </button>
-        {/* Toggle de vista: Tabla (plana y ordenable) vs Línea de tiempo (agrupada) */}
-        <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
-          <button
-            onClick={() => setViewMode("tabla")}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
-              viewMode === "tabla"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            )}
-            title="Vista de tabla plana — ordena por cualquier columna"
-          >
-            <Table2 className="h-3.5 w-3.5" {...ICON_PROPS} /> Tabla
-          </button>
-          <button
-            onClick={() => setViewMode("timeline")}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
-              viewMode === "timeline"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            )}
-            title="Vista agrupada por día y destinatario"
-          >
-            <ListTree className="h-3.5 w-3.5" {...ICON_PROPS} /> Línea de tiempo
-          </button>
-        </div>
-        <span className="text-[11px] text-muted-foreground">
-          {filteredDespachos.length} despacho(s) · {porDia.length} día(s)
-        </span>
-      </div>
+      {/* Layout 2 columnas: tabla + historial izquierda, KPIs + filtros derecha */}
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* COLUMNA IZQUIERDA (2/3): búsqueda + historial */}
+        <div className="lg:col-span-2">
+          <div className="anim-slide-up flex flex-wrap items-center gap-2">
+            <AuroraSearchInput
+              value={query}
+              onChange={setQuery}
+              placeholder="Buscar por producto, destinatario, destino…"
+              placeholderFocused="Escribe para filtrar despachos…"
+              className="w-full sm:w-72"
+            />
+            <span className="text-[11px] text-muted-foreground">
+              {filteredDespachos.length} despacho(s) · {porDia.length} día(s)
+            </span>
+          </div>
 
       {/* Historial — vista de tabla plana o línea de tiempo */}
       {filteredDespachos.length === 0 ? (
@@ -672,6 +627,104 @@ export function DespachosView() {
           </div>
         </div>
       )}
+        </div>
+
+        {/* COLUMNA DERECHA (1/3): KPIs + vista + filtro + resumen */}
+        <div className="space-y-3">
+          {/* KPIs compactos en grid 2x2 */}
+          <div className="grid grid-cols-2 gap-2">
+            <KpiCard label="Despachos" value={despachos.length} icon={<Send className="h-4 w-4" {...ICON_PROPS} />} />
+            <KpiCard label="Unidades" value={fmtNum(totalDespachado)} icon={<TrendingDown className="h-4 w-4" {...ICON_PROPS} />} />
+            <KpiCard label="Hoy" value={despachosHoy.length} sub={`${fmtNum(totalDespachadoHoy)} und`} icon={<Calendar className="h-4 w-4" {...ICON_PROPS} />} highlight />
+            <KpiCard label="Destinatarios" value={tecnicosUnicos} icon={<Users className="h-4 w-4" {...ICON_PROPS} />} />
+          </div>
+
+          {/* Vista: Tabla / Línea de tiempo */}
+          <div className="rounded-lg border border-border bg-card p-3">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Vista</p>
+            <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+              <button
+                onClick={() => setViewMode("tabla")}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors",
+                  viewMode === "tabla"
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+                title="Vista de tabla plana — ordena por cualquier columna"
+              >
+                <Table2 className="h-3.5 w-3.5" {...ICON_PROPS} /> Tabla
+              </button>
+              <button
+                onClick={() => setViewMode("timeline")}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors",
+                  viewMode === "timeline"
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+                title="Vista agrupada por día y destinatario"
+              >
+                <ListTree className="h-3.5 w-3.5" {...ICON_PROPS} /> Línea
+              </button>
+            </div>
+          </div>
+
+          {/* Filtro de fecha */}
+          <div className="rounded-lg border border-border bg-card p-3">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Filtro de fecha</p>
+            <button
+              onClick={() => setFilterToday(!filterToday)}
+              className={cn(
+                "flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors",
+                filterToday
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              <Calendar className="h-3.5 w-3.5" {...ICON_PROPS} />
+              {filterToday ? "Solo hoy" : "Ver todos los días"}
+            </button>
+          </div>
+
+          {/* Resumen: top destinatario + día con más despachos */}
+          {despachos.length > 0 && (() => {
+            const porTecnico: Record<string, number> = {};
+            const porDiaCount: Record<string, number> = {};
+            for (const d of despachos) {
+              const t = d.tecnico || "(sin destinatario)";
+              porTecnico[t] = (porTecnico[t] ?? 0) + d.cantidad;
+              const dia = new Date(d.fecha).toLocaleDateString("es-PE", { day: "2-digit", month: "short" });
+              porDiaCount[dia] = (porDiaCount[dia] ?? 0) + d.cantidad;
+            }
+            const topTec = Object.entries(porTecnico).sort((a, b) => b[1] - a[1])[0];
+            const topDia = Object.entries(porDiaCount).sort((a, b) => b[1] - a[1])[0];
+            return (
+              <div className="rounded-lg border border-border bg-card p-3">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Resumen</p>
+                {topTec && (
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] font-medium text-foreground">{topTec[0]}</p>
+                      <p className="text-[10px] text-muted-foreground">Top destinatario</p>
+                    </div>
+                    <span className="shrink-0 text-[13px] font-bold tabular-nums text-foreground">{fmtNum(topTec[1])}</span>
+                  </div>
+                )}
+                {topDia && (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] font-medium text-foreground">{topDia[0]}</p>
+                      <p className="text-[10px] text-muted-foreground">Día con más despachos</p>
+                    </div>
+                    <span className="shrink-0 text-[13px] font-bold tabular-nums text-foreground">{fmtNum(topDia[1])}</span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+      </div>
 
       {/* Dialog PEGAR/SUBIR DESPACHOS + IA */}
       <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
@@ -822,6 +875,23 @@ function StatCard({ label, value, sub, icon, highlight }: { label: string; value
       </div>
       <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">{label}</p>
       {sub && <p className="text-[10px] text-muted-foreground/70">{sub}</p>}
+    </div>
+  );
+}
+
+/** KPI compacto vertical para el sidebar (columna derecha) — valor grande arriba, etiqueta abajo */
+function KpiCard({ label, value, sub, icon, highlight }: { label: string; value: string | number; sub?: string; icon: React.ReactNode; highlight?: boolean }) {
+  return (
+    <div className={cn(
+      "rounded-lg border border-border bg-card p-3 transition-colors",
+      highlight && "border-foreground/30 bg-foreground/5"
+    )}>
+      <div className="flex items-center justify-between">
+        <span className="text-muted-foreground">{icon}</span>
+        {sub && <span className="text-[10px] font-medium tabular-nums text-muted-foreground">{sub}</span>}
+      </div>
+      <p className="mt-1.5 text-[20px] font-bold tabular-nums leading-none text-foreground">{value}</p>
+      <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
     </div>
   );
 }

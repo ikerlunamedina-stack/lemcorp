@@ -41,7 +41,7 @@ export default function AlertasPage() {
           <div className="press-card rounded-2xl bg-card p-4 shadow-sm">
             <div className="mb-2 flex items-center gap-2"><Clock className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} /></div>
             <p className="text-[24px] font-bold tabular-nums text-foreground">{equiposRetiro.length}</p>
-            <p className="text-[11px] text-muted-foreground">En retiro</p>
+            <p className="text-[11px] text-muted-foreground">Despachado</p>
           </div>
         </div>
 

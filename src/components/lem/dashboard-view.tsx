@@ -777,7 +777,7 @@ export function DashboardView() {
         <SpaceCard>
           <CardHeader
             title="Estado de Equipos"
-            infoText="Distribución de equipos por estado: disponibles, averiados y en retiro."
+            infoText="Distribución de equipos por estado: disponibles, averiados y despachado."
           />
           <div className="flex items-center gap-4">
             <Donut
@@ -785,7 +785,7 @@ export function DashboardView() {
               segments={[
                 { label: "Disponible", value: equipos.filter(e => e.estado === "disponible").length, color: "oklch(0.65 0.18 145)" },
                 { label: "Averiado", value: equipos.filter(e => e.estado === "averiado").length, color: "oklch(0.55 0.22 25)" },
-                { label: "En retiro", value: equipos.filter(e => e.estado === "en_retiro").length, color: "oklch(0.70 0.15 85)" },
+                { label: "Despachado", value: equipos.filter(e => e.estado === "en_retiro").length, color: "oklch(0.70 0.15 85)" },
               ].filter(s => s.value > 0)}
               centerLabel={String(equipos.length)}
             />
@@ -809,7 +809,7 @@ export function DashboardView() {
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px]">
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: "oklch(0.70 0.15 85)" }} />
-                      <span className="text-muted-foreground">En retiro</span>
+                      <span className="text-muted-foreground">Despachado</span>
                       <strong className="ml-auto tabular-nums text-foreground">{ret} ({Math.round(ret/total*100)}%)</strong>
                     </div>
                   </>
