@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/lem/use-confirm";
+import { isAudioUnlocked, onAudioUnlock, unlockAudioManually, playAlarmaHorario } from "@/lib/alarma";
 
 const ICON_PROPS = { strokeWidth: 1.5 } as const;
 
@@ -124,6 +125,12 @@ export function HorarioView() {
   useEffect(() => {
     const id = setInterval(() => setPulseKey((k) => k + 1), 5000);
     return () => clearInterval(id);
+  }, []);
+
+  // Estado de desbloqueo de audio (para el banner "Activar alarma")
+  const [audioUnlocked, setAudioUnlocked] = useState(() => isAudioUnlocked());
+  useEffect(() => {
+    return onAudioUnlock(() => setAudioUnlocked(true));
   }, []);
 
   // Estado UI para la pestaña de día seleccionada
@@ -240,6 +247,43 @@ export function HorarioView() {
         </div>
         <Clock className="h-5 w-5 text-muted-foreground" {...ICON_PROPS} />
       </div>
+
+      {/* Banner: Activar alarma — los navegadores bloquean el autoplay de audio
+          hasta que el usuario interactúa. Este banner pide un click explícito
+          (como YouTube "play") para desbloquear el audio permanentemente. */}
+      {!audioUnlocked && (
+        <div className="anim-slide-up mt-4 flex flex-col gap-3 rounded-lg border border-foreground/30 bg-foreground/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5">
+            <BellRing className="mt-0.5 h-4 w-4 shrink-0 text-foreground" {...ICON_PROPS} />
+            <div>
+              <p className="text-[13px] font-medium text-foreground">Activa la alarma de horario</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Los navegadores bloquean el audio hasta que haces click. Toca el botón una vez para que la alarma suene (incluso en pestañas en segundo plano).
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              unlockAudioManually();
+              // Reproduce el ringtone para confirmar que el audio funciona
+              void playAlarmaHorario();
+            }}
+            className="press inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-foreground px-4 text-[13px] font-medium text-background hover:bg-foreground/90"
+          >
+            <BellRing className="h-4 w-4" {...ICON_PROPS} />
+            Activar alarma
+          </button>
+        </div>
+      )}
+      {audioUnlocked && (
+        <div className="anim-slide-up mt-4 flex items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-4 py-2.5">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+            <Check className="h-3 w-3" {...ICON_PROPS} />
+          </span>
+          <p className="text-[12px] font-medium text-foreground">Alarma activada</p>
+          <p className="text-[11px] text-muted-foreground">· sonará cuando empiece una actividad (también en pestañas en segundo plano)</p>
+        </div>
+      )}
 
       {/* KPIs */}
       <div className="anim-slide-up mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
