@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+
 interface LemcorpLogoProps {
   className?: string;
   /** Altura del logo en píxeles (el ancho se calcula proporcionalmente) */
@@ -13,16 +15,24 @@ interface LemcorpLogoProps {
  *  2. Wordmark "LEMCORP" (L E M en azul corporativo · C O R P en rojo con halo blanco)
  *  3. Submarca "LOGISTICS" (negro industrial con halo blanco)
  * Fondo 100% transparente. Sin guías de construcción ni trazadores cinéticos.
+ * En modo oscuro se envuelve en un chip blanco para que los colores oscuros
+ * (azul #003882 y negro #0A0A0A) se vean correctamente.
  */
 export function LemcorpLogo({ className, size = 30 }: LemcorpLogoProps) {
   const ratio = 890 / 465;
   const height = size;
   const width = Math.round(size * ratio);
   return (
-    <svg
-      className={className}
-      width={width}
-      height={height}
+    <span
+      className={cn(
+        "inline-flex items-center justify-center rounded-md px-1 py-0.5",
+        "dark:bg-white/95 dark:shadow-sm",
+        className
+      )}
+    >
+      <svg
+        width={width}
+        height={height}
       viewBox="60 55 890 465"
       xmlns="http://www.w3.org/2000/svg"
       aria-label="LEMCORP LOGISTICS"
@@ -227,5 +237,6 @@ export function LemcorpLogo({ className, size = 30 }: LemcorpLogoProps) {
         fill="#0A0A0A"
       />
     </svg>
+    </span>
   );
 }
