@@ -52,6 +52,7 @@ export function DespachosView() {
   const despachos = useStore((s) => s.despachos);
   const findProductBySku = useStore((s) => s.findProductBySku);
   const registrarDespachosBulk = useStore((s) => s.registrarDespachosBulk);
+  const registrarDespacho = useStore((s) => s.registrarDespacho);
   const deleteDespacho = useStore((s) => s.deleteDespacho);
   const { toast } = useToast();
 
@@ -68,6 +69,55 @@ export function DespachosView() {
   const [analizando, setAnalizando] = useState(false);
   const [resultadoIA, setResultadoIA] = useState<{ ok: number; fail: number; fails: string[]; totalUnidades: number; porTecnico: Record<string, number>; porDia: Record<string, number> } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // ─── Barra de registro rápido (quick-add) ───
+  const [qSku, setQSku] = useState("");
+  const [qCant, setQCant] = useState("");
+  const [qTec, setQTec] = useState("");
+  const [qDest, setQDest] = useState("");
+  const skuInputRef = useRef<HTMLInputElement>(null);
+
+  // Producto detectado al escribir el SKU (para mostrar stock antes/después)
+  const qProducto = useMemo(() => {
+    const s = qSku.trim();
+    if (!s) return null;
+    return findProductBySku(s) ?? null;
+  }, [qSku, findProductBySku]);
+
+  const qCantNum = parseInt(qCant, 10) || 0;
+  const qStockDespues = qProducto ? qProducto.quantity - qCantNum : null;
+  const qPuedeDespachar = qProducto && qCantNum > 0 && qStockDespues !== null && qStockDespues >= 0;
+
+  const handleQuickAdd = () => {
+    if (!qProducto) {
+      toast({ title: "SKU no encontrado", description: `"${qSku}" no existe en el catálogo`, variant: "destructive" });
+      return;
+    }
+    if (qCantNum <= 0) {
+      toast({ title: "Cantidad inválida", variant: "destructive" });
+      return;
+    }
+    if (qProducto.quantity < qCantNum) {
+      toast({ title: "Stock insuficiente", description: `Disponible: ${qProducto.quantity} · Solicitado: ${qCantNum}`, variant: "destructive" });
+      return;
+    }
+    const res = registrarDespacho({
+      sku: qSku.trim(),
+      cantidad: qCantNum,
+      tecnico: qTec.trim() || undefined,
+      destino: qDest.trim() || undefined,
+    });
+    if (res.ok) {
+      toast({
+        title: "Despacho registrado",
+        description: `${qCantNum} × ${qProducto.name} → ${qTec || "—"}${qDest ? ` · ${qDest}` : ""}`,
+      });
+      setQSku(""); setQCant(""); setQTec(""); setQDest("");
+      skuInputRef.current?.focus();
+    } else {
+      toast({ title: "No se pudo registrar", description: res.msg, variant: "destructive" });
+    }
+  };
 
   // Parsear texto pegado en tiempo real
   const lineasParseadas = useMemo((): DespachoImportado[] => {
@@ -310,22 +360,134 @@ export function DespachosView() {
         </div>
       </div>
 
-      {/* Layout 2 columnas: tabla + historial izquierda, KPIs + filtros derecha */}
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* COLUMNA IZQUIERDA (2/3): búsqueda + historial */}
-        <div className="lg:col-span-2">
-          <div className="anim-slide-up flex flex-wrap items-center gap-2">
-            <AuroraSearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder="Buscar por producto, destinatario, destino…"
-              placeholderFocused="Escribe para filtrar despachos…"
-              className="w-full sm:w-72"
+      {/* ─── Barra de registro rápido (workbench práctico) ─── */}
+      <div className="anim-slide-up mt-4 rounded-lg border border-border bg-card p-3">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
+          {/* SKU */}
+          <div className="flex-1">
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">SKU</label>
+            <input
+              ref={skuInputRef}
+              value={qSku}
+              onChange={(e) => setQSku(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleQuickAdd(); }}
+              placeholder="Ej: 1066990"
+              list="quick-sku-list"
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-[13px] text-foreground outline-none focus:border-foreground"
             />
-            <span className="text-[11px] text-muted-foreground">
-              {filteredDespachos.length} despacho(s) · {porDia.length} día(s)
-            </span>
+            <datalist id="quick-sku-list">
+              {products.slice(0, 100).map((p) => (
+                <option key={p.id} value={p.sku}>{p.name}</option>
+              ))}
+            </datalist>
           </div>
+          {/* Cantidad */}
+          <div className="w-full lg:w-24">
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Cantidad</label>
+            <input
+              value={qCant}
+              onChange={(e) => setQCant(e.target.value.replace(/[^0-9]/g, ""))}
+              onKeyDown={(e) => { if (e.key === "Enter") handleQuickAdd(); }}
+              placeholder="0"
+              inputMode="numeric"
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-center text-[13px] font-semibold tabular-nums text-foreground outline-none focus:border-foreground"
+            />
+          </div>
+          {/* Destinatario */}
+          <div className="flex-1">
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Destinatario</label>
+            <input
+              value={qTec}
+              onChange={(e) => setQTec(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleQuickAdd(); }}
+              placeholder="Ej: J. Pérez"
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-[13px] text-foreground outline-none focus:border-foreground"
+            />
+          </div>
+          {/* Destino */}
+          <div className="flex-1">
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Destino</label>
+            <input
+              value={qDest}
+              onChange={(e) => setQDest(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleQuickAdd(); }}
+              placeholder="Ej: Obra Norte"
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-[13px] text-foreground outline-none focus:border-foreground"
+            />
+          </div>
+          {/* Despachar */}
+          <button
+            onClick={handleQuickAdd}
+            disabled={!qPuedeDespachar}
+            className={cn(
+              "press inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-medium transition-colors",
+              qPuedeDespachar
+                ? "bg-foreground text-background hover:bg-foreground/90"
+                : "cursor-not-allowed border border-border bg-muted text-muted-foreground"
+            )}
+          >
+            <Send className="h-4 w-4" {...ICON_PROPS} /> Despachar
+          </button>
+        </div>
+        {/* Info de stock antes/después del despacho */}
+        {qSku.trim() && (
+          <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-border pt-2 text-[11px]">
+            {qProducto ? (
+              <>
+                <span className="font-medium text-foreground">{qProducto.name}</span>
+                <span className="text-muted-foreground">Stock: <span className="font-semibold tabular-nums text-foreground">{qProducto.quantity}</span></span>
+                {qCantNum > 0 && (
+                  <span className={cn("font-medium", qStockDespues !== null && qStockDespues < 0 ? "text-destructive" : "text-foreground")}>
+                    Después: <span className="tabular-nums">{qStockDespues}</span>
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-destructive">SKU "{qSku}" no encontrado en el catálogo</span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Toolbar compacto inline: búsqueda + filtro + vista + resumen de hoy */}
+      <div className="anim-slide-up mt-4 flex flex-wrap items-center gap-2">
+        <AuroraSearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Buscar despacho…"
+          placeholderFocused="Filtra por producto, destinatario…"
+          className="w-full sm:w-64"
+        />
+        <button
+          onClick={() => setFilterToday(!filterToday)}
+          className={cn(
+            "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors",
+            filterToday
+              ? "border-foreground bg-foreground text-background"
+              : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+          )}
+        >
+          <Calendar className="h-3.5 w-3.5" {...ICON_PROPS} />
+          {filterToday ? "Solo hoy" : "Todos"}
+        </button>
+        <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
+          <button
+            onClick={() => setViewMode("tabla")}
+            className={cn("flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors", viewMode === "tabla" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+          >
+            <Table2 className="h-3.5 w-3.5" {...ICON_PROPS} /> Tabla
+          </button>
+          <button
+            onClick={() => setViewMode("timeline")}
+            className={cn("flex items-center gap-1 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors", viewMode === "timeline" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+          >
+            <ListTree className="h-3.5 w-3.5" {...ICON_PROPS} /> Línea
+          </button>
+        </div>
+        <span className="ml-auto text-[11px] text-muted-foreground">
+          Hoy: <span className="font-medium text-foreground">{despachosHoy.length}</span> despachos · <span className="font-medium text-foreground">{fmtNum(totalDespachadoHoy)}</span> und · Total: <span className="font-medium text-foreground">{fmtNum(totalDespachado)}</span>
+        </span>
+      </div>
 
       {/* Historial — vista de tabla plana o línea de tiempo */}
       {filteredDespachos.length === 0 ? (
@@ -627,104 +789,6 @@ export function DespachosView() {
           </div>
         </div>
       )}
-        </div>
-
-        {/* COLUMNA DERECHA (1/3): KPIs + vista + filtro + resumen */}
-        <div className="space-y-3">
-          {/* KPIs compactos en grid 2x2 */}
-          <div className="grid grid-cols-2 gap-2">
-            <KpiCard label="Despachos" value={despachos.length} icon={<Send className="h-4 w-4" {...ICON_PROPS} />} />
-            <KpiCard label="Unidades" value={fmtNum(totalDespachado)} icon={<TrendingDown className="h-4 w-4" {...ICON_PROPS} />} />
-            <KpiCard label="Hoy" value={despachosHoy.length} sub={`${fmtNum(totalDespachadoHoy)} und`} icon={<Calendar className="h-4 w-4" {...ICON_PROPS} />} highlight />
-            <KpiCard label="Destinatarios" value={tecnicosUnicos} icon={<Users className="h-4 w-4" {...ICON_PROPS} />} />
-          </div>
-
-          {/* Vista: Tabla / Línea de tiempo */}
-          <div className="rounded-lg border border-border bg-card p-3">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Vista</p>
-            <div className="flex items-center rounded-lg border border-border bg-background p-0.5">
-              <button
-                onClick={() => setViewMode("tabla")}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors",
-                  viewMode === "tabla"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-                title="Vista de tabla plana — ordena por cualquier columna"
-              >
-                <Table2 className="h-3.5 w-3.5" {...ICON_PROPS} /> Tabla
-              </button>
-              <button
-                onClick={() => setViewMode("timeline")}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[12px] font-medium transition-colors",
-                  viewMode === "timeline"
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-                title="Vista agrupada por día y destinatario"
-              >
-                <ListTree className="h-3.5 w-3.5" {...ICON_PROPS} /> Línea
-              </button>
-            </div>
-          </div>
-
-          {/* Filtro de fecha */}
-          <div className="rounded-lg border border-border bg-card p-3">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Filtro de fecha</p>
-            <button
-              onClick={() => setFilterToday(!filterToday)}
-              className={cn(
-                "flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors",
-                filterToday
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              <Calendar className="h-3.5 w-3.5" {...ICON_PROPS} />
-              {filterToday ? "Solo hoy" : "Ver todos los días"}
-            </button>
-          </div>
-
-          {/* Resumen: top destinatario + día con más despachos */}
-          {despachos.length > 0 && (() => {
-            const porTecnico: Record<string, number> = {};
-            const porDiaCount: Record<string, number> = {};
-            for (const d of despachos) {
-              const t = d.tecnico || "(sin destinatario)";
-              porTecnico[t] = (porTecnico[t] ?? 0) + d.cantidad;
-              const dia = new Date(d.fecha).toLocaleDateString("es-PE", { day: "2-digit", month: "short" });
-              porDiaCount[dia] = (porDiaCount[dia] ?? 0) + d.cantidad;
-            }
-            const topTec = Object.entries(porTecnico).sort((a, b) => b[1] - a[1])[0];
-            const topDia = Object.entries(porDiaCount).sort((a, b) => b[1] - a[1])[0];
-            return (
-              <div className="rounded-lg border border-border bg-card p-3">
-                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Resumen</p>
-                {topTec && (
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[12px] font-medium text-foreground">{topTec[0]}</p>
-                      <p className="text-[10px] text-muted-foreground">Top destinatario</p>
-                    </div>
-                    <span className="shrink-0 text-[13px] font-bold tabular-nums text-foreground">{fmtNum(topTec[1])}</span>
-                  </div>
-                )}
-                {topDia && (
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[12px] font-medium text-foreground">{topDia[0]}</p>
-                      <p className="text-[10px] text-muted-foreground">Día con más despachos</p>
-                    </div>
-                    <span className="shrink-0 text-[13px] font-bold tabular-nums text-foreground">{fmtNum(topDia[1])}</span>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-        </div>
-      </div>
 
       {/* Dialog PEGAR/SUBIR DESPACHOS + IA */}
       <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
