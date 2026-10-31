@@ -18,6 +18,7 @@ import {
   Filter,
   Calendar,
   MapPin,
+  Download,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
@@ -214,6 +215,34 @@ export function SeriesView() {
   const animSinDespachar30 = useCountUp(kpis.sinDespachar30);
   const animModelos = useCountUp(kpis.modelosDistintos);
 
+  // ─── Exportar series de un modelo a Excel ───
+  const exportSeriesModelo = async (modelo: string, items: typeof equipos) => {
+    const XLSX = await import("xlsx-js-style");
+    const rows: any[][] = [
+      ["Serie", "MAC", "CM MAC", "MTA MAC", "UA", "Estado", "Ubicación", "Antigüedad", "Observación", "Precio", "Fecha ingreso"],
+    ];
+    for (const e of items) {
+      const ant = e.estado === "disponible" ? calcularAntiguedad(e.createdAt) : null;
+      rows.push([
+        e.serie,
+        e.mac ?? "",
+        e.cmMac ?? "",
+        e.mtaMac ?? "",
+        e.ua ?? "",
+        ESTADO_META[e.estado].label,
+        e.ubicacion ?? "",
+        ant?.label ?? "—",
+        e.observacion ?? "",
+        e.precio ?? "",
+        new Date(e.createdAt).toLocaleDateString("es-PE"),
+      ]);
+    }
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, modelo.slice(0, 31) || "Series");
+    XLSX.writeFile(wb, `Series_${modelo.replace(/[^a-zA-Z0-9]/g, "_")}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
   return (
     <div className="select-text px-6 py-4 anim-fade-in">
       {/* Header */}
@@ -373,97 +402,83 @@ export function SeriesView() {
               })}
             </div>
 
-            {/* Lista de series agrupadas por modelo (expandible/colapsable) */}
+            {/* Lista de series agrupadas por modelo — cards compactos con badges + exportar */}
             {models.length === 0 ? (
               <p className="py-12 text-center text-[13px] text-muted-foreground">
                 {equipos.length === 0 ? "No hay series registradas. Las series se añaden automáticamente al recibir equipos en la página de Recepciones." : "Sin coincidencias."}
               </p>
             ) : (
-              <div className="space-y-6">
+              <div className="space-y-3">
                 {models.map(([modelo, items]) => {
-                  // Por defecto, los modelos con ≤50 series están "expandidos"; los más grandes
-                  // requieren click en la cabecera o en el botón "Ver X más" para expandir.
-                  const mostrarTabla =
-                    expandido[modelo] || items.length <= SERIES_POR_MODELO_INICIAL;
+                  const mostrarTabla = expandido[modelo] || items.length <= SERIES_POR_MODELO_INICIAL;
+                  const dispCount = items.filter((e) => e.estado === "disponible").length;
+                  const averCount = items.filter((e) => e.estado === "averiado").length;
+                  const retCount = items.filter((e) => e.estado === "en_retiro").length;
+                  const itemsToShow = mostrarTabla ? items : items.slice(0, 5);
                   return (
-                    <section key={modelo}>
-                      <div
-                        className="mb-3 flex cursor-pointer select-none items-baseline justify-between transition-colors hover:bg-muted/30 -mx-2 px-2 py-1 rounded"
-                        onClick={() => toggleExpandido(modelo)}
-                      >
-                        <h2 className="text-[15px] font-medium text-foreground">{modelo}</h2>
-                        <span className="text-[12px] tabular-nums text-muted-foreground">{items.length}</span>
-                      </div>
-                      <AnimatePresence initial={false}>
-                        {mostrarTabla && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                            className="overflow-hidden"
-                          >
-                            <div className="scroll-thin max-h-96 overflow-x-auto overflow-y-auto">
-                              <table className="w-full text-[13px]">
-                                <thead className="sticky top-0 bg-background">
-                                  <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                                    <th className="py-2 pr-3 font-medium">#</th>
-                                    <th className="py-2 pr-3 font-medium">Serie</th>
-                                    <th className="py-2 pr-3 font-medium">MAC</th>
-                                    <th className="py-2 pr-3 font-medium">CM MAC</th>
-                                    <th className="py-2 pr-3 font-medium">Estado</th>
-                                    <th className="py-2 pr-3 font-medium">Antig.</th>
-                                    <th className="py-2 pr-3 font-medium">Ubicación</th>
-                                    <th className="py-2 font-medium">Observación</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border">
-                                  {items.map((e, idx) => {
-                                    const ant = e.estado === "disponible" ? calcularAntiguedad(e.createdAt) : null;
-                                    return (
-                                      <tr key={e.id} className="anim-fade-in transition-colors duration-200 hover:bg-muted/30" style={{ animationDelay: `${Math.min(idx, 30) * 25}ms` }}>
-                                        <td className="py-2.5 pr-3 tabular-nums text-muted-foreground">{idx + 1}</td>
-                                        <td className="py-2.5 pr-3 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
-                                        <td className="py-2.5 pr-3 font-mono text-[11px] text-muted-foreground">{e.mac ?? "—"}</td>
-                                        <td className="py-2.5 pr-3 font-mono text-[11px] text-muted-foreground">{e.cmMac ?? "—"}</td>
-                                        <td className="py-2.5 pr-3">
-                                          <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                                            <EstadoIcon name={ESTADO_META[e.estado].icon} className="h-3 w-3" />
-                                            {ESTADO_META[e.estado].short}
-                                          </span>
-                                        </td>
-                                        <td className="py-2.5 pr-3">
-                                          {ant ? (
-                                            <span className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium", ant.bg, ant.text)} title={ant.label}>
-                                              <span className={cn("h-1.5 w-1.5 rounded-full", ant.dot)} />
-                                              {ant.dias}d
-                                            </span>
-                                          ) : (
-                                            <span className="text-[10px] text-muted-foreground">—</span>
-                                          )}
-                                        </td>
-                                        <td className="py-2.5 pr-3 text-[12px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
-                                        <td className="py-2.5 text-[12px] text-muted-foreground">{e.observacion ?? "—"}</td>
-                                      </tr>
-                                    );
-                                  })}
-                                </tbody>
-                              </table>
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                      {!mostrarTabla && (
-                        <div className="mt-3">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => toggleExpandido(modelo)}
-                            className="press h-8 rounded-lg border-border bg-background text-[12px] font-medium hover:bg-muted"
-                          >
-                            Ver {items.length} series
-                          </Button>
+                    <section key={modelo} className="rounded-lg border border-border bg-card overflow-hidden">
+                      {/* Header del modelo: nombre + badges + exportar */}
+                      <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-muted/30">
+                        <button
+                          onClick={() => toggleExpandido(modelo)}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <span className="truncate text-[14px] font-semibold text-foreground">{modelo}</span>
+                          <span className="shrink-0 rounded-full bg-foreground px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-background">{items.length}</span>
+                        </button>
+                        {/* Badges de estado */}
+                        <div className="hidden items-center gap-1.5 sm:flex">
+                          {dispCount > 0 && <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">{dispCount} disp.</span>}
+                          {averCount > 0 && <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium text-destructive">{averCount} aver.</span>}
+                          {retCount > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">{retCount} desp.</span>}
                         </div>
+                        {/* Botón exportar */}
+                        <button
+                          onClick={() => exportSeriesModelo(modelo, items)}
+                          title={`Exportar ${items.length} series a Excel`}
+                          className="press inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                        >
+                          <Download className="h-3 w-3" {...ICON_PROPS} /> Excel
+                        </button>
+                      </div>
+                      {/* Tabla compacta — solo 3 columnas esenciales (Serie, Estado, Ubicación) */}
+                      <div className="overflow-x-auto scroll-thin">
+                        <table className="w-full text-[12px]">
+                          <thead>
+                            <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                              <th className="px-4 py-2 font-medium">Serie</th>
+                              <th className="px-3 py-2 font-medium">Estado</th>
+                              <th className="px-4 py-2 font-medium">Ubicación</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border/60">
+                            {itemsToShow.map((e) => (
+                              <tr key={e.id} className="transition-colors hover:bg-muted/30">
+                                <td className="px-4 py-2 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
+                                <td className="px-3 py-2">
+                                  <span className="flex items-center gap-1.5 text-[11px]">
+                                    <EstadoIcon name={ESTADO_META[e.estado].icon} className="h-3 w-3" />
+                                    <span className={cn(
+                                      e.estado === "disponible" ? "text-emerald-600" :
+                                      e.estado === "averiado" ? "text-destructive" :
+                                      "text-amber-600"
+                                    )}>{ESTADO_META[e.estado].short}</span>
+                                  </span>
+                                </td>
+                                <td className="px-4 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {/* Botón ver todas si hay más de 5 y no está expandido */}
+                      {!mostrarTabla && items.length > 5 && (
+                        <button
+                          onClick={() => toggleExpandido(modelo)}
+                          className="press w-full border-t border-border bg-muted/20 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                        >
+                          Ver las {items.length} series ▾
+                        </button>
                       )}
                     </section>
                   );
