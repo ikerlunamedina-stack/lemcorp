@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useConfirm } from "@/components/lem/use-confirm";
+import { requiereSeriePorNombre } from "@/lib/types";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -313,18 +314,39 @@ export default function RecepcionesPage() {
     try {
       const items = manualItems
         .filter((it) => it.sku.trim() && it.producto.trim() && Number(it.cantidad) > 0)
-        .map((it) => ({
-          sku: it.sku.trim(),
-          producto: it.producto.trim(),
-          unidad: it.unidad,
-          cantidad: Number(it.cantidad),
-          series: it.series.trim()
+        .map((it) => {
+          const prod = findProductBySku(it.sku.trim());
+          const requiere = requiereSeriePorNombre(it.producto) || prod?.categoria === "Equipo";
+          const series = it.series.trim()
             ? it.series.split(/[\n,;\s]+/).map((s) => s.trim()).filter(Boolean)
-            : [],
-          requiereSerie: it.series.trim().length > 0,
-        }));
+            : [];
+          return {
+            sku: it.sku.trim(),
+            producto: it.producto.trim(),
+            unidad: it.unidad,
+            cantidad: Number(it.cantidad),
+            series,
+            requiereSerie: requiere,
+          };
+        });
       if (items.length === 0) {
-        setError("No hay items válidos");
+        setError("No hay items válidos. Selecciona productos del catálogo e ingresa cantidades.");
+        setConfirming(false);
+        return;
+      }
+      // ─── Validación: equipos CON serie obligatoria ───
+      const erroresSerie: string[] = [];
+      for (const it of items) {
+        if (it.requiereSerie) {
+          if (it.series.length === 0) {
+            erroresSerie.push(`${it.producto}: requiere ${it.cantidad} serie(s) — no ingresaste ninguna`);
+          } else if (it.series.length !== it.cantidad) {
+            erroresSerie.push(`${it.producto}: debes ingresar ${it.cantidad} serie(s) — recibidas: ${it.series.length}`);
+          }
+        }
+      }
+      if (erroresSerie.length > 0) {
+        setError(`Equipos sin serie (obligatoria):\n\n• ${erroresSerie.join("\n• ")}`);
         setConfirming(false);
         return;
       }
@@ -1117,20 +1139,49 @@ export default function RecepcionesPage() {
                         </div>
                       </div>
 
-                      {/* Series — separado, sutil, solo para equipos */}
-                      <div className="mt-3 border-t border-border pt-3">
-                        <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                          Series
-                          <span className="ml-1.5 font-normal normal-case text-muted-foreground/60">(solo equipos — separar por coma)</span>
-                        </label>
-                        <textarea
-                          value={it.series}
-                          onChange={(e) => updateManualItem(i, "series", e.target.value)}
-                          placeholder="M91821ER7903, MV2135VR3979, …"
-                          rows={1}
-                          className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-[12px] resize-y"
-                        />
-                      </div>
+                      {/* Series — OBLIGATORIO para equipos, opcional para otros */}
+                      {(() => {
+                        const prod = products.find((p) => p.sku === it.sku);
+                        const requiere = it.producto ? requiereSeriePorNombre(it.producto) || prod?.categoria === "Equipo" : false;
+                        const cantNum = Number(it.cantidad) || 0;
+                        const seriesCount = it.series.trim() ? it.series.split(/[\n,;\s]+/).map((s) => s.trim()).filter(Boolean).length : 0;
+                        const seriesMatch = !requiere || !cantNum || seriesCount === cantNum;
+                        return (
+                          <div className={cn("mt-3 border-t border-border pt-3", requiere && !seriesMatch && "rounded-lg bg-amber-500/5 -m-1 p-1 pt-2 border-amber-500/20")}>
+                            <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
+                              <span className={requiere ? "text-foreground" : "text-muted-foreground"}>
+                                Series
+                                {requiere && <span className="ml-1 rounded bg-destructive px-1 py-0.5 text-[8px] font-bold uppercase text-white">Obligatorio</span>}
+                              </span>
+                              {requiere && cantNum > 0 && (
+                                <span className={cn("ml-auto normal-case font-medium", seriesMatch ? "text-emerald-600" : "text-amber-600")}>
+                                  {seriesCount}/{cantNum}
+                                </span>
+                              )}
+                              {!requiere && (
+                                <span className="ml-1.5 font-normal normal-case text-muted-foreground/60">(opcional — solo equipos)</span>
+                              )}
+                            </label>
+                            <textarea
+                              value={it.series}
+                              onChange={(e) => updateManualItem(i, "series", e.target.value)}
+                              placeholder={requiere
+                                ? `Ingresa ${cantNum || "?"} serie(s), una por línea o separadas por coma`
+                                : "M91821ER7903, MV2135VR3979, …"}
+                              rows={requiere ? Math.min(Math.max(cantNum, 1), 4) : 1}
+                              className={cn(
+                                "w-full rounded-lg border bg-background px-3 py-2 font-mono text-[12px] resize-y",
+                                requiere && !seriesMatch ? "border-amber-500/50" : "border-border"
+                              )}
+                            />
+                            {requiere && cantNum > 0 && !seriesMatch && (
+                              <p className="mt-1 text-[10px] font-medium text-amber-600">
+                                ⚠ Debes ingresar exactamente {cantNum} serie(s) — actualmente: {seriesCount}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>
