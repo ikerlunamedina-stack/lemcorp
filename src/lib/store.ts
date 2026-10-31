@@ -29,6 +29,7 @@ import {
   DEFAULT_SETTINGS,
   PERMISOS_POR_ROL,
   REGLAS_PREFIJO,
+  requiereSeriePorNombre,
   uid,
 } from "./types";
 
@@ -183,6 +184,7 @@ interface StoreState {
     destino?: string;
     observacion?: string;
     fecha?: number;
+    series?: string[];
   }) => { ok: boolean; msg: string };
   registrarDespachosBulk: (despachos: Array<{
     sku: string;
@@ -1037,7 +1039,7 @@ export const useStore = create<StoreState>()(
       },
 
       // ─── Despachos (valida SKU y stock, descuenta inventario) ───
-      registrarDespacho: ({ sku, cantidad, tecnico, destino, observacion, fecha }) => {
+      registrarDespacho: ({ sku, cantidad, tecnico, destino, observacion, fecha, series }) => {
         const skuTrim = sku.trim();
         const product = get().findProductBySku(skuTrim);
         if (!product) {
@@ -1052,6 +1054,49 @@ export const useStore = create<StoreState>()(
             msg: `Stock insuficiente. Disponible: ${product.quantity}, solicitado: ${cantidad}.`,
           };
         }
+        // ─── Validación de series para equipos ───
+        // Si el producto requiere serie (por nombre o categoría "Equipo"), las series son OBLIGATORIAS.
+        const requiereSerie = requiereSeriePorNombre(product.name) || product.categoria === "Equipo";
+        let seriesLimpias: string[] | undefined;
+        if (requiereSerie) {
+          if (!series || series.length === 0) {
+            return {
+              ok: false,
+              msg: `Este producto requiere serie. Ingresa ${cantidad} número(s) de serie.`,
+            };
+          }
+          seriesLimpias = series.map((s) => s.trim()).filter(Boolean);
+          if (seriesLimpias.length !== cantidad) {
+            return {
+              ok: false,
+              msg: `Debes ingresar ${cantidad} serie(s) — recibidas: ${seriesLimpias.length}.`,
+            };
+          }
+          // Validar que cada serie exista en el inventario de equipos y esté disponible
+          const equipos = get().equipos;
+          const seriesNoEncontradas: string[] = [];
+          const seriesNoDisponibles: string[] = [];
+          for (const s of seriesLimpias) {
+            const eq = equipos.find((e) => e.serie.trim().toLowerCase() === s.toLowerCase());
+            if (!eq) {
+              seriesNoEncontradas.push(s);
+            } else if (eq.estado !== "disponible") {
+              seriesNoDisponibles.push(`${s} (${eq.estado})`);
+            }
+          }
+          if (seriesNoEncontradas.length > 0) {
+            return {
+              ok: false,
+              msg: `Series NO registradas en el sistema: ${seriesNoEncontradas.join(", ")}. Regístralas primero en Recepciones.`,
+            };
+          }
+          if (seriesNoDisponibles.length > 0) {
+            return {
+              ok: false,
+              msg: `Series no disponibles (ya despachadas/averiadas): ${seriesNoDisponibles.join(", ")}`,
+            };
+          }
+        }
         const d: Despacho = {
           id: uid(),
           fecha: fecha || Date.now(),
@@ -1061,6 +1106,8 @@ export const useStore = create<StoreState>()(
           tecnico: tecnico?.trim() || undefined,
           destino: destino?.trim() || undefined,
           observacion: observacion?.trim() || undefined,
+          series: seriesLimpias,
+          requiereSerie,
         };
         set({
           despachos: [d, ...get().despachos],
@@ -1069,6 +1116,20 @@ export const useStore = create<StoreState>()(
               ? { ...p, quantity: p.quantity - cantidad, updatedAt: Date.now() }
               : p
           ),
+          // Marcar equipos despachados (estado → en_retiro, ubicación → técnico/destino)
+          equipos: requiereSerie && seriesLimpias
+            ? get().equipos.map((e) => {
+                const match = seriesLimpias!.some((s) => s.toLowerCase() === e.serie.trim().toLowerCase());
+                if (!match) return e;
+                return {
+                  ...e,
+                  estado: "en_retiro" as EstadoEquipo,
+                  updatedAt: Date.now(),
+                  ubicacion: tecnico?.trim() || destino?.trim() || e.ubicacion,
+                  observacion: `Despachado a ${tecnico || destino || "—"}`,
+                };
+              })
+            : get().equipos,
         });
         return {
           ok: true,

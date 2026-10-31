@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { fmtNum } from "@/lib/num";
+import { requiereSeriePorNombre } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { AuroraSearchInput } from "@/components/lem/aurora-search-input";
@@ -78,6 +79,7 @@ export function DespachosView() {
   const [qCant, setQCant] = useState("");
   const [qTec, setQTec] = useState("");
   const [qDest, setQDest] = useState("");
+  const [qSeries, setQSeries] = useState("");
   const skuInputRef = useRef<HTMLInputElement>(null);
 
   // Producto detectado al escribir el SKU (para mostrar stock antes/después)
@@ -89,7 +91,16 @@ export function DespachosView() {
 
   const qCantNum = parseInt(qCant, 10) || 0;
   const qStockDespues = qProducto ? qProducto.quantity - qCantNum : null;
-  const qPuedeDespachar = qProducto && qCantNum > 0 && qStockDespues !== null && qStockDespues >= 0;
+  // Detectar si el producto requiere serie (equipo)
+  const qRequiereSerie = qProducto
+    ? requiereSeriePorNombre(qProducto.name) || qProducto.categoria === "Equipo"
+    : false;
+  // Parsear series ingresadas (separadas por coma o salto de línea)
+  const qSeriesArray = useMemo(() => {
+    return qSeries.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+  }, [qSeries]);
+  const qSeriesValidas = !qRequiereSerie || (qSeriesArray.length === qCantNum && qCantNum > 0);
+  const qPuedeDespachar = qProducto && qCantNum > 0 && qStockDespues !== null && qStockDespues >= 0 && qSeriesValidas;
 
   const handleQuickAdd = () => {
     if (!qProducto) {
@@ -109,13 +120,14 @@ export function DespachosView() {
       cantidad: qCantNum,
       tecnico: qTec.trim() || undefined,
       destino: qDest.trim() || undefined,
+      series: qRequiereSerie ? qSeriesArray : undefined,
     });
     if (res.ok) {
       toast({
         title: "Despacho registrado",
-        description: `${qCantNum} × ${qProducto.name} → ${qTec || "—"}${qDest ? ` · ${qDest}` : ""}`,
+        description: `${qCantNum} × ${qProducto.name} → ${qTec || "—"}${qDest ? ` · ${qDest}` : ""}${qRequiereSerie ? ` · ${qSeriesArray.length} serie(s)` : ""}`,
       });
-      setQSku(""); setQCant(""); setQTec(""); setQDest("");
+      setQSku(""); setQCant(""); setQTec(""); setQDest(""); setQSeries("");
       skuInputRef.current?.focus();
     } else {
       toast({ title: "No se pudo registrar", description: res.msg, variant: "destructive" });
@@ -459,6 +471,27 @@ export function DespachosView() {
               </>
             ) : (
               <span className="text-destructive">SKU "{qSku}" no encontrado en el catálogo</span>
+            )}
+          </div>
+        )}
+        {/* Campo de series — aparece SOLO cuando el producto es un equipo que requiere serie */}
+        {qRequiereSerie && qProducto && (
+          <div className="mt-2 border-t border-border pt-2">
+            <label className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-foreground">
+              <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
+              Series obligatorias — {qCantNum > 0 ? `${qSeriesArray.length}/${qCantNum} ingresadas` : "ingresa la cantidad primero"}
+            </label>
+            <textarea
+              value={qSeries}
+              onChange={(e) => setQSeries(e.target.value)}
+              placeholder={`Ingresa ${qCantNum || "?"} serie(s), una por línea o separadas por coma:\nM91821ER7903\nMV2135VR3979`}
+              rows={Math.min(Math.max(qCantNum, 1), 4)}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-[12px] resize-y"
+            />
+            {qCantNum > 0 && qSeriesArray.length > 0 && qSeriesArray.length !== qCantNum && (
+              <p className="mt-1 text-[10px] font-medium text-amber-600">
+                ⚠ Debes ingresar exactamente {qCantNum} serie(s) — actualmente: {qSeriesArray.length}
+              </p>
             )}
           </div>
         )}
