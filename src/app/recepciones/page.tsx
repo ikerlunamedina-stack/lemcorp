@@ -17,7 +17,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import { fmtNum } from "@/lib/num";
 import { cn } from "@/lib/utils";
@@ -298,13 +298,13 @@ export default function RecepcionesPage() {
 
   // ─── Recepción manual ───
   const addManualItem = () => {
-    setManualItems([...manualItems, { sku: "", producto: "", unidad: "UNIDAD", cantidad: "1", series: "" }]);
+    setManualItems(prev => [...prev, { sku: "", producto: "", unidad: "UNIDAD", cantidad: "1", series: "" }]);
   };
   const removeManualItem = (i: number) => {
-    setManualItems(manualItems.filter((_, idx) => idx !== i));
+    setManualItems(prev => prev.filter((_, idx) => idx !== i));
   };
   const updateManualItem = (i: number, field: string, value: string) => {
-    setManualItems(manualItems.map((it, idx) => idx === i ? { ...it, [field]: value } : it));
+    setManualItems(prev => prev.map((it, idx) => idx === i ? { ...it, [field]: value } : it));
   };
 
   const confirmarRecepcionManual = () => {
@@ -937,11 +937,14 @@ export default function RecepcionesPage() {
         {/* Dialog de recepción manual */}
         <Dialog open={manualOpen} onOpenChange={(o) => setManualOpen(o)}>
           <DialogContent className="max-w-3xl p-0 gap-0 rounded-lg">
-            <DialogHeader className="border-b border-border px-5 py-3.5">
-              <DialogTitle className="text-[15px] font-semibold flex items-center gap-2">
+            <DialogHeader className="border-b border-border px-5 py-4">
+              <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold">
                 <Plus className="h-4 w-4" {...ICON_PROPS} />
-                Nueva recepción manual
+                Nueva recepción
               </DialogTitle>
+              <DialogDescription className="text-[12px] mt-1">
+                Registrá el ingreso de materiales al almacén. Los productos deben existir en el catálogo.
+              </DialogDescription>
             </DialogHeader>
 
             <div className="max-h-[70vh] overflow-y-auto scroll-thin px-5 py-4 space-y-4">
@@ -964,12 +967,12 @@ export default function RecepcionesPage() {
 
               {/* Tipo de recepción */}
               <div>
-                <Label className="text-[12px] font-medium text-foreground mb-1.5 block">Tipo de recepción</Label>
+                <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 block">Tipo de recepción</Label>
                 <Select
                   value={manualForm.tipo}
                   onValueChange={(v) => setManualForm({ ...manualForm, tipo: v as TipoRecepcion })}
                 >
-                  <SelectTrigger className="rounded-lg text-[13px]"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 rounded-lg text-[13px]"><SelectValue /></SelectTrigger>
                   <SelectContent className="rounded-lg">
                     <SelectItem value="ingreso_lemcorp">Ingreso Lemcorp (guía/albarán de compra)</SelectItem>
                     <SelectItem value="regularizacion">Regularización de material (ajuste de stock)</SelectItem>
@@ -978,57 +981,58 @@ export default function RecepcionesPage() {
               </div>
 
               {/* Datos del proveedor / documento */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-[12px] font-medium text-foreground mb-1.5 block">N° Guía/Albarán</Label>
-                  <Input
-                    value={manualForm.nGuia}
-                    onChange={(e) => setManualForm({ ...manualForm, nGuia: e.target.value })}
-                    placeholder="Ej. EG07-00005170"
-                    className="rounded-lg font-mono text-[13px]"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[12px] font-medium text-foreground mb-1.5 block">Fecha</Label>
-                  <Input
-                    type="date"
-                    value={manualForm.fechaTraslado}
-                    onChange={(e) => setManualForm({ ...manualForm, fechaTraslado: e.target.value })}
-                    className="rounded-lg text-[13px]"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[12px] font-medium text-foreground mb-1.5 block">Empresa</Label>
-                  <Input
-                    value={manualForm.empresa}
-                    onChange={(e) => setManualForm({ ...manualForm, empresa: e.target.value })}
-                    placeholder="Nombre del proveedor o remitente"
-                    className="rounded-lg text-[13px]"
-                  />
-                </div>
-                <div>
-                  <Label className="text-[12px] font-medium text-foreground mb-1.5 block">RUC</Label>
-                  <Input
-                    value={manualForm.empresaRuc}
-                    onChange={(e) => setManualForm({ ...manualForm, empresaRuc: e.target.value })}
-                    placeholder="20123456789"
-                    className="rounded-lg font-mono text-[13px]"
-                  />
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Datos del documento</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-[11px] font-medium text-muted-foreground mb-1 block">N° Guía/Albarán</Label>
+                    <Input
+                      value={manualForm.nGuia}
+                      onChange={(e) => setManualForm({ ...manualForm, nGuia: e.target.value })}
+                      placeholder="Ej. EG07-00005170"
+                      className="h-9 rounded-lg font-mono text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-medium text-muted-foreground mb-1 block">Fecha</Label>
+                    <Input
+                      type="date"
+                      value={manualForm.fechaTraslado}
+                      onChange={(e) => setManualForm({ ...manualForm, fechaTraslado: e.target.value })}
+                      className="h-9 rounded-lg text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-medium text-muted-foreground mb-1 block">Empresa</Label>
+                    <Input
+                      value={manualForm.empresa}
+                      onChange={(e) => setManualForm({ ...manualForm, empresa: e.target.value })}
+                      placeholder="Nombre del proveedor"
+                      className="h-9 rounded-lg text-[13px]"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-[11px] font-medium text-muted-foreground mb-1 block">RUC</Label>
+                    <Input
+                      value={manualForm.empresaRuc}
+                      onChange={(e) => setManualForm({ ...manualForm, empresaRuc: e.target.value })}
+                      placeholder="20123456789"
+                      className="h-9 rounded-lg font-mono text-[13px]"
+                    />
+                  </div>
                 </div>
               </div>
 
               {/* Items */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <Label className="text-[12px] font-medium text-foreground">Materiales</Label>
-                  <Button
-                    variant="outline"
-                    size="sm"
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Materiales</p>
+                  <button
                     onClick={addManualItem}
-                    className="h-7 rounded-md text-[11px] border-border bg-background hover:bg-muted"
+                    className="press inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                   >
-                    <Plus className="mr-1 h-3 w-3" {...ICON_PROPS} /> Agregar item
-                  </Button>
+                    <Plus className="h-3 w-3" {...ICON_PROPS} /> Agregar item
+                  </button>
                 </div>
                 <div className="space-y-3">
                   {manualItems.map((it, i) => (
