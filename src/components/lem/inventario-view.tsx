@@ -79,13 +79,14 @@ export function InventarioView() {
   const [fName, setFName] = useState("");
   const [fQty, setFQty] = useState("");
   const [fMin, setFMin] = useState("");
+  const [fMaxStock, setFMaxStock] = useState("");
   const [fUdm, setFUdm] = useState("");
   const [fPrecio, setFPrecio] = useState("");
   const [fCategoria, setFCategoria] = useState("");
 
   const openCreate = () => {
     setEditingId(null);
-    setFSku(""); setFName(""); setFQty(""); setFMin(""); setFUdm(""); setFPrecio(""); setFCategoria("");
+    setFSku(""); setFName(""); setFQty(""); setFMin(""); setFMaxStock(""); setFUdm(""); setFPrecio(""); setFCategoria("");
     setProdDialogOpen(true);
   };
 
@@ -95,6 +96,7 @@ export function InventarioView() {
     setFName(p.name);
     setFQty(String(p.quantity));
     setFMin(p.minStock ? String(p.minStock) : "");
+    setFMaxStock(p.maxStock ? String(p.maxStock) : "");
     setFUdm(p.udm ?? "");
     setFPrecio(p.precio ? String(p.precio) : "");
     setFCategoria(p.categoria ?? "");
@@ -110,6 +112,7 @@ export function InventarioView() {
     }
     const qty = parseInt(fQty, 10) || 0;
     const min = fMin ? parseInt(fMin, 10) : undefined;
+    const maxStock = fMaxStock ? parseInt(fMaxStock, 10) : undefined;
     const udm = fUdm.trim() || undefined;
     const precio = fPrecio ? parseFloat(fPrecio) : undefined;
     const categoria = fCategoria.trim() || undefined;
@@ -121,7 +124,7 @@ export function InventarioView() {
         toast({ title: "SKU duplicado", description: `Ya existe "${existente.name}" con ese SKU`, variant: "destructive" });
         return;
       }
-      const id = addProduct(sku, name, qty, min, udm, precio, categoria);
+      const id = addProduct(sku, name, qty, min, udm, precio, categoria, maxStock);
       if (id) {
         toast({ title: "Producto añadido", description: `${sku} · ${name} · ${qty} und` });
         setProdDialogOpen(false);
@@ -129,7 +132,7 @@ export function InventarioView() {
         toast({ title: "No se pudo añadir", variant: "destructive" });
       }
     } else {
-      updateProduct(editingId, { sku, name, quantity: qty, minStock: min, udm, precio, categoria });
+      updateProduct(editingId, { sku, name, quantity: qty, minStock: min, maxStock, udm, precio, categoria });
       toast({ title: "Producto actualizado", description: `${sku} · ${name}` });
       setProdDialogOpen(false);
     }
@@ -149,7 +152,7 @@ export function InventarioView() {
   };
 
   const [query, setQuery] = useState("");
-  const [filtro, setFiltro] = useState<"todos" | "bajo" | "agotados" | "sinMin" | "ok">("todos");
+  const [filtro, setFiltro] = useState<"todos" | "bajo" | "agotados" | "sinMin" | "ok" | "sobrecargado">("todos");
   const [tab, setTab] = useState<"inventario" | "recomendaciones" | "entradas">("inventario");
   const [pagina, setPagina] = useState(1);
   const PRODUCTOS_POR_PAGINA = 15;
@@ -163,6 +166,7 @@ export function InventarioView() {
         if (q && !(p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q))) return false;
         if (filtro === "agotados") return p.quantity === 0;
         if (filtro === "bajo") return !!p.minStock && p.minStock > 0 && p.quantity > 0 && p.quantity <= p.minStock;
+        if (filtro === "sobrecargado") return !!p.maxStock && p.maxStock > 0 && p.quantity > p.maxStock;
         if (filtro === "sinMin") return !p.minStock || p.minStock === 0;
         if (filtro === "ok") return !!p.minStock && p.minStock > 0 && p.quantity > p.minStock;
         return true; // "todos"
@@ -452,6 +456,7 @@ export function InventarioView() {
           ["todos", "Todos", products.length],
           ["bajo", "Bajo stock", kpis.bajoStock],
           ["agotados", "Agotados", kpis.agotados],
+          ["sobrecargado", "Sobrecargado", products.filter((p) => !!p.maxStock && p.maxStock > 0 && p.quantity > p.maxStock).length],
           ["sinMin", "Sin mínimo", kpis.sinMin],
           ["ok", "OK", kpis.ok],
         ] as const).map(([key, label, count]) => (
@@ -506,6 +511,7 @@ export function InventarioView() {
                 <th className="px-4 py-2.5 font-medium">Producto</th>
                 <th className="px-4 py-2.5 text-right font-medium">Stock</th>
                 <th className="px-4 py-2.5 text-right font-medium">Mín</th>
+                <th className="px-4 py-2.5 text-right font-medium">Máx</th>
                 <th className="px-4 py-2.5 font-medium">Estado</th>
                 <th className="px-4 py-2.5 font-medium">Categoría</th>
                 <th className="px-4 py-2.5 text-right font-medium">Precio</th>
@@ -521,6 +527,7 @@ export function InventarioView() {
                 const agotado = p.quantity === 0;
                 const sinMin = !p.minStock || p.minStock === 0;
                 const ok = !sinMin && p.quantity > (p.minStock ?? 0);
+                const sobrecargado = p.maxStock !== undefined && p.maxStock > 0 && p.quantity > p.maxStock;
                 return (
                   <motion.tr
                     key={p.id}
@@ -552,10 +559,17 @@ export function InventarioView() {
                     <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
                       {p.minStock ? fmtNum(p.minStock) : "—"}
                     </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                      {p.maxStock ? fmtNum(p.maxStock) : "—"}
+                    </td>
                     <td className="px-4 py-3">
                       {agotado ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-medium text-destructive">
                           <span className="anim-pulse-dot h-1.5 w-1.5 rounded-full bg-destructive" /> Agotado
+                        </span>
+                      ) : sobrecargado ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-600">
+                          <span className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Sobrecargado
                         </span>
                       ) : sinMin ? (
                         <span className="text-[11px] text-muted-foreground">— Sin mínimo</span>
@@ -962,6 +976,18 @@ export function InventarioView() {
                 inputMode="numeric"
                 className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
               />
+            </div>
+            {/* Máximo (sobrecarga) */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Stock máximo (sobrecarga)</Label>
+              <Input
+                value={fMaxStock}
+                onChange={(e) => setFMaxStock(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="Ej: 200"
+                inputMode="numeric"
+                className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
+              />
+              <p className="mt-1 text-[10px] text-muted-foreground">Si el stock supera este valor, se marca como “Sobrecargado”.</p>
             </div>
             {/* UdM */}
             <div className="col-span-1">

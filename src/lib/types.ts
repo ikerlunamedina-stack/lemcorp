@@ -22,6 +22,8 @@ export interface Product {
   name: string;
   quantity: number;
   minStock?: number;
+  /** Stock máximo — si quantity > maxStock, el producto está "sobrecargado" */
+  maxStock?: number;
   udm?: string;
   precio?: number;
   categoria?: string;
