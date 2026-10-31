@@ -1066,7 +1066,13 @@ export default function RecepcionesPage() {
                         </span>
                         {manualItems.length > 1 && (
                           <button
-                            onClick={() => removeManualItem(i)}
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: "Quitar item",
+                                description: `¿Quitar el item ${i + 1} de la recepción?`,
+                              });
+                              if (ok) removeManualItem(i);
+                            }}
                             title="Quitar item"
                             className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                           >

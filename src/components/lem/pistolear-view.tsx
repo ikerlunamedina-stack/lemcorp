@@ -52,6 +52,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useConfirm } from "@/components/lem/use-confirm";
 import { speak } from "@/lib/tts";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCountUp } from "@/lib/hooks/use-count-up";
@@ -164,6 +165,7 @@ export function PistolearView() {
   const confirmarPistoleo = useStore((s) => s.confirmarPistoleo);
   const exportarPistoleoExcel = useStore((s) => s.exportarPistoleoExcel);
   const { toast } = useToast();
+  const { confirm, ConfirmDialog } = useConfirm();
 
   const [showConfig, setShowConfig] = useState(false);
   const [valor, setValor] = useState("");
@@ -359,8 +361,15 @@ export function PistolearView() {
     }
   };
 
-  const handleClear = () => {
+  const handleClear = async () => {
     if (pistoleoFilas.length === 0) return;
+    const ok = await confirm({
+      title: "Descartar captura",
+      description: `¿Seguro que quieres descartar las ${pistoleoFilas.length} serie(s) capturadas?`,
+      details: "Esta acción no se puede deshacer. Las series se borrarán de la pantalla (pero no del sistema si ya fueron guardadas).",
+      critical: true,
+    });
+    if (!ok) return;
     clearPistoleoFilas();
     toast({ title: "Captura descartada" });
   };
@@ -748,7 +757,13 @@ export function PistolearView() {
                               <motion.button
                                 whileTap={{ scale: 0.9 }}
                                 transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                                onClick={() => deletePistoleoFila(f.id)}
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    title: "Eliminar serie",
+                                    description: `¿Eliminar la serie "${f.valores[0] ?? ""}" de la captura?`,
+                                  });
+                                  if (ok) deletePistoleoFila(f.id);
+                                }}
                                 className="press rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 title="Eliminar"
                               >
@@ -1308,6 +1323,7 @@ export function PistolearView() {
           </motion.div>
         </DialogContent>
       </Dialog>
+      {ConfirmDialog}
     </div>
   );
 }

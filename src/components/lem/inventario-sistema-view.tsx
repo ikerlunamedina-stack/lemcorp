@@ -12,6 +12,7 @@ import {
   Trash,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useConfirm } from "@/components/lem/use-confirm";
 import type { Product } from "@/lib/types";
 import { parseNum, fmtNum } from "@/lib/num";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 export function InventarioView() {
+  const { confirm, ConfirmDialog } = useConfirm();
   const products = useStore((s) => s.products);
   const addProduct = useStore((s) => s.addProduct);
   const updateProduct = useStore((s) => s.updateProduct);
@@ -157,7 +159,10 @@ export function InventarioView() {
                       <td className="px-4 py-2.5">
                         <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
                           <button onClick={() => openEdit(p)} className="press rounded-md p-1.5 text-muted-foreground hover:bg-accent"><Pencil className="h-3.5 w-3.5" /></button>
-                          <button onClick={() => deleteProduct(p.id)} className="press rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                          <button onClick={async () => {
+                            const ok = await confirm({ title: "Eliminar producto", description: `¿Eliminar \"${p.name}\" (${p.sku}) del catálogo?`, details: `Stock actual: ${p.quantity} unidades`, critical: p.quantity > 0 });
+                            if (ok) deleteProduct(p.id);
+                          }} className="press rounded-md p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
                         </div>
                       </td>
                     </tr>
@@ -182,7 +187,10 @@ export function InventarioView() {
                   <p className="font-mono text-[10px] text-muted-foreground">{e.sku}</p>
                 </div>
                 <span className="text-[10px] text-muted-foreground">{new Date(e.fecha).toLocaleDateString("es-PE")}</span>
-                <button onClick={() => deleteEntrada(e.id)} className="press rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"><Trash className="h-3 w-3" /></button>
+                <button onClick={async () => {
+                  const ok = await confirm({ title: "Eliminar entrada", description: "¿Eliminar esta entrada del historial?" });
+                  if (ok) deleteEntrada(e.id);
+                }} className="press rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"><Trash className="h-3 w-3" /></button>
               </div>
             ))}
           </div>
@@ -249,6 +257,7 @@ export function InventarioView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {ConfirmDialog}
     </div>
   );
 }
