@@ -1030,81 +1030,101 @@ export default function RecepcionesPage() {
                     <Plus className="mr-1 h-3 w-3" {...ICON_PROPS} /> Agregar item
                   </Button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {manualItems.map((it, i) => (
-                    <div key={i} className="rounded-lg border border-border bg-muted/20 p-3">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Item {i + 1}</span>
+                    <div key={i} className="rounded-lg border border-border bg-background p-4">
+                      {/* Header: número de item + eliminar */}
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Item {i + 1}
+                        </span>
                         {manualItems.length > 1 && (
                           <button
                             onClick={() => removeManualItem(i)}
-                            className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            title="Quitar item"
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                           >
-                            <X className="h-3 w-3" {...ICON_PROPS} />
+                            <X className="h-3.5 w-3.5" {...ICON_PROPS} />
                           </button>
                         )}
                       </div>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        {/* Selector de producto del catálogo — NO se puede escribir libre */}
-                        <div className="col-span-2">
+
+                      {/* Producto — selector del catálogo, ancho completo, prominente */}
+                      <div className="mb-3">
+                        <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Producto</label>
+                        <Select
+                          value={it.sku}
+                          onValueChange={(v) => {
+                            const prod = products.find((p) => p.sku === v);
+                            if (prod) {
+                              updateManualItem(i, "sku", prod.sku);
+                              updateManualItem(i, "producto", prod.name);
+                              if (prod.udm) updateManualItem(i, "unidad", prod.udm.toUpperCase());
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-10 w-full rounded-lg border-border bg-background text-[13px] text-foreground">
+                            <SelectValue placeholder="Seleccionar producto del catálogo…" />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-[280px]">
+                            {products.length === 0 ? (
+                              <SelectItem value="_empty" disabled>No hay productos — añádelos en /catalogo</SelectItem>
+                            ) : (
+                              products.map((p) => (
+                                <SelectItem key={p.id} value={p.sku}>
+                                  <span className="font-mono text-[11px] text-muted-foreground">{p.sku}</span> · {p.name}
+                                </SelectItem>
+                              ))
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Cantidad + Unidad — fila compacta */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Cantidad</label>
+                          <Input
+                            type="number"
+                            value={it.cantidad}
+                            onChange={(e) => updateManualItem(i, "cantidad", e.target.value)}
+                            placeholder="0"
+                            inputMode="numeric"
+                            className="h-10 rounded-lg border-border bg-background text-[13px] tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Unidad</label>
                           <Select
-                            value={it.sku}
-                            onValueChange={(v) => {
-                              const prod = products.find((p) => p.sku === v);
-                              if (prod) {
-                                updateManualItem(i, "sku", prod.sku);
-                                updateManualItem(i, "producto", prod.name);
-                                if (prod.udm) updateManualItem(i, "unidad", prod.udm.toUpperCase());
-                              }
-                            }}
+                            value={it.unidad}
+                            onValueChange={(v) => updateManualItem(i, "unidad", v)}
                           >
-                            <SelectTrigger className="rounded-md text-[12px]">
-                              <SelectValue placeholder="Seleccionar producto del catálogo…" />
+                            <SelectTrigger className="h-10 w-full rounded-lg border-border bg-background text-[13px]">
+                              <SelectValue />
                             </SelectTrigger>
-                            <SelectContent className="rounded-md max-h-[280px]">
-                              {products.length === 0 ? (
-                                <SelectItem value="_empty" disabled>No hay productos en el catálogo — añádelos en /catalogo</SelectItem>
-                              ) : (
-                                products.map((p) => (
-                                  <SelectItem key={p.id} value={p.sku}>
-                                    <span className="font-mono text-[11px] text-muted-foreground">{p.sku}</span> · {p.name}
-                                  </SelectItem>
-                                ))
-                              )}
+                            <SelectContent>
+                              <SelectItem value="UNIDAD">UNIDAD</SelectItem>
+                              <SelectItem value="METRO">METRO</SelectItem>
+                              <SelectItem value="KILOGRAMO">KILOGRAMO</SelectItem>
+                              <SelectItem value="LITRO">LITRO</SelectItem>
+                              <SelectItem value="CAJA">CAJA</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
-                        <Select
-                          value={it.unidad}
-                          onValueChange={(v) => updateManualItem(i, "unidad", v)}
-                        >
-                          <SelectTrigger className="rounded-md text-[12px]"><SelectValue /></SelectTrigger>
-                          <SelectContent className="rounded-md">
-                            <SelectItem value="UNIDAD">UNIDAD</SelectItem>
-                            <SelectItem value="METRO">METRO</SelectItem>
-                            <SelectItem value="KILOGRAMO">KILOGRAMO</SelectItem>
-                            <SelectItem value="LITRO">LITRO</SelectItem>
-                            <SelectItem value="CAJA">CAJA</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Input
-                          type="number"
-                          value={it.cantidad}
-                          onChange={(e) => updateManualItem(i, "cantidad", e.target.value)}
-                          placeholder="Cant."
-                          className="rounded-md text-[12px] tabular-nums"
-                        />
                       </div>
-                      <div className="mt-2">
-                        <Label className="text-[10px] text-muted-foreground mb-1 block">
-                          Series (separadas por coma o salto de línea) — solo para equipos
-                        </Label>
+
+                      {/* Series — separado, sutil, solo para equipos */}
+                      <div className="mt-3 border-t border-border pt-3">
+                        <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Series
+                          <span className="ml-1.5 font-normal normal-case text-muted-foreground/60">(solo equipos — separar por coma)</span>
+                        </label>
                         <textarea
                           value={it.series}
                           onChange={(e) => updateManualItem(i, "series", e.target.value)}
-                          placeholder="Ej: M91821ER7903, MV2135VR3979, ... (dejar vacío si no requiere serie)"
-                          rows={2}
-                          className="w-full rounded-md border border-border bg-background px-2 py-1.5 font-mono text-[11px] resize-y"
+                          placeholder="M91821ER7903, MV2135VR3979, …"
+                          rows={1}
+                          className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-[12px] resize-y"
                         />
                       </div>
                     </div>
