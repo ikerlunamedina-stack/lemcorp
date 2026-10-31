@@ -15,6 +15,9 @@ import { AuroraSearchInput } from "@/components/lem/aurora-search-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/lem/use-confirm";
 import {
+  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
+} from "@/components/ui/select";
+import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -363,23 +366,35 @@ export function DespachosView() {
       {/* ─── Barra de registro rápido (workbench práctico) ─── */}
       <div className="anim-slide-up mt-4 rounded-lg border border-border bg-card p-3">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
-          {/* SKU */}
+          {/* Producto — selector del catálogo, NO texto libre */}
           <div className="flex-1">
-            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">SKU</label>
-            <input
-              ref={skuInputRef}
+            <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Producto</label>
+            <Select
               value={qSku}
-              onChange={(e) => setQSku(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleQuickAdd(); }}
-              placeholder="Ej: 1066990"
-              list="quick-sku-list"
-              className="h-9 w-full rounded-lg border border-border bg-background px-3 font-mono text-[13px] text-foreground outline-none focus:border-foreground"
-            />
-            <datalist id="quick-sku-list">
-              {products.slice(0, 100).map((p) => (
-                <option key={p.id} value={p.sku}>{p.name}</option>
-              ))}
-            </datalist>
+              onValueChange={(v) => {
+                setQSku(v);
+                // enfocar el campo de cantidad tras seleccionar
+                setTimeout(() => {
+                  const cantInput = document.querySelector<HTMLInputElement>('input[placeholder="0"]');
+                  if (cantInput) cantInput.focus();
+                }, 50);
+              }}
+            >
+              <SelectTrigger className="h-9 w-full rounded-lg border-border bg-background text-[13px] text-foreground">
+                <SelectValue placeholder="Seleccionar producto…" />
+              </SelectTrigger>
+              <SelectContent className="max-h-[280px]">
+                {products.length === 0 ? (
+                  <SelectItem value="_empty" disabled>No hay productos — añádelos en /catalogo</SelectItem>
+                ) : (
+                  products.map((p) => (
+                    <SelectItem key={p.id} value={p.sku}>
+                      <span className="font-mono text-[11px] text-muted-foreground">{p.sku}</span> · {p.name}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
           </div>
           {/* Cantidad */}
           <div className="w-full lg:w-24">

@@ -1045,18 +1045,35 @@ export default function RecepcionesPage() {
                         )}
                       </div>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <Input
-                          value={it.sku}
-                          onChange={(e) => updateManualItem(i, "sku", e.target.value)}
-                          placeholder="SKU"
-                          className="rounded-md font-mono text-[12px]"
-                        />
-                        <Input
-                          value={it.producto}
-                          onChange={(e) => updateManualItem(i, "producto", e.target.value)}
-                          placeholder="Descripción"
-                          className="rounded-md text-[12px]"
-                        />
+                        {/* Selector de producto del catálogo — NO se puede escribir libre */}
+                        <div className="col-span-2">
+                          <Select
+                            value={it.sku}
+                            onValueChange={(v) => {
+                              const prod = products.find((p) => p.sku === v);
+                              if (prod) {
+                                updateManualItem(i, "sku", prod.sku);
+                                updateManualItem(i, "producto", prod.name);
+                                if (prod.udm) updateManualItem(i, "unidad", prod.udm.toUpperCase());
+                              }
+                            }}
+                          >
+                            <SelectTrigger className="rounded-md text-[12px]">
+                              <SelectValue placeholder="Seleccionar producto del catálogo…" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-md max-h-[280px]">
+                              {products.length === 0 ? (
+                                <SelectItem value="_empty" disabled>No hay productos en el catálogo — añádelos en /catalogo</SelectItem>
+                              ) : (
+                                products.map((p) => (
+                                  <SelectItem key={p.id} value={p.sku}>
+                                    <span className="font-mono text-[11px] text-muted-foreground">{p.sku}</span> · {p.name}
+                                  </SelectItem>
+                                ))
+                              )}
+                            </SelectContent>
+                          </Select>
+                        </div>
                         <Select
                           value={it.unidad}
                           onValueChange={(v) => updateManualItem(i, "unidad", v)}
