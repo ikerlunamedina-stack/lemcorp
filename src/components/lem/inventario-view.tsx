@@ -304,19 +304,8 @@ export function InventarioView() {
               <Download className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Exportar
             </Button>
           </motion.div>
-          {/* Botón Añadir producto — CRUD completo en el inventario */}
-          <motion.div
-            whileTap={{ scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 300, damping: 15 }}
-            className="inline-block"
-          >
-            <Button
-              onClick={openCreate}
-              className="h-9 rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background shadow-none hover:bg-foreground/90"
-            >
-              <Plus className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Añadir producto
-            </Button>
-          </motion.div>
+          {/* Botón "Añadir" eliminado del inventario — los productos se definen en el Catálogo (/catalogo)
+              y el stock entra solo por Recepciones. El inventario es de solo lectura. */}
         </div>
       </header>
 
@@ -517,7 +506,6 @@ export function InventarioView() {
                 <th className="px-4 py-2.5 text-right font-medium">Precio</th>
                 <th className="px-4 py-2.5 font-medium">Últ. entrada</th>
                 <th className="px-4 py-2.5 font-medium">UdM</th>
-                <th className="px-2 py-2.5 text-right font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -593,24 +581,6 @@ export function InventarioView() {
                       {fmtRelativo(lastEntradaBySku.get(p.sku))}
                     </td>
                     <td className="px-4 py-3 text-[12px] text-muted-foreground">{p.udm ?? "—"}</td>
-                    <td className="px-2 py-3 text-right">
-                      <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                        <button
-                          onClick={() => openEdit(p)}
-                          title="Editar producto"
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                        >
-                          <Pencil className="h-3.5 w-3.5" {...ICON_PROPS} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteProduct(p)}
-                          title="Eliminar producto"
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" {...ICON_PROPS} />
-                        </button>
-                      </div>
-                    </td>
                   </motion.tr>
                 );
               })}

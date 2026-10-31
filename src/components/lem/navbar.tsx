@@ -46,6 +46,7 @@ interface NavNewItem extends NavItem {
   isNew?: boolean;
 }
 const NAV_NEW_ITEMS: (NavNewItem & { permiso: Permiso })[] = [
+  { href: "/catalogo", icon: Boxes, label: "Catálogo", permiso: "ver_inventario", isNew: true },
   { href: "/precios", icon: Package, label: "Precios", permiso: "ver_inventario", isNew: true },
   { href: "/reportes", icon: BarChart3, label: "Reportes", permiso: "ver_dashboard", isNew: true },
   { href: "/auditoria", icon: FileText, label: "Auditoría", permiso: "ver_config", isNew: true },
@@ -62,7 +63,7 @@ const NAV_NEW_ITEMS: (NavNewItem & { permiso: Permiso })[] = [
 const NAV_CATEGORIES = [
   { label: "Almacén", items: [...NAV_ITEMS.filter(i => ["/equipos", "/series", "/pistolear", "/despachos"].includes(i.href)), ...NAV_NEW_ITEMS.filter(i => ["/recepciones", "/transferencias"].includes(i.href))] },
   { label: "Operaciones", items: [...NAV_ITEMS.filter(i => ["/horario"].includes(i.href)), ...NAV_NEW_ITEMS.filter(i => ["/movimientos", "/reportes", "/alertas", "/kpis"].includes(i.href))] },
-  { label: "Sistema", items: [...NAV_ITEMS.filter(i => ["/ia", "/bloc", "/empresa"].includes(i.href)), ...NAV_NEW_ITEMS.filter(i => ["/precios", "/auditoria", "/proveedores", "/exportar"].includes(i.href))] },
+  { label: "Sistema", items: [...NAV_ITEMS.filter(i => ["/ia", "/bloc", "/empresa"].includes(i.href)), ...NAV_NEW_ITEMS.filter(i => ["/catalogo", "/precios", "/auditoria", "/proveedores", "/exportar"].includes(i.href))] },
 ];
 
 // Items directos en la barra (sin desplegable)
