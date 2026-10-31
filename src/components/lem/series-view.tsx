@@ -33,6 +33,9 @@ import { Button } from "@/components/ui/button";
 import { AuroraSearchInput } from "@/components/lem/aurora-search-input";
 import { EstadoIcon } from "@/components/lem/estado-icon";
 import { useCountUp } from "@/lib/hooks/use-count-up";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 
 const ICON_PROPS = { strokeWidth: 1.5 } as const;
 const ESTADOS: EstadoEquipo[] = ["disponible", "averiado", "en_retiro"];
@@ -47,6 +50,18 @@ export function SeriesView() {
   const [estadoFilter, setEstadoFilter] = useState<"todos" | EstadoEquipo>("todos");
   const [tab, setTab] = useState<"series" | "recomendaciones" | "movimientos">("series");
   const [expandido, setExpandido] = useState<Record<string, boolean>>({});
+  // Modelo seleccionado para ver sus series en el diálogo
+  const [selectedModelo, setSelectedModelo] = useState<string | null>(null);
+  const [selectedItems, setSelectedItems] = useState<typeof equipos>([]);
+
+  const openModelDialog = (modelo: string, items: typeof equipos) => {
+    setSelectedModelo(modelo);
+    setSelectedItems(items);
+  };
+  const closeModelDialog = () => {
+    setSelectedModelo(null);
+    setSelectedItems([]);
+  };
 
   // Reset expandido cuando cambian query o filtros para evitar estados huérfanos
   useEffect(() => {
@@ -402,85 +417,41 @@ export function SeriesView() {
               })}
             </div>
 
-            {/* Lista de series agrupadas por modelo — cards compactos con badges + exportar */}
+            {/* Grid de modelos como cards cuadrados — click para ver series */}
             {models.length === 0 ? (
               <p className="py-12 text-center text-[13px] text-muted-foreground">
                 {equipos.length === 0 ? "No hay series registradas. Las series se añaden automáticamente al recibir equipos en la página de Recepciones." : "Sin coincidencias."}
               </p>
             ) : (
-              <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {models.map(([modelo, items]) => {
-                  const mostrarTabla = expandido[modelo] || items.length <= SERIES_POR_MODELO_INICIAL;
                   const dispCount = items.filter((e) => e.estado === "disponible").length;
                   const averCount = items.filter((e) => e.estado === "averiado").length;
                   const retCount = items.filter((e) => e.estado === "en_retiro").length;
-                  const itemsToShow = mostrarTabla ? items : items.slice(0, 5);
                   return (
-                    <section key={modelo} className="rounded-lg border border-border bg-card overflow-hidden">
-                      {/* Header del modelo: nombre + badges + exportar */}
-                      <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-muted/30">
-                        <button
-                          onClick={() => toggleExpandido(modelo)}
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                        >
-                          <span className="truncate text-[14px] font-semibold text-foreground">{modelo}</span>
-                          <span className="shrink-0 rounded-full bg-foreground px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-background">{items.length}</span>
-                        </button>
-                        {/* Badges de estado */}
-                        <div className="hidden items-center gap-1.5 sm:flex">
-                          {dispCount > 0 && <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">{dispCount} disp.</span>}
-                          {averCount > 0 && <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium text-destructive">{averCount} aver.</span>}
-                          {retCount > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">{retCount} desp.</span>}
-                        </div>
-                        {/* Botón exportar */}
-                        <button
-                          onClick={() => exportSeriesModelo(modelo, items)}
-                          title={`Exportar ${items.length} series a Excel`}
-                          className="press inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
-                        >
-                          <Download className="h-3 w-3" {...ICON_PROPS} /> Excel
-                        </button>
+                    <button
+                      key={modelo}
+                      onClick={() => openModelDialog(modelo, items)}
+                      className="group flex flex-col border border-border bg-card p-4 text-left transition-colors hover:border-foreground/30 hover:bg-muted/20"
+                    >
+                      {/* Nombre + total */}
+                      <div className="mb-3 flex items-start justify-between gap-2">
+                        <span className="line-clamp-2 text-[13px] font-semibold leading-tight text-foreground">{modelo}</span>
+                        <span className="shrink-0 border border-foreground bg-foreground px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-background">{items.length}</span>
                       </div>
-                      {/* Tabla compacta — solo 3 columnas esenciales (Serie, Estado, Ubicación) */}
-                      <div className="overflow-x-auto scroll-thin">
-                        <table className="w-full text-[12px]">
-                          <thead>
-                            <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
-                              <th className="px-4 py-2 font-medium">Serie</th>
-                              <th className="px-3 py-2 font-medium">Estado</th>
-                              <th className="px-4 py-2 font-medium">Ubicación</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border/60">
-                            {itemsToShow.map((e) => (
-                              <tr key={e.id} className="transition-colors hover:bg-muted/30">
-                                <td className="px-4 py-2 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
-                                <td className="px-3 py-2">
-                                  <span className="flex items-center gap-1.5 text-[11px]">
-                                    <EstadoIcon name={ESTADO_META[e.estado].icon} className="h-3 w-3" />
-                                    <span className={cn(
-                                      e.estado === "disponible" ? "text-emerald-600" :
-                                      e.estado === "averiado" ? "text-destructive" :
-                                      "text-amber-600"
-                                    )}>{ESTADO_META[e.estado].short}</span>
-                                  </span>
-                                </td>
-                                <td className="px-4 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                      {/* Badges cuadrados de estado */}
+                      <div className="mt-auto flex flex-wrap gap-1">
+                        <span className="border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">{dispCount} disp</span>
+                        {averCount > 0 && (
+                          <span className="border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">{averCount} aver</span>
+                        )}
+                        {retCount > 0 && (
+                          <span className="border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">{retCount} desp</span>
+                        )}
                       </div>
-                      {/* Botón ver todas si hay más de 5 y no está expandido */}
-                      {!mostrarTabla && items.length > 5 && (
-                        <button
-                          onClick={() => toggleExpandido(modelo)}
-                          className="press w-full border-t border-border bg-muted/20 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
-                        >
-                          Ver las {items.length} series ▾
-                        </button>
-                      )}
-                    </section>
+                      {/* Hint de click */}
+                      <p className="mt-2 text-[10px] font-medium text-muted-foreground group-hover:text-foreground">Ver series →</p>
+                    </button>
                   );
                 })}
               </div>
@@ -778,6 +749,58 @@ export function SeriesView() {
           Gestionar equipos <ArrowRight className="ml-1.5 h-3.5 w-3.5" strokeWidth={1.5} />
         </motion.button>
       </div>
+      {/* Diálogo: series del modelo seleccionado */}
+      <Dialog open={selectedModelo !== null} onOpenChange={(o) => { if (!o) closeModelDialog(); }}>
+        <DialogContent className="max-w-2xl gap-0 overflow-hidden border border-border p-0">
+          <DialogHeader className="flex flex-row items-center justify-between border-b border-border px-5 py-4 space-y-0">
+            <div>
+              <DialogTitle className="text-[15px] font-semibold text-foreground">
+                {selectedModelo}
+              </DialogTitle>
+              <p className="mt-0.5 text-[12px] text-muted-foreground">
+                {selectedItems.length} serie(s) · {selectedItems.filter(e => e.estado === "disponible").length} disponibles
+              </p>
+            </div>
+            <button
+              onClick={() => selectedModelo && exportSeriesModelo(selectedModelo, selectedItems)}
+              className="press inline-flex h-8 items-center gap-1.5 border border-border bg-background px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <Download className="h-3.5 w-3.5" {...ICON_PROPS} /> Exportar Excel
+            </button>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto scroll-thin">
+            <table className="w-full text-[12px]">
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-2 font-medium">Serie</th>
+                  <th className="px-3 py-2 font-medium">Estado</th>
+                  <th className="px-3 py-2 font-medium">Ubicación</th>
+                  <th className="px-4 py-2 font-medium">MAC</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {selectedItems.map((e) => (
+                  <tr key={e.id} className="transition-colors hover:bg-muted/30">
+                    <td className="px-4 py-2 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
+                    <td className="px-3 py-2">
+                      <span className="flex items-center gap-1.5 text-[11px]">
+                        <EstadoIcon name={ESTADO_META[e.estado].icon} className="h-3 w-3" />
+                        <span className={cn(
+                          e.estado === "disponible" ? "text-emerald-600" :
+                          e.estado === "averiado" ? "text-destructive" :
+                          "text-amber-600"
+                        )}>{ESTADO_META[e.estado].short}</span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
+                    <td className="px-4 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? e.mac ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
