@@ -13,24 +13,121 @@ import {
   Boxes,
   DollarSign,
   Filter,
+  Plus,
+  Pencil,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { parseNum, fmtNum } from "@/lib/num";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { AuroraSearchInput } from "@/components/lem/aurora-search-input";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCountUp } from "@/lib/hooks/use-count-up";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { useConfirm } from "@/components/lem/use-confirm";
 
 const ICON_PROPS = { strokeWidth: 1.5 } as const;
 
 export function InventarioView() {
+  const { confirm, ConfirmDialog } = useConfirm();
   const products = useStore((s) => s.products);
   const findProductBySku = useStore((s) => s.findProductBySku);
   const entradas = useStore((s) => s.entradas);
   const despachos = useStore((s) => s.despachos);
   const exportInventarioExcel = useStore((s) => s.exportInventarioExcel);
+  const addProduct = useStore((s) => s.addProduct);
+  const updateProduct = useStore((s) => s.updateProduct);
+  const deleteProduct = useStore((s) => s.deleteProduct);
+  const { toast } = useToast();
+
+  // ─── Dialog Añadir / Editar producto ───
+  const [prodDialogOpen, setProdDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [fSku, setFSku] = useState("");
+  const [fName, setFName] = useState("");
+  const [fQty, setFQty] = useState("");
+  const [fMin, setFMin] = useState("");
+  const [fUdm, setFUdm] = useState("");
+  const [fPrecio, setFPrecio] = useState("");
+  const [fCategoria, setFCategoria] = useState("");
+
+  const openCreate = () => {
+    setEditingId(null);
+    setFSku(""); setFName(""); setFQty(""); setFMin(""); setFUdm(""); setFPrecio(""); setFCategoria("");
+    setProdDialogOpen(true);
+  };
+
+  const openEdit = (p: typeof products[number]) => {
+    setEditingId(p.id);
+    setFSku(p.sku);
+    setFName(p.name);
+    setFQty(String(p.quantity));
+    setFMin(p.minStock ? String(p.minStock) : "");
+    setFUdm(p.udm ?? "");
+    setFPrecio(p.precio ? String(p.precio) : "");
+    setFCategoria(p.categoria ?? "");
+    setProdDialogOpen(true);
+  };
+
+  const handleSaveProduct = () => {
+    const sku = fSku.trim();
+    const name = fName.trim();
+    if (!sku || !name) {
+      toast({ title: "Faltan datos", description: "SKU y nombre son obligatorios", variant: "destructive" });
+      return;
+    }
+    const qty = parseInt(fQty, 10) || 0;
+    const min = fMin ? parseInt(fMin, 10) : undefined;
+    const udm = fUdm.trim() || undefined;
+    const precio = fPrecio ? parseFloat(fPrecio) : undefined;
+    const categoria = fCategoria.trim() || undefined;
+
+    // Validar SKU duplicado al crear
+    if (!editingId) {
+      const existente = findProductBySku(sku);
+      if (existente) {
+        toast({ title: "SKU duplicado", description: `Ya existe "${existente.name}" con ese SKU`, variant: "destructive" });
+        return;
+      }
+      const id = addProduct(sku, name, qty, min, udm, precio, categoria);
+      if (id) {
+        toast({ title: "Producto añadido", description: `${sku} · ${name} · ${qty} und` });
+        setProdDialogOpen(false);
+      } else {
+        toast({ title: "No se pudo añadir", variant: "destructive" });
+      }
+    } else {
+      updateProduct(editingId, { sku, name, quantity: qty, minStock: min, udm, precio, categoria });
+      toast({ title: "Producto actualizado", description: `${sku} · ${name}` });
+      setProdDialogOpen(false);
+    }
+  };
+
+  const handleDeleteProduct = async (p: typeof products[number]) => {
+    const ok = await confirm({
+      title: "Eliminar producto",
+      description: `¿Eliminar "${p.name}" (${p.sku}) del catálogo?`,
+      details: `Stock actual: ${p.quantity} unidades\n\nEsto quita el producto del catálogo. Los despachos e historial no se borran.`,
+      critical: p.quantity > 0,
+    });
+    if (ok) {
+      deleteProduct(p.id);
+      toast({ title: "Producto eliminado", description: `${p.sku} · ${p.name}` });
+    }
+  };
 
   const [query, setQuery] = useState("");
   const [filtro, setFiltro] = useState<"todos" | "bajo" | "agotados" | "sinMin" | "ok">("todos");
@@ -184,9 +281,19 @@ export function InventarioView() {
               <Download className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Exportar
             </Button>
           </motion.div>
-          {/* Botón "Añadir" eliminado — los materiales solo se pueden ingresar
-              desde la página /recepciones con una guía de remisión PDF o manualmente.
-              Esto evita inconsistencias de inventario por altas manuales sueltas. */}
+          {/* Botón Añadir producto — CRUD completo en el inventario */}
+          <motion.div
+            whileTap={{ scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 300, damping: 15 }}
+            className="inline-block"
+          >
+            <Button
+              onClick={openCreate}
+              className="h-9 rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background shadow-none hover:bg-foreground/90"
+            >
+              <Plus className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Añadir producto
+            </Button>
+          </motion.div>
         </div>
       </header>
 
@@ -385,6 +492,7 @@ export function InventarioView() {
                 <th className="px-4 py-2.5 text-right font-medium">Precio</th>
                 <th className="px-4 py-2.5 font-medium">Últ. entrada</th>
                 <th className="px-4 py-2.5 font-medium">UdM</th>
+                <th className="px-2 py-2.5 text-right font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -452,6 +560,24 @@ export function InventarioView() {
                       {fmtRelativo(lastEntradaBySku.get(p.sku))}
                     </td>
                     <td className="px-4 py-3 text-[12px] text-muted-foreground">{p.udm ?? "—"}</td>
+                    <td className="px-2 py-3 text-right">
+                      <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          onClick={() => openEdit(p)}
+                          title="Editar producto"
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          <Pencil className="h-3.5 w-3.5" {...ICON_PROPS} />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProduct(p)}
+                          title="Eliminar producto"
+                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" {...ICON_PROPS} />
+                        </button>
+                      </div>
+                    </td>
                   </motion.tr>
                 );
               })}
@@ -762,6 +888,112 @@ export function InventarioView() {
         </motion.div>
       )}
       </AnimatePresence>
+
+      {/* Dialog Añadir / Editar producto */}
+      <Dialog open={prodDialogOpen} onOpenChange={setProdDialogOpen}>
+        <DialogContent className="max-w-lg gap-0 overflow-hidden rounded-lg p-0">
+          <DialogHeader className="border-b border-border px-5 py-4">
+            <DialogTitle className="text-[15px] font-semibold text-foreground">
+              {editingId ? "Editar producto" : "Añadir producto"}
+            </DialogTitle>
+            <DialogDescription className="text-[12px]">
+              {editingId ? "Modifica los datos del producto del catálogo." : "Registra un nuevo producto en el catálogo del inventario."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-2 gap-3 px-5 py-4">
+            {/* SKU */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">SKU *</Label>
+              <Input
+                value={fSku}
+                onChange={(e) => setFSku(e.target.value)}
+                placeholder="Ej: 1066990"
+                className="h-9 rounded-lg border-border bg-background font-mono text-[13px]"
+              />
+            </div>
+            {/* Cantidad */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Cantidad</Label>
+              <Input
+                value={fQty}
+                onChange={(e) => setFQty(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="0"
+                inputMode="numeric"
+                className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
+              />
+            </div>
+            {/* Nombre */}
+            <div className="col-span-2">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Nombre *</Label>
+              <Input
+                value={fName}
+                onChange={(e) => setFName(e.target.value)}
+                placeholder="Ej: Router TP-Link Archer C6"
+                className="h-9 rounded-lg border-border bg-background text-[13px]"
+              />
+            </div>
+            {/* Mínimo */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Stock mínimo</Label>
+              <Input
+                value={fMin}
+                onChange={(e) => setFMin(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="0"
+                inputMode="numeric"
+                className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
+              />
+            </div>
+            {/* UdM */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Unidad de medida</Label>
+              <Input
+                value={fUdm}
+                onChange={(e) => setFUdm(e.target.value)}
+                placeholder="Ej: und, caja, metro"
+                className="h-9 rounded-lg border-border bg-background text-[13px]"
+              />
+            </div>
+            {/* Precio */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Precio (S/)</Label>
+              <Input
+                value={fPrecio}
+                onChange={(e) => setFPrecio(e.target.value.replace(/[^0-9.]/g, ""))}
+                placeholder="0.00"
+                inputMode="decimal"
+                className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
+              />
+            </div>
+            {/* Categoría */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Categoría</Label>
+              <Input
+                value={fCategoria}
+                onChange={(e) => setFCategoria(e.target.value)}
+                placeholder="Ej: Router, Cable, Herramienta"
+                className="h-9 rounded-lg border-border bg-background text-[13px]"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 border-t border-border bg-muted/30 px-5 py-3">
+            <DialogClose asChild>
+              <Button variant="outline" className="h-9 rounded-lg border-border bg-background px-4 text-[13px] font-medium text-foreground hover:bg-muted">
+                Cancelar
+              </Button>
+            </DialogClose>
+            <Button
+              onClick={handleSaveProduct}
+              className="h-9 rounded-lg bg-foreground px-4 text-[13px] font-medium text-background shadow-none hover:bg-foreground/90"
+            >
+              <Plus className="mr-1.5 h-4 w-4" {...ICON_PROPS} />
+              {editingId ? "Guardar cambios" : "Añadir"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {ConfirmDialog}
 
     </div>
   );
