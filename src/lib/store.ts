@@ -107,6 +107,7 @@ interface StoreState {
   updateProduct: (id: string, data: Partial<Omit<Product, "id" | "createdAt">>) => void;
   deleteProduct: (id: string) => void;
   syncStockEquipos: () => void;
+  backfillObservacionEquipos: () => void;
   findProductBySku: (sku: string) => Product | null;
   importProductsBulk: (items: { sku: string; name: string; quantity: number; minStock?: number; udm?: string }[]) => { ok: number; dup: number };
 
@@ -561,6 +562,21 @@ export const useStore = create<StoreState>()(
           return { ...p, quantity: count, updatedAt: Date.now() };
         });
         set({ products: productosActualizados });
+      },
+      // Backfill: asignar nombre de ingreso a equipos existentes que no tienen observacion
+      // (los guardados antes de que existiera el campo "nombre del ingreso")
+      backfillObservacionEquipos: () => {
+        const equipos = get().equipos;
+        let cambios = 0;
+        const actualizados = equipos.map((e) => {
+          if (!e.observacion) {
+            cambios++;
+            const fecha = new Date(e.createdAt).toLocaleDateString("es-PE", { day: "2-digit", month: "short", year: "numeric" });
+            return { ...e, observacion: `Ingreso ${fecha}` };
+          }
+          return e;
+        });
+        if (cambios > 0) set({ equipos: actualizados });
       },
       findProductBySku: (sku) => {
         const norm = sku.trim().toLowerCase();

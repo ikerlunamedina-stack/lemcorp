@@ -775,6 +775,10 @@ export function SeriesView() {
                   <th className="px-4 py-2 font-medium">Serie</th>
                   <th className="px-3 py-2 font-medium">Estado</th>
                   <th className="px-3 py-2 font-medium">Ubicación</th>
+                  {/* Columnas dinámicas: solo aparecen si algún equipo del modelo las tiene */}
+                  {selectedItems.some((e) => e.mac) && <th className="px-3 py-2 font-medium">MAC</th>}
+                  {selectedItems.some((e) => e.cmMac) && <th className="px-3 py-2 font-medium">CM MAC</th>}
+                  {selectedItems.some((e) => e.mtaMac) && <th className="px-3 py-2 font-medium">MTA MAC</th>}
                   <th className="px-4 py-2 font-medium">Ingreso</th>
                 </tr>
               </thead>
@@ -793,6 +797,10 @@ export function SeriesView() {
                       </span>
                     </td>
                     <td className="px-3 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
+                    {/* Valores de MAC — solo si la columna existe */}
+                    {selectedItems.some((e2) => e2.mac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mac ?? "—"}</td>}
+                    {selectedItems.some((e2) => e2.cmMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? "—"}</td>}
+                    {selectedItems.some((e2) => e2.mtaMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mtaMac ?? "—"}</td>}
                     <td className="px-4 py-2 text-[11px] text-muted-foreground">{e.observacion ?? "—"}</td>
                   </tr>
                 ))}
