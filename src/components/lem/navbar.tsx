@@ -212,10 +212,7 @@ export function Navbar() {
             <Building2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
             <span className="truncate max-w-[140px]">{empresa?.nombre || "LEMCORP"}</span>
           </div>
-          {/* Tema */}
-          <button onClick={cycleTema} title={`Tema: ${settings.tema}`} className="press flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground">
-            <TemaIcon className="h-4 w-4" strokeWidth={1.5} />
-          </button>
+          {/* Tema — botón standalone eliminado (redundante: está en el menú del avatar y en Config) */}
           {/* Notificaciones */}
           {tienePermiso("ver_notificaciones") && (
             <Link href="/notificaciones" className="press relative flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground">
