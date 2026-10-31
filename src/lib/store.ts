@@ -100,7 +100,7 @@ interface StoreState {
   updatePistoleoFila: (id: string, valores: string[], modeloSeleccionado?: string) => void;
   deletePistoleoFila: (id: string) => void;
   clearPistoleoFilas: () => void;
-  confirmarPistoleo: () => { ok: boolean; msg: string; count: number; duplicados?: string[] };
+  confirmarPistoleo: (nombreIngreso?: string) => { ok: boolean; msg: string; count: number; duplicados?: string[] };
 
   // ─── Acciones: inventario ───
   addProduct: (sku: string, name: string, quantity: number, minStock?: number, udm?: string, precio?: number, categoria?: string, maxStock?: number, stockBajo?: number) => string | null;
@@ -448,7 +448,7 @@ export const useStore = create<StoreState>()(
         set({ pistoleoFilas: get().pistoleoFilas.filter((f) => f.id !== id) }),
       clearPistoleoFilas: () => set({ pistoleoFilas: [] }),
 
-      confirmarPistoleo: () => {
+      confirmarPistoleo: (nombreIngreso?: string) => {
         const filas = get().pistoleoFilas;
         if (filas.length === 0) return { ok: false, msg: "No hay series para guardar.", count: 0 };
         const { pistoleoModelo, pistoleoEstado, pistoleoUbicacion } = get();
@@ -502,6 +502,7 @@ export const useStore = create<StoreState>()(
             mtaMac,
             ua,
             precio: prodCat?.precio,
+            observacion: nombreIngreso || undefined,
             createdAt: fechasNow,
             updatedAt: fechasNow,
           });

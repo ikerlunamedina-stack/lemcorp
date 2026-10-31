@@ -172,6 +172,7 @@ export function PistolearView() {
   const [editingValores, setEditingValores] = useState<string[]>([]);
   const [editingModelo, setEditingModelo] = useState<string>("");
   const [showPreview, setShowPreview] = useState(false);
+  const [nombreIngreso, setNombreIngreso] = useState("");
   /** Series ya registradas detectadas (para mostrar mensaje clickeable) */
   const [duplicadosSistema, setDuplicadosSistema] = useState<string[]>([]);
   /** Mostrar modal de detalle de duplicados */
@@ -334,12 +335,13 @@ export function PistolearView() {
   };
 
   const handleConfirmarReal = () => {
-    const r = confirmarPistoleo();
+    const r = confirmarPistoleo(nombreIngreso.trim() || undefined);
     setLastConfirmResult({ ok: r.ok, msg: r.msg, duplicados: r.duplicados });
     if (r.ok) {
-      toast({ title: "Series guardadas", description: r.msg });
+      toast({ title: "Series guardadas", description: nombreIngreso.trim() ? `${r.msg} · Ingreso: "${nombreIngreso.trim()}"` : r.msg });
       pushFeedback(true, r.msg);
       setShowPreview(false);
+      setNombreIngreso("");
       if (r.duplicados && r.duplicados.length > 0) {
         // Mostrar toast de advertencia con acción de ver detalle
         toast({
@@ -1201,6 +1203,20 @@ export function PistolearView() {
                 </tbody>
               </table>
             </div>
+          </div>
+          {/* Nombre del ingreso — para acordarte después qué era */}
+          <div className="border-t border-border px-5 py-3">
+            <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Nombre de este ingreso <span className="font-normal normal-case text-muted-foreground/60">(para acordarte después)</span>
+            </label>
+            <input
+              type="text"
+              value={nombreIngreso}
+              onChange={(e) => setNombreIngreso(e.target.value)}
+              placeholder="Ej: Ingreso Infinity lote octubre · Recepción proveedor XYZ · Regularización"
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-[13px] text-foreground outline-none focus:border-foreground"
+              autoFocus
+            />
           </div>
           <DialogFooter className="border-t border-border px-5 py-4 sm:justify-end">
             <DialogClose asChild>

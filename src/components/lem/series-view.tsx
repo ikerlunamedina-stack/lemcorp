@@ -775,7 +775,7 @@ export function SeriesView() {
                   <th className="px-4 py-2 font-medium">Serie</th>
                   <th className="px-3 py-2 font-medium">Estado</th>
                   <th className="px-3 py-2 font-medium">Ubicación</th>
-                  <th className="px-4 py-2 font-medium">MAC</th>
+                  <th className="px-4 py-2 font-medium">Ingreso</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -793,7 +793,7 @@ export function SeriesView() {
                       </span>
                     </td>
                     <td className="px-3 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
-                    <td className="px-4 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? e.mac ?? "—"}</td>
+                    <td className="px-4 py-2 text-[11px] text-muted-foreground">{e.observacion ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
