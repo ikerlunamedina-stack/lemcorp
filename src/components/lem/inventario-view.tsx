@@ -36,8 +36,27 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/lem/use-confirm";
+
+/** Categorías predefinidas para el catálogo del almacén */
+const CATEGORIAS = [
+  "Equipo",
+  "Ferretería",
+  "Cables",
+  "Fibra",
+  "Conectores",
+  "Insumos",
+  "Herramientas",
+  "Otro",
+] as const;
 
 const ICON_PROPS = { strokeWidth: 1.5 } as const;
 
@@ -965,15 +984,19 @@ export function InventarioView() {
                 className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
               />
             </div>
-            {/* Categoría */}
+            {/* Categoría — selector con opciones predefinidas */}
             <div className="col-span-1">
               <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Categoría</Label>
-              <Input
-                value={fCategoria}
-                onChange={(e) => setFCategoria(e.target.value)}
-                placeholder="Ej: Router, Cable, Herramienta"
-                className="h-9 rounded-lg border-border bg-background text-[13px]"
-              />
+              <Select value={fCategoria} onValueChange={(v) => setFCategoria(v)}>
+                <SelectTrigger className="h-9 rounded-lg border-border bg-background text-[13px] text-foreground">
+                  <SelectValue placeholder="Seleccionar…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIAS.map((cat) => (
+                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
