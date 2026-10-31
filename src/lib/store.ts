@@ -106,6 +106,7 @@ interface StoreState {
   addProduct: (sku: string, name: string, quantity: number, minStock?: number, udm?: string, precio?: number, categoria?: string, maxStock?: number, stockBajo?: number) => string | null;
   updateProduct: (id: string, data: Partial<Omit<Product, "id" | "createdAt">>) => void;
   deleteProduct: (id: string) => void;
+  syncStockEquipos: () => void;
   findProductBySku: (sku: string) => Product | null;
   importProductsBulk: (items: { sku: string; name: string; quantity: number; minStock?: number; udm?: string }[]) => { ok: number; dup: number };
 
@@ -517,7 +518,23 @@ export const useStore = create<StoreState>()(
         }
         // Guardar en equipos pero NO borrar pistoleoFilas — el usuario decide cuándo limpiar
         // (puede exportar a Excel después de guardar, o seguir añadiendo)
-        set({ equipos: [...nuevos, ...get().equipos] });
+        // ─── También actualizar el stock del producto en el catálogo ───
+        // Para que el inventario refleje los equipos registrados (ej: 40 series → stock +40)
+        const countPorModelo = new Map<string, number>();
+        for (const eq of nuevos) {
+          const m = eq.modelo.toLowerCase();
+          countPorModelo.set(m, (countPorModelo.get(m) ?? 0) + 1);
+        }
+        set({
+          equipos: [...nuevos, ...get().equipos],
+          products: get().products.map((p) => {
+            const cnt = countPorModelo.get(p.name.toLowerCase());
+            if (cnt) {
+              return { ...p, quantity: p.quantity + cnt, updatedAt: Date.now() };
+            }
+            return p;
+          }),
+        });
         return {
           ok: true,
           msg: duplicadosNoGuardados.length > 0
@@ -529,6 +546,21 @@ export const useStore = create<StoreState>()(
       },
 
       // ─── Inventario ───
+      // Sincronizar el stock de productos-equipo desde el conteo de equipos disponibles
+      // (para corregir equipos registrados antes del fix que no subieron el stock)
+      syncStockEquipos: () => {
+        const equipos = get().equipos;
+        const productosActualizados = get().products.map((p) => {
+          const isEquipo = requiereSeriePorNombre(p.name) || p.categoria === "Equipo";
+          if (!isEquipo) return p;
+          const count = equipos.filter((e) =>
+            e.modelo.toLowerCase() === p.name.toLowerCase() &&
+            e.estado === "disponible"
+          ).length;
+          return { ...p, quantity: count, updatedAt: Date.now() };
+        });
+        set({ products: productosActualizados });
+      },
       findProductBySku: (sku) => {
         const norm = sku.trim().toLowerCase();
         return get().products.find((p) => p.sku.trim().toLowerCase() === norm) ?? null;

@@ -40,7 +40,14 @@ export function EquiposView() {
   const equipos = useStore((s) => s.equipos);
   const despachos = useStore((s) => s.despachos);
   const products = useStore((s) => s.products);
+  const syncStockEquipos = useStore((s) => s.syncStockEquipos);
   const router = useRouter();
+
+  // Sincronizar stock de equipos al cargar (corrige productos con stock 0
+  // que tienen equipos registrados pero el stock no se actualizó)
+  useEffect(() => {
+    syncStockEquipos();
+  }, [syncStockEquipos]);
 
   const [query, setQuery] = useState("");
   const [estadoFilter, setEstadoFilter] = useState<"todos" | EstadoEquipo>("todos");
