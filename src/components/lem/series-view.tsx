@@ -19,6 +19,8 @@ import {
   Calendar,
   MapPin,
   Download,
+  Copy,
+  Search,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
@@ -53,14 +55,51 @@ export function SeriesView() {
   // Modelo seleccionado para ver sus series en el diálogo
   const [selectedModelo, setSelectedModelo] = useState<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<typeof equipos>([]);
+  // Filtros dentro del diálogo
+  const [dialogQuery, setDialogQuery] = useState("");
+  const [dialogEstado, setDialogEstado] = useState<"todos" | EstadoEquipo>("todos");
+
+  // Items filtrados dentro del diálogo (por búsqueda + estado)
+  const filteredDialogItems = useMemo(() => {
+    const q = dialogQuery.toLowerCase().trim();
+    return selectedItems.filter((e) => {
+      if (dialogEstado !== "todos" && e.estado !== dialogEstado) return false;
+      if (!q) return true;
+      return (
+        e.serie.toLowerCase().includes(q) ||
+        (e.mac ?? "").toLowerCase().includes(q) ||
+        (e.cmMac ?? "").toLowerCase().includes(q) ||
+        (e.mtaMac ?? "").toLowerCase().includes(q) ||
+        (e.ubicacion ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [selectedItems, dialogQuery, dialogEstado]);
 
   const openModelDialog = (modelo: string, items: typeof equipos) => {
     setSelectedModelo(modelo);
     setSelectedItems(items);
+    setDialogQuery("");
+    setDialogEstado("todos");
   };
   const closeModelDialog = () => {
     setSelectedModelo(null);
     setSelectedItems([]);
+    setDialogQuery("");
+    setDialogEstado("todos");
+  };
+
+  // Copiar series al portapapeles
+  const copiarSeries = () => {
+    const text = filteredDialogItems.map((e) => e.serie).join("\n");
+    navigator.clipboard.writeText(text);
+  };
+  // Copiar MACs al portapapeles
+  const copiarMacs = () => {
+    const text = filteredDialogItems
+      .map((e) => e.cmMac ?? e.mac ?? "")
+      .filter(Boolean)
+      .join("\n");
+    if (text) navigator.clipboard.writeText(text);
   };
 
   // Reset expandido cuando cambian query o filtros para evitar estados huérfanos
@@ -758,17 +797,64 @@ export function SeriesView() {
                 {selectedModelo}
               </DialogTitle>
               <p className="mt-0.5 text-[12px] text-muted-foreground">
-                {selectedItems.length} serie(s) · {selectedItems.filter(e => e.estado === "disponible").length} disponibles
+                {filteredDialogItems.length} de {selectedItems.length} serie(s) · {selectedItems.filter(e => e.estado === "disponible").length} disponibles
               </p>
             </div>
             <button
-              onClick={() => selectedModelo && exportSeriesModelo(selectedModelo, selectedItems)}
+              onClick={() => selectedModelo && exportSeriesModelo(selectedModelo, filteredDialogItems)}
               className="press inline-flex h-8 items-center gap-1.5 border border-border bg-background px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-muted"
             >
-              <Download className="h-3.5 w-3.5" {...ICON_PROPS} /> Exportar Excel
+              <Download className="h-3.5 w-3.5" {...ICON_PROPS} /> Excel
             </button>
           </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto scroll-thin">
+          {/* Toolbar: búsqueda + filtro + copiar */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2.5">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
+              <input
+                type="text"
+                value={dialogQuery}
+                onChange={(e) => setDialogQuery(e.target.value)}
+                placeholder="Filtrar por serie, MAC, ubicación…"
+                className="h-8 w-full border border-border bg-background pl-8 pr-3 text-[12px] text-foreground outline-none focus:border-foreground"
+              />
+            </div>
+            {/* Filtro de estado */}
+            <div className="flex items-center gap-1">
+              {(["todos", "disponible", "averiado", "en_retiro"] as const).map((est) => (
+                <button
+                  key={est}
+                  onClick={() => setDialogEstado(est)}
+                  className={cn(
+                    "px-2 py-1 text-[10px] font-medium transition-colors",
+                    dialogEstado === est
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-muted"
+                  )}
+                >
+                  {est === "todos" ? "Todos" : ESTADO_META[est].short}
+                </button>
+              ))}
+            </div>
+            {/* Botones copiar */}
+            <button
+              onClick={copiarSeries}
+              title="Copiar series al portapapeles"
+              className="press inline-flex h-8 items-center gap-1 border border-border bg-background px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <Copy className="h-3 w-3" {...ICON_PROPS} /> Series
+            </button>
+            {selectedItems.some((e) => e.mac || e.cmMac) && (
+              <button
+                onClick={copiarMacs}
+                title="Copiar MACs al portapapeles"
+                className="press inline-flex h-8 items-center gap-1 border border-border bg-background px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <Copy className="h-3 w-3" {...ICON_PROPS} /> MACs
+              </button>
+            )}
+          </div>
+          <div className="max-h-[55vh] overflow-y-auto scroll-thin">
             <table className="w-full text-[12px]">
               <thead className="sticky top-0 z-10 bg-card">
                 <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -776,14 +862,14 @@ export function SeriesView() {
                   <th className="px-3 py-2 font-medium">Estado</th>
                   <th className="px-3 py-2 font-medium">Ubicación</th>
                   {/* Columnas dinámicas: solo aparecen si algún equipo del modelo las tiene */}
-                  {selectedItems.some((e) => e.mac) && <th className="px-3 py-2 font-medium">MAC</th>}
-                  {selectedItems.some((e) => e.cmMac) && <th className="px-3 py-2 font-medium">CM MAC</th>}
-                  {selectedItems.some((e) => e.mtaMac) && <th className="px-3 py-2 font-medium">MTA MAC</th>}
+                  {filteredDialogItems.some((e) => e.mac) && <th className="px-3 py-2 font-medium">MAC</th>}
+                  {filteredDialogItems.some((e) => e.cmMac) && <th className="px-3 py-2 font-medium">CM MAC</th>}
+                  {filteredDialogItems.some((e) => e.mtaMac) && <th className="px-3 py-2 font-medium">MTA MAC</th>}
                   <th className="px-4 py-2 font-medium">Ingreso</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {selectedItems.map((e) => (
+                {filteredDialogItems.map((e) => (
                   <tr key={e.id} className="transition-colors hover:bg-muted/30">
                     <td className="px-4 py-2 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
                     <td className="px-3 py-2">
@@ -798,9 +884,9 @@ export function SeriesView() {
                     </td>
                     <td className="px-3 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
                     {/* Valores de MAC — solo si la columna existe */}
-                    {selectedItems.some((e2) => e2.mac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mac ?? "—"}</td>}
-                    {selectedItems.some((e2) => e2.cmMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? "—"}</td>}
-                    {selectedItems.some((e2) => e2.mtaMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mtaMac ?? "—"}</td>}
+                    {filteredDialogItems.some((e2) => e2.mac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mac ?? "—"}</td>}
+                    {filteredDialogItems.some((e2) => e2.cmMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? "—"}</td>}
+                    {filteredDialogItems.some((e2) => e2.mtaMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mtaMac ?? "—"}</td>}
                     <td className="px-4 py-2 text-[11px] text-muted-foreground">{e.observacion ?? "—"}</td>
                   </tr>
                 ))}
