@@ -485,6 +485,12 @@ export const useStore = create<StoreState>()(
             || pistoleoModelo.trim()
             || detectarModeloPorPrefijo(serie)
             || "SIN MODELO";
+          // Buscar el precio del producto en el catálogo por nombre/modelo
+          const prodCat = get().products.find((p) =>
+            p.name.toLowerCase() === modelo.toLowerCase() ||
+            p.name.toLowerCase().includes(modelo.toLowerCase()) ||
+            modelo.toLowerCase().includes(p.name.toLowerCase())
+          );
           nuevos.push({
             id: uid(),
             serie,
@@ -494,6 +500,7 @@ export const useStore = create<StoreState>()(
             cmMac,
             mtaMac,
             ua,
+            precio: prodCat?.precio,
             createdAt: fechasNow,
             updatedAt: fechasNow,
           });

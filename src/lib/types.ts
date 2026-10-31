@@ -162,6 +162,8 @@ export interface Equipment {
   mtaMac?: string;
   /** UA (Unidad de Acceso, si aplica) */
   ua?: string;
+  /** Precio unitario del equipo (tomado del catálogo al pistolear/recibir) */
+  precio?: number;
   createdAt: number;
   updatedAt: number;
 }

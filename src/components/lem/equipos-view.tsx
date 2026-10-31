@@ -17,6 +17,7 @@ import {
   Undo,
   Filter,
   MapPin,
+  DollarSign,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
@@ -38,6 +39,7 @@ const ESTADOS: EstadoEquipo[] = ["disponible", "averiado", "en_retiro"];
 export function EquiposView() {
   const equipos = useStore((s) => s.equipos);
   const despachos = useStore((s) => s.despachos);
+  const products = useStore((s) => s.products);
   const router = useRouter();
 
   const [query, setQuery] = useState("");
@@ -108,6 +110,19 @@ export function EquiposView() {
       return ahora - referencia >= dias60;
     });
 
+    // ─── Valor total del inventario de equipos ───
+    // Para cada equipo, buscar su precio (del campo precio, o del catálogo por modelo)
+    const precioPorModelo = new Map<string, number>();
+    for (const p of products) {
+      if (p.precio && !precioPorModelo.has(p.name.toLowerCase())) {
+        precioPorModelo.set(p.name.toLowerCase(), p.precio);
+      }
+    }
+    const valorTotal = equipos.reduce((s, e) => {
+      const precio = e.precio ?? precioPorModelo.get(e.modelo.toLowerCase()) ?? 0;
+      return s + precio;
+    }, 0);
+
     return {
       catalogo: equipos.length,
       disponibles,
@@ -117,8 +132,9 @@ export function EquiposView() {
       modelosDistintos,
       averiadosList,
       sinUsoList,
+      valorTotal,
     };
-  }, [equipos, despachos, modelosDistintos]);
+  }, [equipos, despachos, modelosDistintos, products]);
 
   // ─── Recomendaciones Inteligentes ───
   const recomendaciones = useMemo(() => {
@@ -260,7 +276,7 @@ export function EquiposView() {
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
         >
           {/* KPIs superiores — entrada escalonada con stagger delay */}
-          <div className="sticky-kpis mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="sticky-kpis mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             {/* 1. Catálogo */}
             <motion.div
               whileHover={{ scale: 1.02 }}
@@ -338,6 +354,23 @@ export function EquiposView() {
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Modelos</p>
               </div>
               <p className="tabular mt-1 text-2xl font-bold tabular-nums text-foreground">{fmtNum(animModelos)}</p>
+            </motion.div>
+            {/* 7. Valor total — suma de precios de todos los equipos */}
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              transition={{ type: "spring", stiffness: 300, damping: 20 }}
+              className="press-card anim-slide-up rounded-xl border border-foreground/20 bg-foreground/5 p-3 text-card-foreground"
+              style={{ animationDelay: "360ms" }}
+            >
+              <div className="flex items-center gap-1.5">
+                <DollarSign className="h-3 w-3 text-muted-foreground" {...ICON_PROPS} />
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Valor total</p>
+              </div>
+              <p className="tabular mt-1 text-2xl font-bold tabular-nums text-foreground">
+                {kpis.valorTotal > 0
+                  ? `S/ ${kpis.valorTotal.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  : "—"}
+              </p>
             </motion.div>
           </div>
 
