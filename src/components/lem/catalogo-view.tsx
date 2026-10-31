@@ -201,8 +201,10 @@ export function CatalogoView() {
               <tr className="border-b border-border text-left text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2.5 font-medium">SKU</th>
                 <th className="px-4 py-2.5 font-medium">Producto</th>
+                <th className="px-4 py-2.5 text-right font-medium">Stock</th>
                 <th className="px-4 py-2.5 font-medium">Categoría</th>
                 <th className="px-4 py-2.5 font-medium">UdM</th>
+                <th className="px-4 py-2.5 text-right font-medium">Bajo</th>
                 <th className="px-4 py-2.5 text-right font-medium">Mín</th>
                 <th className="px-4 py-2.5 text-right font-medium">Máx</th>
                 <th className="px-4 py-2.5 text-right font-medium">Precio</th>
@@ -218,8 +220,18 @@ export function CatalogoView() {
                   <td className="px-4 py-3">
                     <span className="font-medium text-foreground">{p.name}</span>
                   </td>
+                  <td className="px-4 py-3 text-right">
+                    <span className={cn(
+                      "inline-flex items-center gap-1.5 tabular-nums font-medium",
+                      p.quantity === 0 ? "text-destructive" : "text-foreground"
+                    )}>
+                      {p.quantity === 0 && <span className="h-1.5 w-1.5 rounded-full bg-destructive" />}
+                      {fmtNum(p.quantity)}
+                    </span>
+                  </td>
                   <td className="px-4 py-3 text-[12px] text-muted-foreground">{p.categoria ?? "—"}</td>
                   <td className="px-4 py-3 text-[12px] text-muted-foreground">{p.udm ?? "—"}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{p.stockBajo ? fmtNum(p.stockBajo) : "—"}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{p.minStock ? fmtNum(p.minStock) : "—"}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{p.maxStock ? fmtNum(p.maxStock) : "—"}</td>
                   <td className="px-4 py-3 text-right text-[12px] tabular-nums text-muted-foreground">
