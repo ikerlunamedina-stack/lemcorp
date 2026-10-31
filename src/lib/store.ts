@@ -2272,8 +2272,18 @@ export const useStore = create<StoreState>()(
           (state as any)._hasHydrated = true;
         }
       },
-      migrate: (p: any) => {
+      migrate: (p: any, version: number) => {
         if (!p) return p;
+        // ─── Reset de inventario al migrar a v12 ───
+        // Limpia productos, despachos, equipos, entradas y pistoleo para que el
+        // usuario empiece con el inventario vacío y cargue sus productos reales.
+        if (version < 12) {
+          p.products = [];
+          p.despachos = [];
+          p.equipos = [];
+          p.entradas = [];
+          p.pistoleoFilas = [];
+        }
         if (!Array.isArray(p.products)) p.products = [];
         if (!Array.isArray(p.equipos)) p.equipos = [];
         if (!Array.isArray(p.entradas)) p.entradas = [];
@@ -2321,7 +2331,7 @@ export const useStore = create<StoreState>()(
         }
         return p;
       },
-      version: 11,
+      version: 12,
     }
   )
 );
