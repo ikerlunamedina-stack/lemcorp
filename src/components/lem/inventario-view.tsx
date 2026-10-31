@@ -511,11 +511,12 @@ export function InventarioView() {
             <tbody className="divide-y divide-border">
               <AnimatePresence>
                 {paginaProductos.map((p, idx) => {
-                const bajo = p.minStock !== undefined && p.minStock > 0 && p.quantity <= p.minStock;
                 const agotado = p.quantity === 0;
                 const sinMin = !p.minStock || p.minStock === 0;
-                const ok = !sinMin && p.quantity > (p.minStock ?? 0);
                 const sobrecargado = p.maxStock !== undefined && p.maxStock > 0 && p.quantity > p.maxStock;
+                const critico = p.minStock !== undefined && p.minStock > 0 && p.quantity > 0 && p.quantity <= p.minStock;
+                const bajo = p.stockBajo !== undefined && p.stockBajo > 0 && p.quantity > (p.minStock ?? 0) && p.quantity <= p.stockBajo;
+                const ok = !critico && !bajo && p.quantity > (p.minStock ?? 0);
                 return (
                   <motion.tr
                     key={p.id}
@@ -559,12 +560,16 @@ export function InventarioView() {
                         <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-600">
                           <span className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Sobrecargado
                         </span>
-                      ) : sinMin ? (
-                        <span className="text-[11px] text-muted-foreground">— Sin mínimo</span>
+                      ) : critico ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                          <span className="anim-pulse-dot h-1.5 w-1.5 rounded-full bg-destructive" /> Crítico
+                        </span>
                       ) : bajo ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-600">
                           <span className="anim-pulse-dot h-1.5 w-1.5 rounded-full bg-amber-500" /> Bajo
                         </span>
+                      ) : sinMin ? (
+                        <span className="text-[11px] text-muted-foreground">— Sin mínimo</span>
                       ) : ok ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-600">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> OK

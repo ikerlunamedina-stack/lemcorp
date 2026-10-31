@@ -53,6 +53,7 @@ export function CatalogoView() {
   const [fCategoria, setFCategoria] = useState("");
   const [fUdm, setFUdm] = useState("");
   const [fMin, setFMin] = useState("");
+  const [fStockBajo, setFStockBajo] = useState("");
   const [fMax, setFMaxStock] = useState("");
   const [fPrecio, setFPrecio] = useState("");
 
@@ -69,7 +70,7 @@ export function CatalogoView() {
 
   const openCreate = () => {
     setEditingId(null);
-    setFSku(""); setFName(""); setFCategoria(""); setFUdm(""); setFMin(""); setFMaxStock(""); setFPrecio("");
+    setFSku(""); setFName(""); setFCategoria(""); setFUdm(""); setFMin(""); setFStockBajo(""); setFMaxStock(""); setFPrecio("");
     setDialogOpen(true);
   };
 
@@ -80,22 +81,24 @@ export function CatalogoView() {
     setFCategoria(p.categoria ?? "");
     setFUdm(p.udm ?? "");
     setFMin(p.minStock ? String(p.minStock) : "");
+    setFStockBajo(p.stockBajo ? String(p.stockBajo) : "");
     setFMaxStock(p.maxStock ? String(p.maxStock) : "");
     setFPrecio(p.precio ? String(p.precio) : "");
     setDialogOpen(true);
   };
 
   // Validar que TODOS los campos estén llenos
-  const allFilled = fSku.trim() && fName.trim() && fCategoria && fUdm.trim() && fMin && fMax && fPrecio;
+  const allFilled = fSku.trim() && fName.trim() && fCategoria && fUdm.trim() && fMin && fStockBajo && fMax && fPrecio;
 
   const handleSave = () => {
     const sku = fSku.trim();
     const name = fName.trim();
-    if (!sku || !name || !fCategoria || !fUdm.trim() || !fMin || !fMax || !fPrecio) {
+    if (!sku || !name || !fCategoria || !fUdm.trim() || !fMin || !fStockBajo || !fMax || !fPrecio) {
       toast({ title: "Faltan datos", description: "Todos los campos son obligatorios", variant: "destructive" });
       return;
     }
     const min = parseInt(fMin, 10) || 0;
+    const stockBajo = parseInt(fStockBajo, 10) || 0;
     const maxStock = parseInt(fMax, 10) || 0;
     const udm = fUdm.trim();
     const precio = parseFloat(fPrecio) || 0;
@@ -107,13 +110,13 @@ export function CatalogoView() {
         toast({ title: "SKU duplicado", description: `Ya existe "${existente.name}" con ese SKU`, variant: "destructive" });
         return;
       }
-      const id = addProduct(sku, name, 0, min, udm, precio, categoria, maxStock);
+      const id = addProduct(sku, name, 0, min, udm, precio, categoria, maxStock, stockBajo);
       if (id) {
         toast({ title: "Producto añadido al catálogo", description: `${sku} · ${name} · ${categoria}` });
         setDialogOpen(false);
       }
     } else {
-      updateProduct(editingId, { sku, name, minStock: min, maxStock, udm, precio, categoria });
+      updateProduct(editingId, { sku, name, minStock: min, stockBajo, maxStock, udm, precio, categoria });
       toast({ title: "Producto actualizado", description: `${sku} · ${name}` });
       setDialogOpen(false);
     }
@@ -305,13 +308,24 @@ export function CatalogoView() {
                 </SelectContent>
               </Select>
             </div>
+            {/* Bajo */}
+            <div className="col-span-1">
+              <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Stock bajo *</Label>
+              <Input
+                value={fStockBajo}
+                onChange={(e) => setFStockBajo(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="Ej: 30"
+                inputMode="numeric"
+                className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
+              />
+            </div>
             {/* Mín */}
             <div className="col-span-1">
               <Label className="mb-1 block text-[11px] font-medium text-muted-foreground">Stock mínimo *</Label>
               <Input
                 value={fMin}
                 onChange={(e) => setFMin(e.target.value.replace(/[^0-9]/g, ""))}
-                placeholder="0"
+                placeholder="Ej: 10"
                 inputMode="numeric"
                 className="h-9 rounded-lg border-border bg-background text-[13px] tabular-nums"
               />

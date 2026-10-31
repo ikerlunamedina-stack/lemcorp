@@ -21,6 +21,8 @@ export interface Product {
   sku: string;
   name: string;
   quantity: number;
+  /** Stock bajo — si quantity <= stockBajo (pero > minStock), el producto está "Bajo" (advertencia) */
+  stockBajo?: number;
   minStock?: number;
   /** Stock máximo — si quantity > maxStock, el producto está "sobrecargado" */
   maxStock?: number;
