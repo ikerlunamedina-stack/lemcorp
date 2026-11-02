@@ -75,6 +75,17 @@ export function SeriesView() {
     });
   }, [selectedItems, dialogQuery, dialogEstado]);
 
+  // Agrupar items filtrados por ingreso (observacion)
+  const groupedByIngreso = useMemo(() => {
+    const groups: Record<string, typeof selectedItems> = {};
+    for (const e of filteredDialogItems) {
+      const key = e.observacion ?? "Sin ingreso";
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(e);
+    }
+    return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [filteredDialogItems]);
+
   const openModelDialog = (modelo: string, items: typeof equipos) => {
     setSelectedModelo(modelo);
     setSelectedItems(items);
@@ -855,43 +866,79 @@ export function SeriesView() {
             )}
           </div>
           <div className="max-h-[55vh] overflow-y-auto scroll-thin">
-            <table className="w-full text-[12px]">
-              <thead className="sticky top-0 z-10 bg-card">
-                <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
-                  <th className="px-4 py-2 font-medium">Serie</th>
-                  <th className="px-3 py-2 font-medium">Estado</th>
-                  <th className="px-3 py-2 font-medium">Ubicación</th>
-                  {/* Columnas dinámicas: solo aparecen si algún equipo del modelo las tiene */}
-                  {filteredDialogItems.some((e) => e.mac) && <th className="px-3 py-2 font-medium">MAC</th>}
-                  {filteredDialogItems.some((e) => e.cmMac) && <th className="px-3 py-2 font-medium">CM MAC</th>}
-                  {filteredDialogItems.some((e) => e.mtaMac) && <th className="px-3 py-2 font-medium">MTA MAC</th>}
-                  <th className="px-4 py-2 font-medium">Ingreso</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredDialogItems.map((e) => (
-                  <tr key={e.id} className="transition-colors hover:bg-muted/30">
-                    <td className="px-4 py-2 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
-                    <td className="px-3 py-2">
-                      <span className="flex items-center gap-1.5 text-[11px]">
-                        <EstadoIcon name={ESTADO_META[e.estado].icon} className="h-3 w-3" />
-                        <span className={cn(
-                          e.estado === "disponible" ? "text-emerald-600" :
-                          e.estado === "averiado" ? "text-destructive" :
-                          "text-amber-600"
-                        )}>{ESTADO_META[e.estado].short}</span>
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
-                    {/* Valores de MAC — solo si la columna existe */}
-                    {filteredDialogItems.some((e2) => e2.mac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mac ?? "—"}</td>}
-                    {filteredDialogItems.some((e2) => e2.cmMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? "—"}</td>}
-                    {filteredDialogItems.some((e2) => e2.mtaMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mtaMac ?? "—"}</td>}
-                    <td className="px-4 py-2 text-[11px] text-muted-foreground">{e.observacion ?? "—"}</td>
+            {groupedByIngreso.length <= 1 ? (
+              /* Si solo hay un ingreso (o ninguno), mostrar tabla plana sin agrupar */
+              <table className="w-full text-[12px]">
+                <thead className="sticky top-0 z-10 bg-card">
+                  <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <th className="px-4 py-2 font-medium">Serie</th>
+                    <th className="px-3 py-2 font-medium">Estado</th>
+                    <th className="px-3 py-2 font-medium">Ubicación</th>
+                    {filteredDialogItems.some((e) => e.mac) && <th className="px-3 py-2 font-medium">MAC</th>}
+                    {filteredDialogItems.some((e) => e.cmMac) && <th className="px-3 py-2 font-medium">CM MAC</th>}
+                    {filteredDialogItems.some((e) => e.mtaMac) && <th className="px-3 py-2 font-medium">MTA MAC</th>}
                   </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredDialogItems.map((e) => (
+                    <tr key={e.id} className="transition-colors hover:bg-muted/30">
+                      <td className="px-4 py-2 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
+                      <td className="px-3 py-2">
+                        <span className="flex items-center gap-1.5 text-[11px]">
+                          <EstadoIcon name={ESTADO_META[e.estado].icon} className="h-3 w-3" />
+                          <span className={cn(
+                            e.estado === "disponible" ? "text-emerald-600" :
+                            e.estado === "averiado" ? "text-destructive" :
+                            "text-amber-600"
+                          )}>{ESTADO_META[e.estado].short}</span>
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
+                      {filteredDialogItems.some((e2) => e2.mac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mac ?? "—"}</td>}
+                      {filteredDialogItems.some((e2) => e2.cmMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? "—"}</td>}
+                      {filteredDialogItems.some((e2) => e2.mtaMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mtaMac ?? "—"}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              /* Si hay múltiples ingresos, agrupar por ingreso */
+              <div className="divide-y divide-border">
+                {groupedByIngreso.map(([ingreso, items]) => (
+                  <div key={ingreso}>
+                    {/* Header del ingreso */}
+                    <div className="sticky top-0 z-10 flex items-center justify-between bg-muted/40 px-4 py-2">
+                      <span className="text-[11px] font-bold text-foreground">{ingreso}</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground">{items.length} serie(s)</span>
+                    </div>
+                    {/* Series del ingreso */}
+                    <table className="w-full text-[12px]">
+                      <tbody className="divide-y divide-border/60">
+                        {items.map((e) => (
+                          <tr key={e.id} className="transition-colors hover:bg-muted/30">
+                            <td className="px-4 py-2 font-mono text-[12px] font-medium text-foreground">{e.serie}</td>
+                            <td className="px-3 py-2">
+                              <span className="flex items-center gap-1.5 text-[11px]">
+                                <EstadoIcon name={ESTADO_META[e.estado].icon} className="h-3 w-3" />
+                                <span className={cn(
+                                  e.estado === "disponible" ? "text-emerald-600" :
+                                  e.estado === "averiado" ? "text-destructive" :
+                                  "text-amber-600"
+                                )}>{ESTADO_META[e.estado].short}</span>
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-[11px] text-muted-foreground">{e.ubicacion ?? "—"}</td>
+                            {filteredDialogItems.some((e2) => e2.mac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mac ?? "—"}</td>}
+                            {filteredDialogItems.some((e2) => e2.cmMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.cmMac ?? "—"}</td>}
+                            {filteredDialogItems.some((e2) => e2.mtaMac) && <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{e.mtaMac ?? "—"}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         </DialogContent>
       </Dialog>

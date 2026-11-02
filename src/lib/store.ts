@@ -459,6 +459,17 @@ export const useStore = create<StoreState>()(
         const existentes = new Set(get().equipos.map((e) => e.serie.trim().toLowerCase()));
         const duplicadosNoGuardados: string[] = [];
         const fechasNow = Date.now();
+
+        // ─── Auto-generar ID de ingreso secuencial: #lem-001, #lem-002, ... ───
+        const existingNums = get().equipos
+          .map((e) => {
+            const m = (e.observacion ?? "").match(/^#lem-(\d+)/);
+            return m ? parseInt(m[1], 10) : 0;
+          })
+          .filter((n) => n > 0);
+        const nextNum = existingNums.length > 0 ? Math.max(...existingNums) + 1 : 1;
+        const ingresoId = `#lem-${String(nextNum).padStart(3, "0")}`;
+        const observacionFinal = nombreIngreso ? `${ingresoId} · ${nombreIngreso}` : ingresoId;
         const ORDEN = ["serie", "cmMac", "mtaMac", "ua"];
         for (const f of filas) {
           // Usar los campos marcados de la fila (cada fila puede tener campos distintos)
@@ -503,7 +514,7 @@ export const useStore = create<StoreState>()(
             mtaMac,
             ua,
             precio: prodCat?.precio,
-            observacion: nombreIngreso || undefined,
+            observacion: observacionFinal,
             createdAt: fechasNow,
             updatedAt: fechasNow,
           });
@@ -563,20 +574,44 @@ export const useStore = create<StoreState>()(
         });
         set({ products: productosActualizados });
       },
-      // Backfill: asignar nombre de ingreso a equipos existentes que no tienen observacion
-      // (los guardados antes de que existiera el campo "nombre del ingreso")
+      // Backfill: asignar ID de ingreso #lem-XXX a equipos existentes sin observacion
+      // Agrupa por fecha de creación (mismo timestamp = mismo lote) y asigna IDs secuenciales
       backfillObservacionEquipos: () => {
         const equipos = get().equipos;
-        let cambios = 0;
+        const sinObs = equipos.filter((e) => !e.observacion);
+        if (sinObs.length === 0) return;
+        // Agrupar por createdAt redondeado al segundo (mismo lote = mismo timestamp)
+        const grupos = new Map<number, number>();
+        for (const e of sinObs) {
+          const key = Math.floor(e.createdAt / 1000);
+          grupos.set(key, (grupos.get(key) ?? 0) + 1);
+        }
+        // Encontrar el máximo #lem-XXX existente
+        const existingNums = equipos
+          .map((e) => {
+            const m = (e.observacion ?? "").match(/^#lem-(\d+)/);
+            return m ? parseInt(m[1], 10) : 0;
+          })
+          .filter((n) => n > 0);
+        let nextNum = existingNums.length > 0 ? Math.max(...existingNums) + 1 : 1;
+        // Asignar ID a cada grupo
+        const grupoIds = new Map<number, string>();
+        const grupoFechas = new Map<number, string>();
+        for (const key of grupos.keys()) {
+          const id = `#lem-${String(nextNum).padStart(3, "0")}`;
+          grupoIds.set(key, id);
+          grupoFechas.set(key, new Date(key * 1000).toLocaleDateString("es-PE", { day: "2-digit", month: "short", year: "numeric" }));
+          nextNum++;
+        }
         const actualizados = equipos.map((e) => {
-          if (!e.observacion) {
-            cambios++;
-            const fecha = new Date(e.createdAt).toLocaleDateString("es-PE", { day: "2-digit", month: "short", year: "numeric" });
-            return { ...e, observacion: `Ingreso ${fecha}` };
-          }
+          if (e.observacion) return e;
+          const key = Math.floor(e.createdAt / 1000);
+          const id = grupoIds.get(key);
+          const fecha = grupoFechas.get(key);
+          if (id && fecha) return { ...e, observacion: `${id} · Ingreso ${fecha}` };
           return e;
         });
-        if (cambios > 0) set({ equipos: actualizados });
+        set({ equipos: actualizados });
       },
       findProductBySku: (sku) => {
         const norm = sku.trim().toLowerCase();
