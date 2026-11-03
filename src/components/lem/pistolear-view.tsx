@@ -182,7 +182,7 @@ export function PistolearView() {
   /** Resultado de la última confirmación */
   const [lastConfirmResult, setLastConfirmResult] = useState<{ ok: boolean; msg: string; duplicados?: string[] } | null>(null);
   /** Cuántas filas renderizar (paginación para listas grandes) */
-  const [visibleCount, setVisibleCount] = useState(100);
+  const [visibleCount, setVisibleCount] = useState(50);
 
   // Setter que actualiza el store (persiste al refrescar)
   const setModeloSeleccionado = (v: string) => setPistoleoConfig({ pistoleoModeloSeleccionado: v });
@@ -220,10 +220,13 @@ export function PistolearView() {
     inputRef.current?.focus();
   }, [pistoleoCamposMarcados, pistoleoFilas.length]);
 
-  // Detectar duplicados en sistema cada vez que cambian las filas
+  // Detectar duplicados en sistema — con debounce de 500ms para no bloquear el escaneo rápido
   useEffect(() => {
-    const dups = detectarDuplicadosEnSistema(pistoleoFilas, equipos);
-    setDuplicadosSistema(dups);
+    const timer = setTimeout(() => {
+      const dups = detectarDuplicadosEnSistema(pistoleoFilas, equipos);
+      setDuplicadosSistema(dups);
+    }, 500);
+    return () => clearTimeout(timer);
   }, [pistoleoFilas, equipos]);
 
   // Duplicados dentro del lote
@@ -496,7 +499,7 @@ export function PistolearView() {
               <motion.input
                 key={pistoleoFilas.length}
                 animate={{ scale: [1, 1.01, 1] }}
-                transition={{ duration: 0.25, ease: [0.34, 1.56, 0.64, 1] }}
+                transition={{ duration: 0.2, ease: [0.34, 1.56, 0.64, 1] }}
                 ref={inputRef}
                 value={valor}
                 onChange={(e) => setValor(e.target.value)}
@@ -782,7 +785,7 @@ export function PistolearView() {
                     <motion.button
                       whileTap={{ scale: 0.97 }}
                       transition={{ type: "spring", stiffness: 300, damping: 15 }}
-                      onClick={() => setVisibleCount((c) => c + 100)}
+                      onClick={() => setVisibleCount((c) => c + 50)}
                       className="press rounded-lg bg-background px-4 py-2 text-[12px] font-medium text-foreground hover:bg-muted"
                     >
                       Cargar más
@@ -1179,7 +1182,7 @@ export function PistolearView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/30">
-                  {pistoleoFilas.map((f, i) => {
+                  {pistoleoFilas.slice(0, 200).map((f, i) => {
                     // Campos de ESTA fila
                     const camposFila = (f.camposMarcados && f.camposMarcados.length > 0)
                       ? f.camposMarcados
