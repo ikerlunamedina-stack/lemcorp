@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   Database,
   Trash2,
   Info,
   Download,
+  HardDriveDownload,
+  HardDriveUpload,
   User,
   UserCheck,
   Sun,
@@ -69,6 +71,7 @@ export function ConfigView() {
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [seedConfirm, setSeedConfirm] = useState(false);
+  const backupInputRef = useRef<HTMLInputElement>(null);
   const [memConfirmOpen, setMemConfirmOpen] = useState(false);
 
   const ttsSoportado = typeof window !== "undefined" && ttsDisponible();
@@ -452,6 +455,82 @@ export function ConfigView() {
               Borrar todo
             </button>
           </div>
+        </div>
+      </section>
+
+      {/* ─── Respaldo y migración ─── */}
+      <section className="anim-slide-up mb-4 overflow-hidden rounded-lg bg-card shadow-sm">
+        <div className="border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <HardDriveDownload className="h-4 w-4 text-muted-foreground" {...ICON_PROPS} />
+            <h2 className="text-[13px] font-medium text-foreground">Respaldo y migración</h2>
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Descarga TODOS tus datos (productos, despachos, series, equipos, etc.) en un archivo para migrar a otra cuenta o hacer backup.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 px-4 py-3">
+          <input
+            ref={backupInputRef}
+            type="file"
+            accept=".json"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                try {
+                  const text = reader.result as string;
+                  JSON.parse(text); // validar que es JSON válido
+                  localStorage.setItem("lemcorp-v3", text);
+                  toast({ title: "Respaldo restaurado", description: "Recargando página…" });
+                  setTimeout(() => window.location.reload(), 1000);
+                } catch {
+                  toast({ title: "Archivo inválido", description: "El archivo no es un respaldo válido", variant: "destructive" });
+                }
+              };
+              reader.readAsText(file);
+              if (backupInputRef.current) backupInputRef.current.value = "";
+            }}
+            className="hidden"
+          />
+          <button
+            onClick={() => {
+              const data = localStorage.getItem("lemcorp-v3");
+              if (!data) {
+                toast({ title: "No hay datos", description: "No se encontraron datos para respaldar", variant: "destructive" });
+                return;
+              }
+              const blob = new Blob([data], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `lemcorp-backup-${new Date().toISOString().slice(0, 10)}.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+              toast({
+                title: "Respaldo descargado",
+                description: `${(data.length / 1024).toFixed(1)} KB · Guarda este archivo en un lugar seguro`,
+              });
+            }}
+            className="press inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[12px] font-medium text-background hover:bg-foreground/90"
+          >
+            <HardDriveDownload className="h-3.5 w-3.5" {...ICON_PROPS} />
+            Descargar respaldo completo
+          </button>
+          <button
+            onClick={() => backupInputRef.current?.click()}
+            className="press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-[12px] font-medium text-foreground hover:bg-muted"
+          >
+            <HardDriveUpload className="h-3.5 w-3.5" {...ICON_PROPS} />
+            Restaurar respaldo
+          </button>
+        </div>
+        <div className="border-t border-border bg-muted/20 px-4 py-2">
+          <p className="text-[10px] text-muted-foreground">
+            El respaldo incluye: productos, despachos, equipos/series, entradas, notas, horario, miembros, settings y más.
+            Para migrar a otra cuenta: descarga aquí → abre la nueva URL → restaurar respaldo.
+          </p>
         </div>
       </section>
 
