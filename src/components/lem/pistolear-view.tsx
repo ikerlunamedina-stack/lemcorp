@@ -1345,13 +1345,13 @@ function ModeloBuscador({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "flex h-11 w-full items-center justify-between border bg-background px-4 text-left transition-all",
+            "flex h-11 w-full items-center justify-between rounded-md border bg-background px-4 text-left transition-all",
             open
               ? "border-foreground ring-1 ring-foreground/20"
               : modeloSeleccionado
-                ? "border-foreground/40 hover:border-foreground/60"
-                : "border-border hover:border-foreground/40"
-          )}
+                ? "border-foreground/30 hover:border-foreground/50"
+                : "border-foreground/15 hover:border-foreground/40"
+          )}}
         >
           <span className="flex min-w-0 items-center gap-2.5">
             <Boxes className="h-4 w-4 shrink-0 text-muted-foreground" {...ICON_PROPS} />
@@ -1370,12 +1370,12 @@ function ModeloBuscador({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] min-w-[300px] border-border bg-background p-0 shadow-xl"
+        className="w-[var(--radix-popover-trigger-width)] min-w-[300px] rounded-md border border-foreground/15 bg-background p-0 shadow-xl"
         align="start"
         sideOffset={6}
       >
         {/* Barra de búsqueda */}
-        <div className="border-b border-border p-2">
+        <div className="border-b border-foreground/10 p-2">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
             <input
@@ -1383,7 +1383,7 @@ function ModeloBuscador({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por nombre o SKU…"
-              className="h-9 w-full border border-border bg-background pl-8 pr-3 text-[13px] text-foreground outline-none focus:border-foreground"
+              className="h-9 w-full rounded-md border border-foreground/15 bg-background pl-8 pr-3 text-[13px] text-foreground outline-none focus:border-foreground"
               autoFocus
             />
           </div>
@@ -1403,7 +1403,7 @@ function ModeloBuscador({
                   key={p.id}
                   onClick={() => { onSelect(p.name); setOpen(false); setSearch(""); }}
                   className={cn(
-                    "flex w-full items-center gap-3 border-b border-border/40 px-4 py-2.5 text-left transition-colors last:border-b-0",
+                    "flex w-full items-center gap-3 border-b border-foreground/8 px-4 py-2.5 text-left transition-colors last:border-b-0",
                     isSelected ? "bg-foreground/5" : "hover:bg-muted/40"
                   )}
                 >
@@ -1414,7 +1414,7 @@ function ModeloBuscador({
                     <span className="flex items-center gap-2">
                       {p.sku && <span className="font-mono text-[10px] text-muted-foreground">{p.sku}</span>}
                       {p.categoria && (
-                        <span className="border border-border px-1 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">{p.categoria}</span>
+                        <span className="rounded-sm border border-foreground/15 px-1 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">{p.categoria}</span>
                       )}
                       {p.quantity !== undefined && p.quantity > 0 && (
                         <span className="text-[10px] tabular-nums text-muted-foreground">{p.quantity} und</span>
@@ -1429,7 +1429,7 @@ function ModeloBuscador({
         </div>
         {/* Footer */}
         {productosUnicos.length > 30 && (
-          <div className="border-t border-border bg-muted/20 px-4 py-1.5 text-[10px] text-muted-foreground">
+          <div className="border-t border-foreground/10 bg-muted/20 px-4 py-1.5 text-[10px] text-muted-foreground">
             {search ? `${filtered.length} resultado(s)` : `Mostrando 30 de ${productosUnicos.length} — escribe para filtrar`}
           </div>
         )}
