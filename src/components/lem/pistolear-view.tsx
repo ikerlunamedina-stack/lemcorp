@@ -214,11 +214,10 @@ export function PistolearView() {
   const camposEsperados = camposMarcadosOrdenados.length;
   const [parcial, setParcial] = useState<string[]>([]);
 
-  // Foco automático al input (también recupera el foco tras el remount del motion.input
-  // que ocurre al añadir una fila — necesario para la animación de pulse al escanear)
+  // Foco automático al input (solo cuando cambian los campos marcados)
   useEffect(() => {
     inputRef.current?.focus();
-  }, [pistoleoCamposMarcados, pistoleoFilas.length]);
+  }, [pistoleoCamposMarcados]);
 
   // Detectar duplicados en sistema — con debounce de 500ms para no bloquear el escaneo rápido
   useEffect(() => {
@@ -496,10 +495,7 @@ export function PistolearView() {
           <div className="anim-slide-up">
             <div className="relative">
               <ScanLine className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
-              <motion.input
-                key={pistoleoFilas.length}
-                animate={{ scale: [1, 1.01, 1] }}
-                transition={{ duration: 0.2, ease: [0.34, 1.56, 0.64, 1] }}
+              <input
                 ref={inputRef}
                 value={valor}
                 onChange={(e) => setValor(e.target.value)}
@@ -966,30 +962,16 @@ export function PistolearView() {
             </motion.div>
           </div>
 
-          {/* Selector de modelo del inventario */}
+          {/* Selector de modelo del inventario — con buscador */}
           <div className="anim-slide-up rounded-lg p-3">
             <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
               Equipo del inventario
             </p>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
-              <select
-                value={modeloSeleccionado}
-                onChange={(e) => setModeloSeleccionado(e.target.value)}
-                className={cn(
-                  "h-10 w-full appearance-none rounded-lg border bg-background pl-8 pr-8 text-[13px] font-medium text-foreground outline-none transition-colors",
-                  modeloSeleccionado ? "border-foreground" : "border-border focus:border-foreground"
-                )}
-              >
-                <option value="">Seleccionar equipo</option>
-                {productosUnicos.map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.name} {p.sku ? `· ${p.sku}` : ""}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
-            </div>
+            <ModeloBuscador
+              productosUnicos={productosUnicos}
+              modeloSeleccionado={modeloSeleccionado}
+              onSelect={setModeloSeleccionado}
+            />
             {modeloSeleccionado && (
               <motion.button
                 whileTap={{ scale: 0.97 }}
@@ -1327,6 +1309,75 @@ export function PistolearView() {
         </DialogContent>
       </Dialog>
       {ConfirmDialog}
+    </div>
+  );
+}
+
+/** Buscador de modelo/equipo con dropdown filtrable */
+function ModeloBuscador({
+  productosUnicos,
+  modeloSeleccionado,
+  onSelect,
+}: {
+  productosUnicos: { id: string; name: string; sku?: string }[];
+  modeloSeleccionado: string;
+  onSelect: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    if (!q) return productosUnicos.slice(0, 20);
+    return productosUnicos
+      .filter((p) => p.name.toLowerCase().includes(q) || (p.sku ?? "").toLowerCase().includes(q))
+      .slice(0, 20);
+  }, [productosUnicos, search]);
+
+  return (
+    <div className="relative">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
+        <input
+          type="text"
+          value={open ? search : modeloSeleccionado}
+          onChange={(e) => setSearch(e.target.value)}
+          onFocus={() => { setOpen(true); setSearch(""); }}
+          onBlur={() => setTimeout(() => setOpen(false), 200)}
+          placeholder={modeloSeleccionado || "Buscar equipo por nombre o SKU…"}
+          className={cn(
+            "h-10 w-full rounded-lg border bg-background pl-8 pr-8 text-[13px] font-medium text-foreground outline-none transition-colors",
+            modeloSeleccionado ? "border-foreground" : "border-border focus:border-foreground"
+          )}
+        />
+        <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
+      </div>
+      {open && (
+        <div className="absolute z-50 mt-1 max-h-[200px] w-full overflow-y-auto scroll-thin border border-border bg-card shadow-lg">
+          {filtered.length === 0 ? (
+            <p className="px-3 py-2 text-[12px] text-muted-foreground">No se encontraron equipos</p>
+          ) : (
+            filtered.map((p) => (
+              <button
+                key={p.id}
+                onMouseDown={(e) => { e.preventDefault(); onSelect(p.name); setOpen(false); }}
+                className={cn(
+                  "flex w-full items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-muted",
+                  p.name === modeloSeleccionado && "bg-muted font-medium"
+                )}
+              >
+                <span className="text-foreground">{p.name}</span>
+                {p.sku && <span className="font-mono text-[10px] text-muted-foreground">{p.sku}</span>}
+              </button>
+            ))
+          )}
+          {productosUnicos.length > 20 && !search && (
+            <p className="border-t border-border px-3 py-1.5 text-[10px] text-muted-foreground">
+              Mostrando 20 de {productosUnicos.length} — escribe para filtrar
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
