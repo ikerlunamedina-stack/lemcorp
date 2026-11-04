@@ -1317,60 +1317,122 @@ export function PistolearView() {
   );
 }
 
-/** Buscador de modelo/equipo con Popover + Command (combobox shadcn) */
+/** Selector de equipo empresarial — panel profesional con búsqueda y tarjetas */
 function ModeloBuscador({
   productosUnicos,
   modeloSeleccionado,
   onSelect,
 }: {
-  productosUnicos: { id: string; name: string; sku?: string }[];
+  productosUnicos: { id: string; name: string; sku?: string; categoria?: string; quantity?: number }[];
   modeloSeleccionado: string;
   onSelect: (v: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    if (!q) return productosUnicos.slice(0, 30);
+    return productosUnicos
+      .filter((p) => p.name.toLowerCase().includes(q) || (p.sku ?? "").toLowerCase().includes(q))
+      .slice(0, 30);
+  }, [productosUnicos, search]);
+
+  const seleccionado = productosUnicos.find((p) => p.name === modeloSeleccionado);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) setSearch(""); }}>
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "flex h-10 w-full items-center justify-between rounded-lg border bg-background px-3 text-[13px] font-medium outline-none transition-colors",
-            modeloSeleccionado ? "border-foreground text-foreground" : "border-border text-muted-foreground hover:border-foreground"
+            "flex h-11 w-full items-center justify-between border bg-background px-4 text-left transition-all",
+            open
+              ? "border-foreground ring-1 ring-foreground/20"
+              : modeloSeleccionado
+                ? "border-foreground/40 hover:border-foreground/60"
+                : "border-border hover:border-foreground/40"
           )}
         >
-          <span className="flex items-center gap-2 truncate">
-            <Search className="h-4 w-4 shrink-0 text-muted-foreground" {...ICON_PROPS} />
-            <span className="truncate">{modeloSeleccionado || "Buscar equipo…"}</span>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Boxes className="h-4 w-4 shrink-0 text-muted-foreground" {...ICON_PROPS} />
+            {seleccionado ? (
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="truncate text-[13px] font-semibold text-foreground">{seleccionado.name}</span>
+                {seleccionado.sku && (
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{seleccionado.sku}</span>
+                )}
+              </span>
+            ) : (
+              <span className="text-[13px] text-muted-foreground">Seleccionar equipo del catálogo</span>
+            )}
           </span>
-          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" {...ICON_PROPS} />
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} {...ICON_PROPS} />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0" align="start" sideOffset={4}>
-        <Command shouldFilter={true}>
-          <CommandInput placeholder="Escribe nombre o SKU…" className="h-9" />
-          <CommandList className="max-h-[220px]">
-            <CommandEmpty>No se encontraron equipos.</CommandEmpty>
-            <CommandGroup>
-              {productosUnicos.map((p) => (
-                <CommandItem
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] min-w-[300px] border-border bg-background p-0 shadow-xl"
+        align="start"
+        sideOffset={6}
+      >
+        {/* Barra de búsqueda */}
+        <div className="border-b border-border p-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" {...ICON_PROPS} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar por nombre o SKU…"
+              className="h-9 w-full border border-border bg-background pl-8 pr-3 text-[13px] text-foreground outline-none focus:border-foreground"
+              autoFocus
+            />
+          </div>
+        </div>
+        {/* Lista de resultados */}
+        <div className="max-h-[240px] overflow-y-auto scroll-thin">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-8 text-center">
+              <p className="text-[13px] text-muted-foreground">No se encontraron equipos</p>
+              <p className="mt-1 text-[11px] text-muted-foreground/60">Añádelos en Catálogo → /catalogo</p>
+            </div>
+          ) : (
+            filtered.map((p) => {
+              const isSelected = p.name === modeloSeleccionado;
+              return (
+                <button
                   key={p.id}
-                  value={`${p.name} ${p.sku ?? ""}`}
-                  onSelect={() => {
-                    onSelect(p.name);
-                    setOpen(false);
-                  }}
-                  className="flex items-center justify-between gap-2 text-[12px]"
-                >
-                  <span className="truncate text-foreground">{p.name}</span>
-                  {p.sku && <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{p.sku}</span>}
-                  {p.name === modeloSeleccionado && (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-foreground" {...ICON_PROPS} />
+                  onClick={() => { onSelect(p.name); setOpen(false); setSearch(""); }}
+                  className={cn(
+                    "flex w-full items-center gap-3 border-b border-border/40 px-4 py-2.5 text-left transition-colors last:border-b-0",
+                    isSelected ? "bg-foreground/5" : "hover:bg-muted/40"
                   )}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
+                >
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className={cn("truncate text-[13px]", isSelected ? "font-semibold text-foreground" : "font-medium text-foreground")}>
+                      {p.name}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      {p.sku && <span className="font-mono text-[10px] text-muted-foreground">{p.sku}</span>}
+                      {p.categoria && (
+                        <span className="border border-border px-1 py-px text-[9px] font-medium uppercase tracking-wide text-muted-foreground">{p.categoria}</span>
+                      )}
+                      {p.quantity !== undefined && p.quantity > 0 && (
+                        <span className="text-[10px] tabular-nums text-muted-foreground">{p.quantity} und</span>
+                      )}
+                    </span>
+                  </span>
+                  {isSelected && <Check className="h-4 w-4 shrink-0 text-foreground" {...ICON_PROPS} />}
+                </button>
+              );
+            })
+          )}
+        </div>
+        {/* Footer */}
+        {productosUnicos.length > 30 && (
+          <div className="border-t border-border bg-muted/20 px-4 py-1.5 text-[10px] text-muted-foreground">
+            {search ? `${filtered.length} resultado(s)` : `Mostrando 30 de ${productosUnicos.length} — escribe para filtrar`}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
