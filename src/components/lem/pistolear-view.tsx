@@ -1345,7 +1345,7 @@ function ModeloBuscador({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "flex h-11 w-full items-center justify-between rounded-lg border bg-background px-4 text-left transition-all",
+            "flex h-11 w-full items-center justify-between rounded border bg-background px-4 text-left transition-all",
             open
               ? "border-foreground ring-1 ring-foreground/20"
               : modeloSeleccionado
@@ -1370,7 +1370,7 @@ function ModeloBuscador({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] min-w-[300px] rounded-lg border border-foreground/15 bg-background p-0 shadow-xl"
+        className="w-[var(--radix-popover-trigger-width)] min-w-[300px] rounded border border-foreground/15 bg-background p-0 shadow-xl"
         align="start"
         sideOffset={6}
       >
@@ -1383,7 +1383,7 @@ function ModeloBuscador({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por nombre o SKU…"
-              className="h-9 w-full rounded-lg border border-foreground/15 bg-background pl-8 pr-3 text-[13px] text-foreground outline-none focus:border-foreground"
+              className="h-9 w-full rounded border border-foreground/15 bg-background pl-8 pr-3 text-[13px] text-foreground outline-none focus:border-foreground"
               autoFocus
             />
           </div>
