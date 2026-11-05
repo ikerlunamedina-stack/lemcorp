@@ -69,46 +69,123 @@ export async function POST(req: NextRequest) {
       ? historial.filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
       : [];
 
-    // ─── Datos del inventario en texto legible ───
+    // ─── Análisis inteligente del almacén ───
     const totalUnidades = productos.reduce((s, p) => s + p.quantity, 0);
     const bajoStock = productos.filter(p => p.minStock && p.minStock > 0 && p.quantity <= p.minStock);
     const agotados = productos.filter(p => p.quantity === 0);
     const valorTotal = productos.reduce((s, p) => s + (p.precio || 0) * p.quantity, 0);
 
     const productosTxt = productos.slice(0, 80).map(p =>
-      `- ${p.sku} | ${p.name} | Stock: ${p.quantity} ${p.udm || ""} | Mín: ${p.minStock || "N/A"}`
+      `- ${p.sku} | ${p.name} | Stock: ${p.quantity} ${p.udm || ""} | Mín: ${p.minStock || "N/A"} | Precio: S/${p.precio || 0}`
     ).join("\n");
 
     const bajoStockTxt = bajoStock.length > 0
       ? `\n\nPRODUCTOS CON BAJO STOCK:\n${bajoStock.map(p => `- ${p.name} (${p.sku}): ${p.quantity}/${p.minStock}`).join("\n")}`
       : "";
 
+    // ─── Equipos con análisis ───
+    const eqDisponibles = eqs.filter(e => e.estado === "disponible").length;
+    const eqAveriados = eqs.filter(e => e.estado === "averiado").length;
+    const eqDespachados = eqs.filter(e => e.estado === "en_retiro").length;
+    const eqValorTotal = eqs.reduce((s, e: any) => s + (e.precio || 0), 0);
+    // Equipos antiguos (90+ días sin despachar)
+    const ahora = Date.now();
+    const dias90 = 90 * 86400000;
+    const eqAntiguos = eqs.filter(e => e.estado === "disponible" && (ahora - (e.createdAt || ahora)) > dias90);
     const equiposTxt = eqs.length > 0
-      ? `\n\nEQUIPOS: ${eqs.length} (${eqs.filter(e => e.estado === "disponible").length} disponibles, ${eqs.filter(e => e.estado === "averiado").length} averiados, ${eqs.filter(e => e.estado === "en_retiro").length} en retiro)`
+      ? `\n\nEQUIPOS: ${eqs.length} total (${eqDisponibles} disponibles, ${eqAveriados} averiados, ${eqDespachados} despachados)
+- Valor equipos: S/ ${eqValorTotal.toLocaleString("es-PE", { maximumFractionDigits: 0 })}
+- Equipos +90 días sin usar: ${eqAntiguos.length}`
       : "";
 
+    // ─── Despachos con análisis ───
     const despachosHoy = desps.filter(d => {
       try { return new Date(d.fecha).toDateString() === new Date().toDateString(); } catch { return false; }
     });
-    const despachosTxt = `\nDESPACHOS HOY: ${despachosHoy.length} (${despachosHoy.reduce((s, d) => s + d.cantidad, 0)} unidades)`;
+    const despHoyUnidades = despachosHoy.reduce((s, d) => s + d.cantidad, 0);
 
-    // ─── System prompt SIMPLE (sin 872 líneas de instrucciones) ───
+    // Despachos últimos 7 días
+    const dias7 = 7 * 86400000;
+    const desp7dias = desps.filter(d => d.fecha > (ahora - dias7));
+    const desp7Unidades = desp7dias.reduce((s, d) => s + d.cantidad, 0);
+
+    // Top 5 destinatarios (por unidades)
+    const porDest = {};
+    for (const d of desps) {
+      const t = d.tecnico || "(sin destinatario)";
+      porDest[t] = (porDest[t] || 0) + d.cantidad;
+    }
+    const topDest = Object.entries(porDest).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const topDestTxt = topDest.length > 0
+      ? `\nTOP DESTINATARIOS:\n${topDest.map(([t, c]) => `- ${t}: ${c} unidades`).join("\n")}`
+      : "";
+
+    // Consumo promedio diario por producto (últimos 30 días)
+    const dias30 = 30 * 86400000;
+    const desp30 = desps.filter(d => d.fecha > (ahora - dias30));
+    const consumoPorSku = {};
+    for (const d of desp30) {
+      consumoPorSku[d.sku] = (consumoPorSku[d.sku] || 0) + d.cantidad;
+    }
+    // Predicción: días hasta agotar (para productos con stock > 0)
+    const predicciones = productos
+      .filter(p => p.quantity > 0 && consumoPorSku[p.sku])
+      .map(p => {
+        const consumoDiario = consumoPorSku[p.sku] / 30;
+        const diasRestantes = Math.floor(p.quantity / consumoDiario);
+        return { name: p.name, sku: p.sku, stock: p.quantity, diasRestantes, consumoDiario: consumoDiario.toFixed(1) };
+      })
+      .filter(p => p.diasRestantes <= 30) // solo alertar los que se agotan en 30 días o menos
+      .sort((a, b) => a.diasRestantes - b.diasRestantes);
+
+    const prediccionesTxt = predicciones.length > 0
+      ? `\n\n⚠ PREDICCIÓN DE STOCK AGOTÁNDOSE (próximos 30 días):\n${predicciones.map(p =>
+          `- ${p.name} (${p.sku}): ${p.stock} und · consume ${p.consumoDiario}/día → se agota en ~${p.diasRestantes} días`
+        ).join("\n")}`
+      : "";
+
+    // Productos sin movimiento (0 despachos en 30 días con stock > 0)
+    const sinMovimiento = productos.filter(p => p.quantity > 0 && !consumoPorSku[p.sku]);
+    const sinMovTxt = sinMovimiento.length > 0
+      ? `\n\nPRODUCTOS SIN MOVIMIENTO (30 días):\n${sinMovimiento.slice(0, 10).map(p => `- ${p.name} (${p.sku}): ${p.quantity} und estancadas`).join("\n")}${sinMovimiento.length > 10 ? `\n...y ${sinMovimiento.length - 10} más` : ""}`
+      : "";
+
+    const despachosTxt = `\nDESPACHOS HOY: ${despachosHoy.length} (${despHoyUnidades} unidades)
+DESPACHOS ÚLTIMOS 7 DÍAS: ${desp7dias.length} (${desp7Unidades} unidades)${topDestTxt}`;
+
+    // ─── System prompt MEJORADO ───
     const conocimientoRAG = buscarContextoConocimiento(mensaje);
 
-    const systemPrompt = `Eres Alana, asistente del almacén LEMCORP. Responde en español peruano, claro y directo.
+    const systemPrompt = `Eres Alana, asistente inteligente del almacén LEMCORP. Responde en español peruano, claro y directo.
+
+Eres una IA con acceso a datos EN TIEMPO REAL del almacén. Puedes:
+- Responder preguntas con números exactos (stock, despachos, valor)
+- Sugerir qué reponer y cuándo (basado en consumo)
+- Analizar tendencias y detectar anomalías
+- Generar reportes y resúmenes
+- Recomendar acciones (FIFO para equipos antiguos, reorden urgente, etc.)
 
 OPERADOR: ${usuarioNombre}
 FECHA: ${new Date().toLocaleString("es-PE", { timeZone: "America/Lima" })}
 
-DATOS DEL INVENTARIO:
+=== RESUMEN DEL ALMACÉN ===
 - ${productos.length} productos en catálogo
-- ${totalUnidades} unidades totales
-- Valor: S/ ${valorTotal.toLocaleString("es-PE", { maximumFractionDigits: 0 })}
+- ${totalUnidades} unidades totales en stock
+- Valor inventario productos: S/ ${valorTotal.toLocaleString("es-PE", { maximumFractionDigits: 0 })}
 - ${bajoStock.length} productos con bajo stock
 - ${agotados.length} productos agotados
-${productosTxt}${bajoStockTxt}${equiposTxt}${despachosTxt}
+${equiposTxt}
+${despachosTxt}
 
-${conocimientoRAG ? `\nCONOCIMIENTO DE LOGÍSTICA RELEVANTE:\n${conocimientoRAG}` : ""}`;
+=== DETALLE DE PRODUCTOS ===
+${productosTxt}${bajoStockTxt}
+
+=== ANÁLISIS INTELIGENTE ===
+${prediccionesTxt}${sinMovTxt}
+
+${conocimientoRAG ? `\n=== CONOCIMIENTO DE LOGÍSTICA ===\n${conocimientoRAG}` : ""}
+
+Cuando te pregunten cantidades, responde con el número exacto. Cuando sugieras reponer, indica cantidades específicas. Sé proactivo: si ves algo preocupante (stock agotándose, equipos antiguos), menciónalo.`;
 
     // ─── Construir mensajes para Groq ───
     const messages = [

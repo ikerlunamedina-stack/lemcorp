@@ -31,17 +31,14 @@ interface AccionEjecutada {
 }
 
 const SUGERENCIAS: { text: string; icon: typeof TrendingDown; color: string }[] = [
-  { text: "¿Qué productos necesito pedir urgentemente?", icon: AlertTriangle, color: "text-rose-400" },
-  { text: "Calcula el consumo mensual de routers ONT con 3 personas", icon: TrendingDown, color: "text-foreground" },
-  { text: "¿Cuántos conectores FTTH debo pedir para 30 días?", icon: ShoppingCart, color: "text-foreground" },
-  { text: "Dame un reporte ejecutivo del estado del almacén", icon: BarChart3, color: "text-foreground" },
-  { text: "¿Qué equipos están averiados o en reparación?", icon: Cpu, color: "text-amber-400" },
-  { text: "Recomienda cantidades a comprar para cable RG-6", icon: Package, color: "text-foreground" },
-  { text: "Recuérdame pedir conectores en 1 minuto", icon: BellRing, color: "text-primary" },
-  { text: "Recuerda que el personal Pérez trabaja solo de lunes a miércoles", icon: Brain, color: "text-emerald-400" },
-  { text: "¿Cómo está el equipo del almacén hoy?", icon: Users, color: "text-foreground" },
-  { text: "Añade 50 conectores RJ-45, SKU CONN-RJ45, mínimo 20", icon: PackagePlus, color: "text-primary" },
-  { text: "Anota que hay que revisar el cable RG-6 el viernes", icon: FileText, color: "text-foreground" },
+  { text: "¿Qué productos se me están agotando pronto?", icon: AlertTriangle, color: "text-rose-400" },
+  { text: "¿Quién recibió más equipos esta semana?", icon: Users, color: "text-foreground" },
+  { text: "¿Cuánto vale todo mi inventario?", icon: BarChart3, color: "text-foreground" },
+  { text: "Dame un resumen ejecutivo del almacén", icon: FileText, color: "text-foreground" },
+  { text: "¿Qué productos no se han movido en 30 días?", icon: Package, color: "text-amber-400" },
+  { text: "¿Cuántos equipos llevan +90 días sin usar?", icon: Clock, color: "text-amber-400" },
+  { text: "¿Qué debería reponer urgente?", icon: ShoppingCart, color: "text-rose-400" },
+  { text: "¿Cuántos despachos se hicieron hoy?", icon: TrendingDown, color: "text-foreground" },
 ];
 
 // Modos de IA con diferentes enfoques (sidebar)
