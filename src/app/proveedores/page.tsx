@@ -13,9 +13,9 @@ export default function ProveedoresPage() {
 
   return (
     <AppShell>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div className="px-4 pb-8 pt-3 sm:px-6 lg:px-8">
         <div className="mb-6">
-          <h1 className="flex items-center gap-2 text-[22px] font-bold tracking-tight text-foreground">
+          <h1 className="text-[20px] font-semibold flex items-center gap-2 text-[22px] tracking-tight text-foreground">
             <Building2 className="h-5 w-5 text-primary" strokeWidth={1.5} /> Proveedores
           </h1>
           <p className="text-[13px] text-muted-foreground">Empresas y contratistas vinculados</p>

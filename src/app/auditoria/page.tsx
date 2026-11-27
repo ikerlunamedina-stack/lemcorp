@@ -70,12 +70,11 @@ export default function AuditoriaPage() {
 
   return (
     <AppShell>
-      <div className="px-4 py-6 sm:px-6 lg:px-8 anim-fade-in">
+      <div className="px-4 pb-8 pt-3 sm:px-6 lg:px-8 anim-fade-in">
         {/* Header */}
         <div className="anim-slide-up flex flex-wrap items-end justify-between gap-3 mb-6">
           <div>
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Sistema</p>
-            <h1 className="text-[28px] font-semibold tracking-tight text-foreground flex items-center gap-2">
+            <h1 className="text-[20px] font-semibold text-[28px] tracking-tight text-foreground flex items-center gap-2">
               <Shield className="h-7 w-7" strokeWidth={1.5} /> Auditoría
             </h1>
             <p className="mt-1 text-[13px] text-muted-foreground">

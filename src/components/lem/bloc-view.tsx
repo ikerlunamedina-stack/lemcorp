@@ -37,7 +37,7 @@ export function BlocView() {
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             Apuntes
           </p>
-          <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
+          <h1 className="text-[20px] font-semibold text-[28px] tracking-tight text-foreground">
             Bloc
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">

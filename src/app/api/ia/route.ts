@@ -1,288 +1,116 @@
-// API route para Alana — asistente del almacén LEMCORP con Groq (Llama 3.3 70B) + RAG
-// Sistema SIMPLE: system prompt corto + datos del inventario + knowledge base + Groq
+// Alana — asistente del almacén. Responde con los datos REALES de la empresa del usuario
+// (almacenes, cuadrillas, reservas, documentos y liquidaciones), leídos en el servidor.
+//   Modelo: OpenRouter. OPENROUTER_API_KEY (obligatoria para usar modelo) y OPENROUTER_MODEL (opcional).
+//   Sin clave o si el modelo falla, responde las preguntas frecuentes con los mismos datos reales.
 import { NextRequest, NextResponse } from "next/server";
+import { requerirUsuario } from "@/lib/server/auth";
+import { respuestaError } from "@/lib/server/inventario";
+import { construirContextoIA, type ResumenIA } from "@/lib/server/contexto-ia";
 import { buscarConocimiento, buscarContextoConocimiento } from "@/lib/warehouse-knowledge";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
-// ─── OpenRouter (modelos gratis, sin bloqueo de IP) ───
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
-const OPENROUTER_MODEL = "nvidia/nemotron-3.5-lightning:free";
 const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+const MODELO_POR_DEFECTO = "nvidia/nemotron-3.5-lightning:free";
 
-interface ProductDTO {
-  sku: string;
-  name: string;
-  quantity: number;
-  minStock?: number;
-  udm?: string;
-  precio?: number;
-  categoria?: string;
-}
+const n = (x: number) => x.toLocaleString("es-PE");
 
-interface EquipmentDTO {
-  id: string;
-  serie: string;
-  modelo: string;
-  estado: string;
-  ubicacion?: string;
-}
-
-interface DespachoDTO {
-  id: string;
-  fecha: number;
-  sku: string;
-  producto?: string;
-  cantidad: number;
-  tecnico?: string;
-  destino?: string;
-}
-
-interface MiembroDTO {
-  id: string;
-  nombre: string;
-  rol: string;
-}
-
-function daysAgo(n: number): number {
-  return new Date(Date.now() - n * 86400_000).getTime();
+/** Respuestas sin modelo, con los datos reales (cuando no hay clave o el modelo no responde). */
+function respuestaSinModelo(mensaje: string, nombre: string, r: ResumenIA["datos"]): string {
+  const msg = mensaje.toLowerCase();
+  if (/^(hola|buenas|hey|saludos)/.test(msg.trim())) {
+    return `Hola ${nombre}. Hay ${n(r.unidades)} unidades en tus almacenes (${n(r.reservado)} reservadas), ${r.docsPendientes} documentos por validar y ${r.otsEnAprobacion} liquidaciones en aprobación. ¿Qué necesitas?`;
+  }
+  if (!/retir/.test(msg) && /m[ií]nimo|bajo stock|agotad|reponer|falta|pedir/.test(msg)) {
+    return r.bajoMinimo.length
+      ? `Productos en o bajo su mínimo:\n${r.bajoMinimo.map((b) => `• ${b.nombre}: ${n(b.disponible)} disponibles (mínimo ${b.minimo})`).join("\n")}`
+      : "Ningún producto está en o bajo su mínimo.";
+  }
+  if (/retir/.test(msg)) {
+    return r.retiros.length
+      ? `Equipos retirados a clientes que aún están en el almacén del técnico (ubicación RETIRO):\n${r.retiros.map((x) => `• ${x.tecnico}: ${x.unidades}`).join("\n")}`
+      : "No hay equipos retirados pendientes de devolver.";
+  }
+  if (/t[eé]cnico|cuadrilla|qui[eé]n tiene|lleva/.test(msg)) {
+    return r.tecnicos.length
+      ? `Stock por técnico:\n${r.tecnicos.slice(0, 10).map((t) => `• ${t.nombre}: ${n(t.unidades)} unidades · ${t.series} equipos con serie`).join("\n")}`
+      : "No hay técnicos con almacén.";
+  }
+  if (/liquidaci|sot|aprobaci/.test(msg)) {
+    return `Liquidaciones: ${r.otsPorLlenar} SOT por llenar y ${r.otsEnAprobacion} en aprobación (logística debe revisarlas contra el acta).`;
+  }
+  if (/pendiente|validar|revisi|transferenc/.test(msg)) {
+    return `Hay ${r.docsPendientes} documentos en revisión o aprobados esperando validación.`;
+  }
+  if (/stock|inventario|cu[aá]nt/.test(msg)) {
+    return `Inventario: ${n(r.unidades)} unidades físicas, ${n(r.reservado)} reservadas, ${r.productos} productos en el catálogo, ${r.bajoMinimo.length} en o bajo su mínimo.`;
+  }
+  return buscarConocimiento(mensaje)
+    ?? "Puedo responderte sobre stock, productos bajo mínimo, qué tiene cada técnico, equipos retirados, documentos pendientes y liquidaciones. Para respuestas más completas, configura OPENROUTER_API_KEY.";
 }
 
 export async function POST(req: NextRequest) {
-  const startTime = Date.now();
-  let requestId = "no-id";
-
+  const inicio = Date.now();
   try {
-    const body = await req.json();
-    requestId = body.requestId || "no-id";
-    const { mensaje, historial, inventario, equipos, miembros, despachos, empresa, usuario } = body;
-
-    const productos: ProductDTO[] = Array.isArray(inventario) ? inventario : [];
-    const eqs: EquipmentDTO[] = Array.isArray(equipos) ? equipos : [];
-    const pers: MiembroDTO[] = Array.isArray(miembros) ? miembros : [];
-    const desps: DespachoDTO[] = Array.isArray(despachos) ? despachos : [];
-    const usuarioNombre = typeof usuario === "string" && usuario ? usuario : "operador";
-    // memoriaAprendida ELIMINADA — el sistema de [[MEMORIA]] fue borrado.
-    // Las memorias viejas del sistema anterior pueden contener datos sensibles
-    // (como API keys) que se filtrarían al LLM. No incluir nada.
-    const historialMsgs: Array<{ role: string; content: string }> = Array.isArray(historial)
-      ? historial.filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    const u = await requerirUsuario();
+    const body = await req.json().catch(() => ({}));
+    const mensaje = typeof body.mensaje === "string" ? body.mensaje.slice(0, 2000) : "";
+    if (!mensaje.trim()) return NextResponse.json({ ok: false, error: "Escribe una pregunta" }, { status: 400 });
+    const historial: { role: "user" | "assistant"; content: string }[] = Array.isArray(body.historial)
+      ? body.historial
+        .filter((m: { role?: string; content?: unknown }) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string")
+        .slice(-8)
+        .map((m: { role: "user" | "assistant"; content: string }) => ({ role: m.role, content: m.content.slice(0, 4000) }))
       : [];
 
-    // ─── Análisis inteligente del almacén ───
-    const totalUnidades = productos.reduce((s, p) => s + p.quantity, 0);
-    const bajoStock = productos.filter(p => p.minStock && p.minStock > 0 && p.quantity <= p.minStock);
-    const agotados = productos.filter(p => p.quantity === 0);
-    const valorTotal = productos.reduce((s, p) => s + (p.precio || 0) * p.quantity, 0);
+    const resumen = await construirContextoIA(u.empresaId);
+    const clave = process.env.OPENROUTER_API_KEY || "";
+    const modelo = process.env.OPENROUTER_MODEL || MODELO_POR_DEFECTO;
 
-    const productosTxt = productos.slice(0, 80).map(p =>
-      `- ${p.sku} | ${p.name} | Stock: ${p.quantity} ${p.udm || ""} | Mín: ${p.minStock || "N/A"} | Precio: S/${p.precio || 0}`
-    ).join("\n");
+    if (clave) {
+      const conocimiento = buscarContextoConocimiento(mensaje);
+      const sistema = `Eres Alana, la asistente del sistema de almacén LEMCORP. Respondes en español, de forma clara, breve y profesional.
 
-    const bajoStockTxt = bajoStock.length > 0
-      ? `\n\nPRODUCTOS CON BAJO STOCK:\n${bajoStock.map(p => `- ${p.name} (${p.sku}): ${p.quantity}/${p.minStock}`).join("\n")}`
-      : "";
+CÓMO FUNCIONA LA EMPRESA: es una contrata que recibe material de su cliente (p. ej. un operador de telecomunicaciones), lo guarda en almacenes de zona y lo entrega a sus técnicos/cuadrillas, que tienen cada uno su propio almacén. Los técnicos liquidan por SOT lo que instalan (sale de su almacén) y lo que retiran a clientes (entra a su ubicación RETIRO). Los documentos pasan por borrador → en revisión → aprobado → validado; desde "en revisión" el material queda reservado. Disponible = físico − reservado.
 
-    // ─── Equipos con análisis ───
-    const eqDisponibles = eqs.filter(e => e.estado === "disponible").length;
-    const eqAveriados = eqs.filter(e => e.estado === "averiado").length;
-    const eqDespachados = eqs.filter(e => e.estado === "en_retiro").length;
-    const eqValorTotal = eqs.reduce((s, e: any) => s + (e.precio || 0), 0);
-    // Equipos antiguos (90+ días sin despachar)
-    const ahora = Date.now();
-    const dias90 = 90 * 86400000;
-    const eqAntiguos = eqs.filter(e => e.estado === "disponible" && (ahora - (e.createdAt || ahora)) > dias90);
-    const equiposTxt = eqs.length > 0
-      ? `\n\nEQUIPOS: ${eqs.length} total (${eqDisponibles} disponibles, ${eqAveriados} averiados, ${eqDespachados} despachados)
-- Valor equipos: S/ ${eqValorTotal.toLocaleString("es-PE", { maximumFractionDigits: 0 })}
-- Equipos +90 días sin usar: ${eqAntiguos.length}`
-      : "";
+REGLAS:
+- Usa SOLO los datos de abajo. Si algo no está en los datos, dilo ("no tengo ese dato") en lugar de inventarlo.
+- Da números exactos y nombres concretos. Si sugieres reponer o repartir, di cuánto y a quién.
+- Señala lo urgente si lo ves: productos bajo mínimo, cobertura de pocos días, documentos o liquidaciones antiguas sin revisar, retiros sin devolver.
+- No puedes crear ni modificar registros: si te lo piden, explica en qué pantalla se hace.
 
-    // ─── Despachos con análisis ───
-    const despachosHoy = desps.filter(d => {
-      try { return new Date(d.fecha).toDateString() === new Date().toDateString(); } catch { return false; }
-    });
-    const despHoyUnidades = despachosHoy.reduce((s, d) => s + d.cantidad, 0);
-
-    // Despachos últimos 7 días
-    const dias7 = 7 * 86400000;
-    const desp7dias = desps.filter(d => d.fecha > (ahora - dias7));
-    const desp7Unidades = desp7dias.reduce((s, d) => s + d.cantidad, 0);
-
-    // Top 5 destinatarios (por unidades)
-    const porDest = {};
-    for (const d of desps) {
-      const t = d.tecnico || "(sin destinatario)";
-      porDest[t] = (porDest[t] || 0) + d.cantidad;
-    }
-    const topDest = Object.entries(porDest).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    const topDestTxt = topDest.length > 0
-      ? `\nTOP DESTINATARIOS:\n${topDest.map(([t, c]) => `- ${t}: ${c} unidades`).join("\n")}`
-      : "";
-
-    // Consumo promedio diario por producto (últimos 30 días)
-    const dias30 = 30 * 86400000;
-    const desp30 = desps.filter(d => d.fecha > (ahora - dias30));
-    const consumoPorSku = {};
-    for (const d of desp30) {
-      consumoPorSku[d.sku] = (consumoPorSku[d.sku] || 0) + d.cantidad;
-    }
-    // Predicción: días hasta agotar (para productos con stock > 0)
-    const predicciones = productos
-      .filter(p => p.quantity > 0 && consumoPorSku[p.sku])
-      .map(p => {
-        const consumoDiario = consumoPorSku[p.sku] / 30;
-        const diasRestantes = Math.floor(p.quantity / consumoDiario);
-        return { name: p.name, sku: p.sku, stock: p.quantity, diasRestantes, consumoDiario: consumoDiario.toFixed(1) };
-      })
-      .filter(p => p.diasRestantes <= 30) // solo alertar los que se agotan en 30 días o menos
-      .sort((a, b) => a.diasRestantes - b.diasRestantes);
-
-    const prediccionesTxt = predicciones.length > 0
-      ? `\n\n⚠ PREDICCIÓN DE STOCK AGOTÁNDOSE (próximos 30 días):\n${predicciones.map(p =>
-          `- ${p.name} (${p.sku}): ${p.stock} und · consume ${p.consumoDiario}/día → se agota en ~${p.diasRestantes} días`
-        ).join("\n")}`
-      : "";
-
-    // Productos sin movimiento (0 despachos en 30 días con stock > 0)
-    const sinMovimiento = productos.filter(p => p.quantity > 0 && !consumoPorSku[p.sku]);
-    const sinMovTxt = sinMovimiento.length > 0
-      ? `\n\nPRODUCTOS SIN MOVIMIENTO (30 días):\n${sinMovimiento.slice(0, 10).map(p => `- ${p.name} (${p.sku}): ${p.quantity} und estancadas`).join("\n")}${sinMovimiento.length > 10 ? `\n...y ${sinMovimiento.length - 10} más` : ""}`
-      : "";
-
-    const despachosTxt = `\nDESPACHOS HOY: ${despachosHoy.length} (${despHoyUnidades} unidades)
-DESPACHOS ÚLTIMOS 7 DÍAS: ${desp7dias.length} (${desp7Unidades} unidades)${topDestTxt}`;
-
-    // ─── System prompt MEJORADO ───
-    const conocimientoRAG = buscarContextoConocimiento(mensaje);
-
-    const systemPrompt = `Eres Alana, asistente inteligente del almacén LEMCORP. Responde en español peruano, claro y directo.
-
-Eres una IA con acceso a datos EN TIEMPO REAL del almacén. Puedes:
-- Responder preguntas con números exactos (stock, despachos, valor)
-- Sugerir qué reponer y cuándo (basado en consumo)
-- Analizar tendencias y detectar anomalías
-- Generar reportes y resúmenes
-- Recomendar acciones (FIFO para equipos antiguos, reorden urgente, etc.)
-
-OPERADOR: ${usuarioNombre}
+USUARIO: ${u.nombre} (${u.rol})
 FECHA: ${new Date().toLocaleString("es-PE", { timeZone: "America/Lima" })}
 
-=== RESUMEN DEL ALMACÉN ===
-- ${productos.length} productos en catálogo
-- ${totalUnidades} unidades totales en stock
-- Valor inventario productos: S/ ${valorTotal.toLocaleString("es-PE", { maximumFractionDigits: 0 })}
-- ${bajoStock.length} productos con bajo stock
-- ${agotados.length} productos agotados
-${equiposTxt}
-${despachosTxt}
+DATOS ACTUALES DEL SISTEMA
+${resumen.texto}${conocimiento ? `\n\nCONOCIMIENTO DE LOGÍSTICA\n${conocimiento}` : ""}`;
 
-=== DETALLE DE PRODUCTOS ===
-${productosTxt}${bajoStockTxt}
-
-=== ANÁLISIS INTELIGENTE ===
-${prediccionesTxt}${sinMovTxt}
-
-${conocimientoRAG ? `\n=== CONOCIMIENTO DE LOGÍSTICA ===\n${conocimientoRAG}` : ""}
-
-Cuando te pregunten cantidades, responde con el número exacto. Cuando sugieras reponer, indica cantidades específicas. Sé proactivo: si ves algo preocupante (stock agotándose, equipos antiguos), menciónalo.`;
-
-    // ─── Construir mensajes para Groq ───
-    const messages = [
-      { role: "system" as const, content: systemPrompt },
-      // Últimos 8 mensajes del historial
-      ...historialMsgs.slice(-8).map(m => ({
-        role: (m.role === "assistant" ? "assistant" : "user") as const,
-        content: m.content,
-      })),
-      // Mensaje actual del usuario
-      { role: "user" as const, content: mensaje },
-    ];
-
-    // ─── Llamar a Groq ───
-    let respuesta = "";
-    let usarFallback = false;
-
-    try {
-      if (!OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY no configurada");
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 45_000);
-
-      const res = await fetch(OPENROUTER_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-          "HTTP-Referer": "https://lemcorp.vercel.app",
-          "X-Title": "LEMCORP WMS",
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: OPENROUTER_MODEL,
-          messages,
-          temperature: 0.7,
-          max_tokens: 1024,
-        }),
-      });
-
-      clearTimeout(timeoutId);
-
-      if (!res.ok) {
-        const errTxt = await res.text().catch(() => "");
-        throw new Error(`OpenRouter HTTP ${res.status}: ${errTxt.slice(0, 300)}`);
-      }
-
-      const data = await res.json();
-      respuesta = data?.choices?.[0]?.message?.content?.trim() || "";
-
-      if (!respuesta) throw new Error("Respuesta vacía de OpenRouter");
-
-      console.log(`[ALANA-API] ${requestId} ← OpenRouter (${Date.now() - startTime}ms): ${respuesta.slice(0, 100)}...`);
-    } catch (err: any) {
-      console.error(`[ALANA-API] ${requestId} OpenRouter falló, usando fallback:`, err?.message);
-      usarFallback = true;
-    }
-
-    // ─── Fallback: usar knowledge base + datos básicos ───
-    if (usarFallback) {
-      // Buscar en la knowledge base de logística
-      const conocimiento = buscarConocimiento(mensaje);
-      if (conocimiento) {
-        respuesta = conocimiento;
-      } else {
-        // Respuestas básicas con datos del inventario
-        const msg = (mensaje || "").toLowerCase().trim();
-
-        if (/hola|ola|buenas|hey|saludos/i.test(msg)) {
-          respuesta = `Hola ${usuarioNombre}. Tienes ${productos.length} productos en catálogo, ${totalUnidades} unidades en stock, ${bajoStock.length} con bajo stock. ¿Qué necesitas?`;
-        } else if (/bajo stock|agotad|qu[eé] falta|reponer|pedir/i.test(msg)) {
-          if (bajoStock.length === 0 && agotados.length === 0) {
-            respuesta = `No hay productos con bajo stock. Todo está por encima del mínimo.`;
-          } else {
-            respuesta = `Productos que necesitan reposición:\n${bajoStock.concat(agotados).map(p => `• ${p.name} (${p.sku}): ${p.quantity}/${p.minStock || 0}`).join("\n")}`;
-          }
-        } else if (/stock|inventario|cu[aá]nto tengo/i.test(msg)) {
-          respuesta = `Inventario actual:\n• ${productos.length} productos en catálogo\n• ${totalUnidades} unidades totales\n• Valor: S/ ${valorTotal.toLocaleString("es-PE", { maximumFractionDigits: 0 })}\n• ${bajoStock.length} con bajo stock\n• ${agotados.length} agotados`;
-        } else if (/equipo/i.test(msg)) {
-          respuesta = `Equipos registrados: ${eqs.length} (${eqs.filter(e => e.estado === "disponible").length} disponibles, ${eqs.filter(e => e.estado === "averiado").length} averiados, ${eqs.filter(e => e.estado === "en_retiro").length} en retiro)`;
-        } else if (/quien eres|c[oó]mo te llamas|tu nombre/i.test(msg)) {
-          respuesta = `Soy Alana, asistente del almacén LEMCORP. Tengo conocimiento de logística, inventario, equipos y despachos. ¿Qué necesitas?`;
-        } else {
-          respuesta = `No estoy segura de entender. Puedo ayudarte con:\n• Inventario: "qué productos tengo", "qué falta"\n• Equipos: "cómo están los equipos"\n• Logística: "qué es ABC", "cómo recibo mercancía", "qué es FIFO"\n• Matemáticas: "cuánto es 5 por 3"\n\n¿Qué necesitas?`;
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 45_000);
+        const res = await fetch(OPENROUTER_ENDPOINT, {
+          method: "POST",
+          signal: ctrl.signal,
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${clave}`, "X-Title": "LEMCORP WMS" },
+          body: JSON.stringify({ model: modelo, temperature: 0.2, max_tokens: 1200, messages: [{ role: "system", content: sistema }, ...historial, { role: "user", content: mensaje }] }),
+        });
+        clearTimeout(t);
+        if (!res.ok) throw new Error(`OpenRouter ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+        const data = await res.json();
+        const respuesta: string = data?.choices?.[0]?.message?.content?.trim() ?? "";
+        if (respuesta) {
+          console.log(`[alana] ${modelo} ${Date.now() - inicio}ms`);
+          return NextResponse.json({ ok: true, respuesta, modelo, recordatorios: [], memorias: [], acciones: [] });
         }
+        throw new Error("respuesta vacía");
+      } catch (e) {
+        console.error("[alana] el modelo falló, respondo sin modelo:", e instanceof Error ? e.message : e);
       }
     }
 
-    const elapsed = Date.now() - startTime;
-    console.log(`[ALANA-API] ${requestId} ← Respuesta enviada (${elapsed}ms)`);
-
-    return NextResponse.json({ ok: true, respuesta, recordatorios: [], memorias: [], acciones: [] });
-  } catch (error: any) {
-    console.error(`[ALANA-API] ${requestId} ✗ Error:`, error?.message || error);
-    return NextResponse.json(
-      { ok: false, error: error?.message || "Error interno" },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: true, respuesta: respuestaSinModelo(mensaje, u.nombre.split(" ")[0], resumen.datos), modelo: null, recordatorios: [], memorias: [], acciones: [] });
+  } catch (e) {
+    return respuestaError(e);
   }
 }

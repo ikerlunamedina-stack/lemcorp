@@ -524,7 +524,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lowStockAlerts: true,
   pistoleoPrefijoEnabled: true,
   pistoleoPrefijo: "ZTEATV",
-  tema: "claro",
+  tema: "oscuro",
   usuario: "Iker",
   voz: false,
   vozURI: "",

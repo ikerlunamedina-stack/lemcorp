@@ -344,8 +344,7 @@ export function DespachosView() {
       {/* Header */}
       <div className="anim-slide-up flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Operaciones</p>
-          <h1 className="text-[28px] font-semibold tracking-tight text-foreground">Despachos</h1>
+          <h1 className="text-[20px] font-semibold text-[28px] tracking-tight text-foreground">Despachos</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             <span className="text-foreground">{despachos.length}</span> despachos ·
             <span className="text-foreground"> {fmtNum(totalDespachado)}</span> unidades ·

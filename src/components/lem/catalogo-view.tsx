@@ -140,8 +140,7 @@ export function CatalogoView() {
       {/* Header */}
       <div className="anim-slide-up flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Sistema</p>
-          <h1 className="text-[28px] font-semibold tracking-tight text-foreground">Catálogo de productos</h1>
+          <h1 className="text-[20px] font-semibold text-[28px] tracking-tight text-foreground">Catálogo de productos</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Define los productos del almacén. El stock se gestiona por Recepciones y Despachos — no se edita aquí.
           </p>

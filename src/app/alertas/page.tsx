@@ -14,9 +14,9 @@ export default function AlertasPage() {
 
   return (
     <AppShell>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div className="px-4 pb-8 pt-3 sm:px-6 lg:px-8">
         <div className="mb-6">
-          <h1 className="flex items-center gap-2 text-[22px] font-bold tracking-tight text-foreground">
+          <h1 className="text-[20px] font-semibold flex items-center gap-2 text-[22px] tracking-tight text-foreground">
             <Bell className="h-5 w-5 text-primary" strokeWidth={1.5} /> Alertas
           </h1>
           <p className="text-[13px] text-muted-foreground">Alertas activas del sistema</p>
@@ -55,8 +55,12 @@ export default function AlertasPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-border">
-                  {[...agotados.map(p => ({ ...p, estado: "agotado" })), ...alertasStock.map(p => ({ ...p, estado: "bajo" }))].map(p => (
-                    <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+                  {[
+                    ...agotados.map(p => ({ ...p, estado: "agotado" })),
+                    // Un agotado también cumple "bajo stock": se muestra una sola vez
+                    ...alertasStock.filter(p => !agotados.some(a => a.id === p.id)).map(p => ({ ...p, estado: "bajo" })),
+                  ].map(p => (
+                    <div key={`${p.estado}-${p.id}`} className="flex items-center gap-3 px-4 py-3">
                       <span className={`h-2 w-2 shrink-0 rounded-full ${p.estado === "agotado" ? "bg-rose-500" : "bg-amber-500"}`} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-foreground">{p.name}</p>

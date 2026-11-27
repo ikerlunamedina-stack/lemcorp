@@ -86,11 +86,11 @@ export function ReporteSemanalView() {
   const contenidoActual = reportes[diaActual] || "";
 
   return (
-    <div className="px-4 py-5 sm:px-6 lg:px-8">
+    <div className="px-4 pb-8 pt-3 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          <h1 className="text-[20px] font-semibold flex items-center gap-2 tracking-tight text-foreground sm:">
             <FileText className="h-5 w-5 text-primary sm:h-6 sm:w-6" />
             Reporte semanal
           </h1>

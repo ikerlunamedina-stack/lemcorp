@@ -61,6 +61,10 @@ interface StoreState {
   // Sesión: ID del miembro del equipo que está usando el sistema ahora.
   // Si es null, se asume modo ADMIN (dueño del sistema) para compatibilidad.
   sesionUsuarioId: string | null;
+  /** Permisos según el rol del usuario con sesión real en el servidor (Fase 2).
+   *  Si no es null, tiene prioridad sobre el sistema antiguo de miembros/PIN. No se persiste. */
+  permisosServidor: Permiso[] | null;
+  setPermisosServidor: (p: Permiso[] | null) => void;
 
   // UI / sesión
   activeView: ActiveView;
@@ -343,6 +347,8 @@ export const useStore = create<StoreState>()(
       bajoStockVisto: 0,
 
       sesionUsuarioId: null,
+      permisosServidor: null,
+      setPermisosServidor: (p) => set({ permisosServidor: p }),
 
       activeView: "dashboard",
 
@@ -390,6 +396,8 @@ export const useStore = create<StoreState>()(
       cerrarSesion: () => set({ sesionUsuarioId: null }),
       tienePermiso: (permiso) => {
         const state = get();
+        // Sesión real del servidor: manda el rol del usuario
+        if (state.permisosServidor) return state.permisosServidor.includes(permiso);
         const userId = state.sesionUsuarioId;
         // Si no hay sesión iniciada, modo ADMIN (dueño) — todos los permisos
         if (!userId) return true;

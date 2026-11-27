@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { SyncProvider } from "@/components/lem/sync-provider";
 import { Navbar } from "@/components/lem/navbar";
-import { SubHeader } from "@/components/lem/sub-header";
+import { Breadcrumbs } from "@/components/lem/breadcrumbs";
 import { Footer } from "@/components/lem/footer";
+import { useAuth } from "@/components/lem/auth-provider";
 import { NotificationStack } from "@/components/lem/notification-stack";
 import { ScrollToTop } from "@/components/lem/scroll-to-top";
 import { AlanaSidebar } from "@/components/lem/alana-sidebar";
@@ -30,6 +31,8 @@ interface ContextMenuState {
 
 export function AppShell({ children, isChat = false }: AppShellProps) {
   const router = useRouter();
+  // La barra inferior resume datos del sistema anterior: el técnico no la ve
+  const esTecnico = useAuth().usuario?.rol === "TECNICO";
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState>({ x: 0, y: 0, visible: false });
   const [alanaOpen, setAlanaOpen] = useState(false);
   const [alanaSelectedText, setAlanaSelectedText] = useState("");
@@ -168,6 +171,7 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
               children
             ) : (
               <div className="min-h-full pb-14 lg:pb-0 anim-page-enter">
+                <Breadcrumbs />
                 {children}
               </div>
             )}
@@ -180,7 +184,7 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
             pageContext={alanaPageContext}
           />
         </div>
-        {!isChat && <Footer />}
+        {!isChat && !esTecnico && <Footer />}
         <NotificationStack />
         <ScrollToTop />
 

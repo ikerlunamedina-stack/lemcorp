@@ -37,3 +37,603 @@ model SyncLog {
 
   @@index([deviceId])
 }
+
+// ═══════════════════════════════════════════════════════════════════════
+// FASE 1 — Estructura real: Empresa → Obra → Almacén, stock por almacén
+// ═══════════════════════════════════════════════════════════════════════
+// Todos los nombres tienen un campo `nombreNorm` (MAYÚSCULAS, sin tildes,
+// sin signos, espacios simples) con restricción única: "Altas lima",
+// "ALTAS LIMA" y "Altas  lima." son el MISMO registro.
+
+enum TipoAlmacen {
+  PRINCIPAL
+  SECUNDARIO
+  CONTRATISTA
+}
+
+enum TipoPersona {
+  TECNICO
+  CONTRATISTA
+  OTRO
+}
+
+enum TipoMovimiento {
+  ENTRADA
+  SALIDA
+  TRANSFERENCIA
+  AJUSTE
+}
+
+/// Ciclo de un documento: el stock solo se mueve al pasar a HECHO (validar).
+enum EstadoMovimiento {
+  BORRADOR
+  EN_REVISION
+  LISTO
+  HECHO
+  CANCELADO
+}
+
+/// Motivo operativo de un documento
+enum TipoOperacion {
+  // Transferencias
+  CONSIGNACION_ENTREGADA
+  DEVOLUCION_CONTRATA
+  ENTRE_ALMACENES
+  ENTRE_CONTRATAS
+  // Recepciones
+  CONSIGNACION_RECIBIDA
+  COMPRA
+  REGULARIZACION
+  // Salidas
+  DEVOLUCION_CLIENTE
+  BAJA
+  // Ajustes
+  AJUSTE_INVENTARIO
+  // Generada automáticamente al liquidar una OT
+  LIQUIDACION_OT
+}
+
+/// Ciclo de una orden de trabajo: el consumo de material se descuenta al LIQUIDAR.
+enum EstadoOT {
+  PENDIENTE
+  LISTA
+  LIQUIDADA
+  CANCELADA
+}
+
+enum MotivoAjuste {
+  DIFERENCIA_INVENTARIO
+  MERMA
+  DANIO
+  OTRO
+}
+
+enum CategoriaSocio {
+  CLIENTE
+  PROVEEDOR
+  TRANSPORTISTA
+}
+
+enum EstadoEquipoDb {
+  DISPONIBLE
+  AVERIADO
+  EN_RETIRO
+  DESPACHADO
+}
+
+model Empresa {
+  id         String   @id @default(cuid())
+  nombre     String
+  nombreNorm String   @unique
+  ruc        String?
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  obras          Obra[]
+  almacenes      Almacen[]
+  productos      Producto[]
+  personas       Persona[]
+  movimientos    Movimiento[]
+  equipos        Equipo[]
+  usuarios       Usuario[]
+  socios         Socio[]
+  ordenesTrabajo OrdenTrabajo[]
+  serviciosOT    ServicioOT[]
+}
+
+model Obra {
+  id         String   @id @default(cuid())
+  empresaId  String
+  nombre     String
+  nombreNorm String
+  codigo     String?
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  empresa        Empresa        @relation(fields: [empresaId], references: [id])
+  almacenes      Almacen[]
+  movimientos    Movimiento[]
+  ordenesTrabajo OrdenTrabajo[]
+  serviciosOT    ServicioOT[]
+
+  @@unique([empresaId, nombreNorm])
+}
+
+model Almacen {
+  id          String      @id @default(cuid())
+  empresaId   String
+  obraId      String
+  nombre      String
+  nombreNorm  String
+  /// Código corto único en la empresa (p. ej. HUB01, JIMENE). Prefijo de sus ubicaciones.
+  codigo      String?
+  tipo        TipoAlmacen @default(SECUNDARIO)
+  /// Datos del contratista (almacenes de tipo CONTRATISTA)
+  ruc         String?
+  razonSocial String?
+  /// Almacén de zona del que depende (p. ej. el de un técnico cuelga de "Almacén Norte")
+  padreId     String?
+  activo      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  empresa        Empresa        @relation(fields: [empresaId], references: [id])
+  obra           Obra           @relation(fields: [obraId], references: [id])
+  padre          Almacen?       @relation("ZonaAlmacen", fields: [padreId], references: [id])
+  dependientes   Almacen[]      @relation("ZonaAlmacen")
+  stock          Stock[]
+  equipos        Equipo[]
+  salidas        Movimiento[]   @relation("MovOrigen")
+  llegadas       Movimiento[]   @relation("MovDestino")
+  usuarios       Usuario[]
+  ubicaciones    Ubicacion[]
+  /// Técnico dueño de este almacén móvil (si es de un técnico)
+  persona        Persona?
+  ordenesTrabajo OrdenTrabajo[]
+
+  @@unique([obraId, nombreNorm])
+  @@unique([empresaId, codigo])
+  @@index([empresaId])
+  @@index([padreId])
+}
+
+/// Ubicación dentro de un almacén: CODIGO/STOCK, CODIGO/AVERIADOS, CODIGO/BACKLOG…
+model Ubicacion {
+  id         String   @id @default(cuid())
+  empresaId  String
+  almacenId  String
+  /// Código dentro del almacén (STOCK, AVERIADOS, BACKLOG…)
+  codigo     String
+  /// Ruta completa mostrada: HUB01/STOCK
+  ruta       String
+  /// Ubicación por defecto del almacén (entradas y movimientos sin ubicación)
+  principal  Boolean  @default(false)
+  /// El material de aquí se puede liquidar en órdenes de trabajo
+  liquidable Boolean  @default(false)
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  almacen        Almacen        @relation(fields: [almacenId], references: [id])
+  stock          Stock[]
+  equipos        Equipo[]
+  salidas        Movimiento[]   @relation("UbiOrigen")
+  llegadas       Movimiento[]   @relation("UbiDestino")
+  ordenesTrabajo OrdenTrabajo[]
+
+  @@unique([almacenId, codigo])
+  @@index([empresaId])
+}
+
+model Producto {
+  id            String   @id @default(cuid())
+  empresaId     String
+  sku           String
+  nombre        String
+  udm           String?
+  categoria     String?
+  precio        Float?
+  requiereSerie Boolean  @default(false)
+  stockMin      Int?
+  stockBajo     Int?
+  stockMax      Int?
+  activo        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  empresa      Empresa          @relation(fields: [empresaId], references: [id])
+  stock        Stock[]
+  items        MovimientoItem[]
+  equipos      Equipo[]
+  materialesOT OTMaterial[]
+  retirosOT    OTRetiro[]
+
+  @@unique([empresaId, sku])
+}
+
+/// Cantidad de un producto en un almacén concreto.
+model Stock {
+  /// Ubicación concreta (la clave). almacenId se guarda también para consultas rápidas.
+  ubicacionId String
+  almacenId   String
+  productoId  String
+  cantidad    Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  ubicacion Ubicacion @relation(fields: [ubicacionId], references: [id])
+  almacen   Almacen   @relation(fields: [almacenId], references: [id])
+  producto  Producto  @relation(fields: [productoId], references: [id])
+
+  @@id([ubicacionId, productoId])
+  @@index([almacenId, productoId])
+  @@index([productoId])
+}
+
+/// Técnicos / contratistas que reciben material (también desde lista, no texto libre).
+model Persona {
+  id         String      @id @default(cuid())
+  empresaId  String
+  nombre     String
+  nombreNorm String
+  documento  String?
+  tipo       TipoPersona @default(TECNICO)
+  /// Almacén móvil del técnico (almacén de tipo CONTRATISTA)
+  almacenId  String?     @unique
+  activo     Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  empresa     Empresa      @relation(fields: [empresaId], references: [id])
+  almacen     Almacen?     @relation(fields: [almacenId], references: [id])
+  movimientos Movimiento[]
+  equipos     Equipo[]
+
+  @@unique([empresaId, nombreNorm])
+}
+
+model Movimiento {
+  id                 String           @id @default(cuid())
+  empresaId          String
+  obraId             String
+  tipo               TipoMovimiento
+  /// Número de documento, p. ej. LEM/INT/00001 (único)
+  referencia         String?          @unique
+  estado             EstadoMovimiento @default(HECHO)
+  tipoOperacion      TipoOperacion?
+  fechaTraslado      DateTime?
+  instrucciones      String?
+  validadoEn         DateTime?
+  /// Cliente / proveedor (Socio) del documento
+  socioId            String?
+  /// Nº de pedido u orden de compra
+  numeroPedido       String?
+  motivoAjuste       MotivoAjuste?
+  /// Datos de transporte
+  transportistaId    String?
+  placa              String?
+  conductor          String?
+  fecha              DateTime         @default(now())
+  almacenOrigenId    String?
+  almacenDestinoId   String?
+  ubicacionOrigenId  String?
+  ubicacionDestinoId String?
+  personaId          String?
+  documento          String?
+  observacion        String?
+  usuario            String?
+  /// id del registro en el sistema anterior (blob JSON), para migración idempotente
+  legacyId           String?          @unique
+  createdAt          DateTime         @default(now())
+
+  empresa            Empresa          @relation(fields: [empresaId], references: [id])
+  obra               Obra             @relation(fields: [obraId], references: [id])
+  almacenOrigen      Almacen?         @relation("MovOrigen", fields: [almacenOrigenId], references: [id])
+  almacenDestino     Almacen?         @relation("MovDestino", fields: [almacenDestinoId], references: [id])
+  ubicacionOrigen    Ubicacion?       @relation("UbiOrigen", fields: [ubicacionOrigenId], references: [id])
+  ubicacionDestino   Ubicacion?       @relation("UbiDestino", fields: [ubicacionDestinoId], references: [id])
+  persona            Persona?         @relation(fields: [personaId], references: [id])
+  socio              Socio?           @relation("MovSocio", fields: [socioId], references: [id])
+  transportista      Socio?           @relation("MovTransportista", fields: [transportistaId], references: [id])
+  items              MovimientoItem[]
+  /// OT que generó este movimiento (liquidación: salida de lo instalado)
+  ordenTrabajo       OrdenTrabajo?    @relation("OTSalida")
+  /// OT que generó este movimiento (liquidación: entrada de lo retirado)
+  ordenTrabajoRetiro OrdenTrabajo?    @relation("OTRetiro")
+
+  @@index([empresaId, fecha])
+  @@index([almacenOrigenId])
+  @@index([almacenDestinoId])
+}
+
+model MovimientoItem {
+  id                 String   @id @default(cuid())
+  movimientoId       String
+  productoId         String
+  cantidad           Int
+  series             String[]
+  /// Ubicación por línea (si falta, se usa la de la cabecera)
+  ubicacionOrigenId  String?
+  ubicacionDestinoId String?
+  precioUnitario     Float?
+
+  movimiento Movimiento @relation(fields: [movimientoId], references: [id], onDelete: Cascade)
+  producto   Producto   @relation(fields: [productoId], references: [id])
+
+  @@index([movimientoId])
+  @@index([productoId])
+}
+
+/// Socios de negocio: clientes (p. ej. el operador), proveedores y transportistas.
+model Socio {
+  id          String         @id @default(cuid())
+  empresaId   String
+  nombre      String
+  nombreNorm  String
+  ruc         String?
+  razonSocial String?
+  categoria   CategoriaSocio @default(PROVEEDOR)
+  email       String?
+  telefono    String?
+  activo      Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  empresa     Empresa      @relation(fields: [empresaId], references: [id])
+  movimientos Movimiento[] @relation("MovSocio")
+  transportes Movimiento[] @relation("MovTransportista")
+
+  @@unique([empresaId, nombreNorm])
+}
+
+/// Equipo con serie: siempre está en UN almacén o en poder de UNA persona.
+model Equipo {
+  id          String         @id @default(cuid())
+  empresaId   String
+  productoId  String?
+  serie       String
+  modelo      String
+  estado      EstadoEquipoDb @default(DISPONIBLE)
+  almacenId   String?
+  ubicacionId String?
+  personaId   String?
+  mac         String?
+  cmMac       String?
+  mtaMac      String?
+  ua          String?
+  precio      Float?
+  observacion String?
+  legacyId    String?        @unique
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  empresa   Empresa    @relation(fields: [empresaId], references: [id])
+  producto  Producto?  @relation(fields: [productoId], references: [id])
+  almacen   Almacen?   @relation(fields: [almacenId], references: [id])
+  ubicacion Ubicacion? @relation(fields: [ubicacionId], references: [id])
+  persona   Persona?   @relation(fields: [personaId], references: [id])
+
+  @@unique([empresaId, serie])
+  @@index([almacenId])
+  @@index([ubicacionId])
+  @@index([personaId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// FASE 2 — Login, usuarios y roles
+// ═══════════════════════════════════════════════════════════════════════
+
+enum RolUsuario {
+  ADMIN // todo dentro de su empresa: obras, almacenes, usuarios
+  SUPERVISOR // opera en todos los almacenes de la empresa, gestiona técnicos
+  ALMACENERO // opera solo en su almacén asignado
+  CONSULTA // solo lectura
+  TECNICO // técnico de campo: solo sus SOT (rellenar y enviar) y su propio stock
+}
+
+model Usuario {
+  id                  String     @id @default(cuid())
+  empresaId           String
+  nombre              String
+  /// nombre de usuario para iniciar sesión (minúsculas, único en todo el sistema)
+  usuario             String     @unique
+  email               String?
+  passwordHash        String
+  rol                 RolUsuario @default(CONSULTA)
+  /// Almacén asignado (obligatorio para ALMACENERO)
+  almacenId           String?
+  activo              Boolean    @default(true)
+  debeCambiarPassword Boolean    @default(true)
+  intentosFallidos    Int        @default(0)
+  bloqueadoHasta      DateTime?
+  ultimoAcceso        DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  empresa  Empresa  @relation(fields: [empresaId], references: [id])
+  almacen  Almacen? @relation(fields: [almacenId], references: [id])
+  sesiones Sesion[]
+
+  @@index([empresaId])
+}
+
+model Sesion {
+  id        String   @id @default(cuid())
+  /// sha256 del token de la cookie (el token en claro nunca se guarda)
+  tokenHash String   @unique
+  usuarioId String
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// LIQUIDACIONES — Órdenes de trabajo (OT) y catálogo de servicios
+// ═══════════════════════════════════════════════════════════════════════
+
+/// Catálogo de servicios en árbol por obra (Nivel 1 › Nivel 2 › Nivel 3…).
+model ServicioOT {
+  id         String   @id @default(cuid())
+  empresaId  String
+  obraId     String
+  parentId   String?
+  nombre     String
+  nombreNorm String
+  nivel      Int      @default(1)
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  empresa Empresa        @relation(fields: [empresaId], references: [id])
+  obra    Obra           @relation(fields: [obraId], references: [id])
+  parent  ServicioOT?    @relation("ArbolServicio", fields: [parentId], references: [id])
+  hijos   ServicioOT[]   @relation("ArbolServicio")
+  ordenes OrdenTrabajo[]
+
+  @@unique([obraId, parentId, nombreNorm])
+  @@index([empresaId])
+}
+
+/// Orden de trabajo: lo que un técnico/contrata instaló en casa del cliente.
+model OrdenTrabajo {
+  id                   String    @id @default(cuid())
+  empresaId            String
+  obraId               String
+  /// SOT: identidad del acta de servicio (la carga logística), única en la empresa
+  numero               String
+  /// Almacén de la contrata/técnico de donde sale el material
+  almacenId            String
+  ubicacionId          String?
+  servicioId           String?
+  /// Cliente final (abonado) — dato propio de la OT
+  clienteNombre        String?
+  clienteDocumento     String?
+  direccion            String?
+  fechaAtencion        DateTime?
+  numeroActa           String?
+  confirmacionServicio String?
+  comentarios          String?
+  estado               EstadoOT  @default(PENDIENTE)
+  usuario              String?
+  /// Cuando el técnico la envió a aprobación
+  enviadaEn            DateTime?
+  liquidadaEn          DateTime?
+  /// Nota de logística al revisar / corregir contra el acta
+  observacionLogistica String?
+  /// Movimiento de salida (LIQUIDACION_OT) de lo instalado, generado al liquidar
+  movimientoId         String?   @unique
+  /// Movimiento de entrada de los equipos retirados al cliente, generado al liquidar
+  movimientoRetiroId   String?   @unique
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  empresa          Empresa      @relation(fields: [empresaId], references: [id])
+  obra             Obra         @relation(fields: [obraId], references: [id])
+  almacen          Almacen      @relation(fields: [almacenId], references: [id])
+  ubicacion        Ubicacion?   @relation(fields: [ubicacionId], references: [id])
+  servicio         ServicioOT?  @relation(fields: [servicioId], references: [id])
+  movimiento       Movimiento?  @relation("OTSalida", fields: [movimientoId], references: [id])
+  movimientoRetiro Movimiento?  @relation("OTRetiro", fields: [movimientoRetiroId], references: [id])
+  materiales       OTMaterial[]
+  retiros          OTRetiro[]
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, estado])
+  @@index([almacenId])
+}
+
+/// Equipos / material que el técnico retira al cliente (entran a su almacén, ubicación RETIRO)
+model OTRetiro {
+  id         String   @id @default(cuid())
+  otId       String
+  productoId String
+  cantidad   Int
+  series     String[]
+
+  ot       OrdenTrabajo @relation(fields: [otId], references: [id], onDelete: Cascade)
+  producto Producto     @relation(fields: [productoId], references: [id])
+
+  @@index([otId])
+}
+
+model OTMaterial {
+  id         String   @id @default(cuid())
+  otId       String
+  productoId String
+  cantidad   Int
+  series     String[]
+
+  ot       OrdenTrabajo @relation(fields: [otId], references: [id], onDelete: Cascade)
+  producto Producto     @relation(fields: [productoId], references: [id])
+
+  @@index([otId])
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// LEGACY — tablas que ya existen en Neon (sistema de cuentas anterior).
+// Se declaran aquí SOLO para que `prisma db push` no las borre.
+// Se reutilizarán en la Fase 2 (login y roles). No modificar todavía.
+// ═══════════════════════════════════════════════════════════════════════
+model AccessInvite {
+  id        String   @id
+  email     String   @unique
+  role      String
+  companyId String?
+  obraId    String?
+  almacenId String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  Company   Company? @relation(fields: [companyId], references: [id])
+  Account   Account?
+}
+
+model Account {
+  id           String       @id
+  email        String       @unique
+  name         String
+  passwordHash String
+  role         String
+  companyId    String?
+  obraId       String?
+  almacenId    String?
+  active       Boolean      @default(true)
+  inviteId     String       @unique
+  createdAt    DateTime     @default(now())
+  Company      Company?     @relation(fields: [companyId], references: [id])
+  AccessInvite AccessInvite @relation(fields: [inviteId], references: [id])
+  Session      Session[]
+}
+
+model Company {
+  id           String         @id
+  name         String
+  createdAt    DateTime       @default(now())
+  AccessInvite AccessInvite[]
+  Account      Account[]
+  Workspace    Workspace?
+}
+
+model Session {
+  id        String   @id
+  tokenHash String   @unique
+  accountId String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  Account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+}
+
+model Workspace {
+  id        String   @id
+  companyId String   @unique
+  payload   String   @default("{}")
+  updatedAt DateTime
+  Company   Company  @relation(fields: [companyId], references: [id])
+}

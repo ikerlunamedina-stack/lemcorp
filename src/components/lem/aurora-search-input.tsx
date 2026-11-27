@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,7 @@ export function AuroraSearchInput({
   const layersRef = useRef<SVGGElement>(null);
 
   // IDs únicos para los filtros/gradientes SVG (evita colisiones si hay múltiples instancias)
-  const [instanceId] = useState(() => `aurora-${Math.random().toString(36).slice(2, 9)}`);
+  const instanceId = `aurora-${useId().replace(/:/g, "")}`;
   const gradId = `${instanceId}-grad`;
   const blurXwideId = `${instanceId}-blur-xwide`;
   const blurWideId = `${instanceId}-blur-wide`;

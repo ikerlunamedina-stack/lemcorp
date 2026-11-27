@@ -316,7 +316,7 @@ export function SeriesView() {
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             {equipos.length} series · {kpis.modelosDistintos} modelos
           </p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight text-foreground sm:text-[32px]">Series</h1>
+          <h1 className="text-[20px] font-semibold text-[28px] tracking-tight text-foreground sm:text-[32px]">Series</h1>
         </div>
         <AuroraSearchInput
           value={query}

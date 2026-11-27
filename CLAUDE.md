@@ -1,0 +1,52 @@
+# LEMCORP WMS — notas para Claude
+
+Sistema de almacén (WMS) multiempresa para **contratas de telecomunicaciones**: la contrata recibe material
+del operador, lo reparte a sus almacenes de zona y a cada técnico/cuadrilla, y el técnico lo liquida por SOT
+al instalar en casa del cliente. Interfaz y textos en **español (Perú)**. El dueño del proyecto no es
+programador: explicar en español sencillo y confirmar antes de cualquier cosa delicada.
+
+## Stack y comandos
+- Next.js 16 (App Router, `src/proxy.ts` en lugar de middleware) · React 19 · Tailwind v4 · Prisma 6 · Postgres en Neon · **bun**.
+- `bun install` → `bunx prisma generate` → `bun run dev` (puerto 3001 en la configuración de vista previa).
+- Tipos: `node node_modules/typescript/bin/tsc --noEmit -p .` (hay ~96 errores antiguos en pantallas heredadas; el build los ignora). Lint: `bunx eslint <rutas>`.
+- Pruebas de integración: `bun run test:integracion` (ver `tests/README.md`). Permisos por HTTP: `bun run tests/roles.test-http.ts` con el servidor en marcha.
+- Variables en `.env` (NO está en git; se copia a mano entre equipos): `DATABASE_URL`, `DIRECT_URL`, `DEMO_PASSWORD`, opcionales `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` (IA Alana), `LOGIN_DESACTIVADO`, `ADMIN_IMPLICITO`.
+
+## Reglas que no se rompen
+- **La base de Neon es la de producción y se comparte.** Nada destructivo: nunca `prisma db push --accept-data-loss`, nunca borrar datos reales.
+  Cambios de esquema: revisar el SQL con `prisma migrate diff`, aplicarlo con `prisma db execute` dentro de BEGIN/COMMIT; los valores nuevos de enum con `ALTER TYPE … ADD VALUE`.
+- **Para probar, usar la empresa DEMO TELECOM** (datos inventados): `bun run scripts/seed-demo.ts` (con `--recrear` la rehace) y `bun run scripts/usuarios-demo.ts` (usuarios demo.admin, demo.logistica, demo.almacen, demo.yola; contraseña en `DEMO_PASSWORD`). No escribir en datos reales.
+- No desplegar con `LOGIN_DESACTIVADO=1`. No manejar contraseñas reales del dueño (para eso está `scripts/restablecer-password.ts`).
+- El repositorio es **público**: nada de claves, datos de clientes ni de técnicos reales en el código. `docs/` (notas privadas) está en `.gitignore`.
+- Marca propia: no copiar nombre, logo ni colores de otros sistemas.
+- En Windows, los heredocs de bash se rompen con comillas invertidas: para parches grandes, escribir un script Python en el scratchpad y ejecutarlo.
+
+## Modelo y flujos (lo esencial)
+- Empresa → Proyecto (obra) → almacenes de **zona** (principales) → almacén de cada **técnico** (`Almacen.padreId` = su zona) → ubicaciones (`CODIGO/STOCK`, `CODIGO/RETIRO`…).
+- Documentos (recepciones, transferencias, salidas, ajustes): **Borrador → En revisión → Aprobado (LISTO) → Hecho**, o Cancelado. El stock solo se mueve al Validar (transacción con bloqueo optimista). La guía de remisión es obligatoria para validar entradas y transferencias. Consignación entregada / devolución / entre contratas: solo dentro de la misma zona.
+- **Reservas** calculadas al vuelo (sin columna): docs En revisión/Aprobado y SOT En aprobación. Disponible = Físico − Reservado; En tránsito = lo que entra por docs pendientes. Código en `src/lib/server/reservas.ts`.
+- **Liquidaciones por SOT** (`OrdenTrabajo`): logística las carga en masa (Excel) → el técnico las llena en el celular (servicio, acta, instalado con series, retirado) → **Por llenar → En aprobación (reserva) → Liquidada**. Al validar: salida de lo instalado y entrada de lo retirado a RETIRO del técnico. Sin rechazo: logística corrige y valida; se puede reabrir (movimientos inversos). Código en `src/lib/server/ordenes.ts`.
+- **Roles**: ADMIN · SUPERVISOR (Logística) · ALMACENERO (su almacén) · TECNICO (solo sus SOT y su stock; rutas permitidas en `rutaPermitidaTecnico`, `src/lib/auth-shared.ts`) · CONSULTA. El proxy filtra páginas y las APIs vuelven a comprobar.
+
+## Dónde está cada cosa
+- APIs nuevas: `src/app/api/v1/*` · lógica de servidor: `src/lib/server/*` · sesión: `src/app/api/auth/*`, `src/proxy.ts`.
+- Pantallas nuevas: `transferencias`, `recepciones`, `salidas`, `ajustes` (componente común `documento-operacion.tsx`), `stock` (Centros de Distribución y stock por almacén), `liquidaciones`, `tecnico`, `estructura`, `usuarios`, `socios`.
+- Componentes del sistema: `src/components/lem/corp.tsx` (DataTable, StatusPill, Field…), `navbar.tsx`, `combo.tsx`.
+- Portada pública `/inicio` y login: `src/app/inicio`, `src/components/lem/landing/*` (réplicas en código de las pantallas reales + vídeo tutorial animado, `tutoriales.tsx`), `src/components/lem/auth-shell.tsx`. La clase `.tema-local` (globals.css) permite zonas en oscuro dentro de una página clara.
+- IA "Alana": `src/app/api/ia/route.ts` + `src/lib/server/contexto-ia.ts` (contexto real de la base; sin clave de OpenRouter responde con reglas).
+- Pantallas heredadas (sistema anterior en un blob JSON) siguen existiendo; migración en `scripts/migrar-fase1.ts`.
+
+## Estado y pendientes (27/11/2026)
+Hecho y probado: transferencias con aprobación y reservas, stock tipo "Centros de Distribución", liquidaciones por SOT desde el celular, login con roles (incluido Técnico), portada con vídeo tutorial y login en dos paneles.
+
+Pendiente para salir al mercado:
+- Migrar u ocultar las pantallas heredadas.
+- Maestros: productos propios / consignados e importación desde Excel.
+- Alta de empresas nuevas (onboarding).
+- Base de datos de producción separada y con copias de seguridad.
+- Páginas legales.
+- Foto del acta en la liquidación.
+- Reportes y kardex.
+- Botón de contacto o demo en la portada (falta el canal de contacto).
+- `OPENROUTER_API_KEY` en Vercel para que Alana use un modelo de verdad.
+- Antes de producción: borrar o desactivar los usuarios demo o cambiarles la contraseña.

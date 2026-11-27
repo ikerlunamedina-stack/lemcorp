@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
+import { useAuth } from "@/components/lem/auth-provider";
+import { ROL_USUARIO_META } from "@/lib/auth-shared";
 import { PERMISO_META, ROL_META, type Permiso, type Tema } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -128,7 +130,7 @@ export function ConfigView() {
         <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           Sistema
         </p>
-        <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
+        <h1 className="text-[20px] font-semibold text-[28px] tracking-tight text-foreground">
           Configuración
         </h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
@@ -144,23 +146,10 @@ export function ConfigView() {
             <h2 className="text-[13px] font-medium text-foreground">Personalización</h2>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Tu nombre aparece en el sub-header y en los saludos del asistente IA.
+            Preferencias de este dispositivo.
           </p>
         </div>
         <div className="divide-y divide-border">
-          {/* Usuario */}
-          <div className="flex flex-col gap-1.5 px-4 py-3">
-            <Label htmlFor="cfg-usuario" className="text-[11px] uppercase tracking-wider text-muted-foreground">
-              Nombre del usuario
-            </Label>
-            <Input
-              id="cfg-usuario"
-              value={settings.usuario}
-              onChange={(e) => setSetting("usuario", e.target.value)}
-              placeholder="Ej: Iker, Carlos, Antonio…"
-              className="h-9 max-w-sm rounded-lg border-border bg-background"
-            />
-          </div>
           {/* Tema */}
           <div className="flex flex-col gap-2 px-4 py-3">
             <Label className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -200,14 +189,14 @@ export function ConfigView() {
         <div className="border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <UserCheck className="h-4 w-4 text-muted-foreground" {...ICON_PROPS} />
-            <h2 className="text-[13px] font-medium text-foreground">Sesión</h2>
+            <h2 className="text-[13px] font-medium text-foreground">Mi cuenta</h2>
           </div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Inicia sesión como un miembro del equipo para probar sus permisos. Si no hay sesión, eres el admin (dueño) con todos los permisos.
+            Tu usuario de acceso. El nombre, el rol y el almacén los gestiona el administrador en «Usuarios y roles».
           </p>
         </div>
         <div className="px-4 py-3">
-          <SesionSelector />
+          <MiCuenta />
         </div>
       </section>
 
@@ -716,126 +705,34 @@ function InfoRow({
   );
 }
 
-function SesionSelector() {
-  const miembros = useStore((s) => s.miembros);
-  const sesionUsuarioId = useStore((s) => s.sesionUsuarioId);
-  const iniciarSesion = useStore((s) => s.iniciarSesion);
-  const cerrarSesion = useStore((s) => s.cerrarSesion);
-  const tienePermiso = useStore((s) => s.tienePermiso);
-
-  const miembroActual = sesionUsuarioId
-    ? miembros.find((m) => m.id === sesionUsuarioId)
-    : null;
-
-  if (miembros.length === 0) {
-    return (
-      <p className="text-[12px] text-muted-foreground">
-        No hay miembros del equipo registrados. Añádelos desde{" "}
-        <Link href="/empresa" className="font-medium text-foreground underline-offset-4 hover:underline">
-          Empresas
-        </Link>
-        .
-      </p>
-    );
-  }
-
+/** Datos de la cuenta con sesión real (sustituye al antiguo selector de miembros con PIN). */
+function MiCuenta() {
+  const { usuario, cerrarSesion } = useAuth();
+  if (!usuario) return <p className="text-[12px] text-muted-foreground">Cargando…</p>;
+  const filas: [string, string][] = [
+    ["Nombre", usuario.nombre],
+    ["Usuario", usuario.usuario],
+    ["Correo", usuario.email ?? "—"],
+    ["Rol", ROL_USUARIO_META[usuario.rol].label],
+    ["Empresa", usuario.empresaNombre],
+    ["Almacén asignado", usuario.almacenNombre ?? "Todos (según rol)"],
+  ];
   return (
-    <div className="flex flex-col gap-3">
-      {/* Estado actual */}
-      <div className="flex items-center gap-3 rounded-lg bg-muted/30 px-3 py-2.5">
-        <div
-          className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-medium",
-            !miembroActual ? "bg-foreground text-background" : "bg-background text-foreground"
-          )}
-        >
-          {miembroActual ? miembroActual.nombre.charAt(0).toUpperCase() : "AD"}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-medium text-foreground">
-            {miembroActual?.nombre || "Admin (dueño)"}
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            {miembroActual ? ROL_META[miembroActual.rol].label : "Acceso total al sistema"}
-          </p>
-        </div>
-        {miembroActual && (
-          <button
-            onClick={cerrarSesion}
-            className="press inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-[12px] font-medium text-foreground hover:bg-muted"
-          >
-            <LogOut className="h-3.5 w-3.5" {...ICON_PROPS} />
-            Cerrar sesión
-          </button>
-        )}
+    <div className="space-y-3">
+      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        {filas.map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-[11px] text-muted-foreground">{k}</dt>
+            <dd className={cn("text-[13px] font-medium", k === "Usuario" && "font-mono")}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {usuario.sinLogin && <p className="rounded-md bg-warn/10 px-3 py-2 text-[12px] text-warn">Inicio de sesión desactivado: el sistema entra directamente con esta cuenta. Actívalo antes de publicar el sistema en internet.</p>}
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+        {!usuario.sinLogin && <Button asChild size="sm" variant="outline"><Link href="/cambiar-password">Cambiar contraseña</Link></Button>}
+        {usuario.rol === "ADMIN" && <Button asChild size="sm" variant="outline"><Link href="/usuarios">Usuarios y roles</Link></Button>}
+        {!usuario.sinLogin && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void cerrarSesion()}>Cerrar sesión</Button>}
       </div>
-
-      {/* Selector */}
-      {!miembroActual && (
-        <div>
-          <Label className="mb-1.5 block text-[11px] uppercase tracking-wider text-muted-foreground">
-            Iniciar sesión como
-          </Label>
-          <div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
-            {miembros.map((m) => {
-              return (
-                <button
-                  key={m.id}
-                  onClick={() => iniciarSesion(m.id)}
-                  className="press flex items-center gap-2.5 bg-background px-3 py-2.5 text-left transition-colors hover:bg-muted"
-                >
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-background text-[11px] font-medium text-foreground">
-                    {m.nombre.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-medium text-foreground">{m.nombre}</p>
-                    <p className="truncate text-[10px] text-muted-foreground">{ROL_META[m.rol].label}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-2 text-[10px] text-muted-foreground">
-            Al iniciar sesión verás el sistema como ese usuario (con sus permisos). Útil para probar configuraciones.
-          </p>
-        </div>
-      )}
-
-      {/* Info de permisos */}
-      {miembroActual && (
-        <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5">
-          <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Tus permisos efectivos:
-          </p>
-          <div className="flex flex-wrap gap-1">
-            {(Object.keys(PERMISO_META) as Permiso[]).filter((p) => tienePermiso(p)).map((p) => (
-              <span
-                key={p}
-                className="rounded-lg border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-foreground"
-              >
-                {PERMISO_META[p].label}
-              </span>
-            ))}
-            {(Object.keys(PERMISO_META) as Permiso[]).filter((p) => !tienePermiso(p)).length > 0 && (
-              <details className="w-full">
-                <summary className="mt-1.5 cursor-pointer text-[10px] text-muted-foreground hover:text-foreground">
-                  Ver permisos NO concedidos ({(Object.keys(PERMISO_META) as Permiso[]).filter((p) => !tienePermiso(p)).length})
-                </summary>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {(Object.keys(PERMISO_META) as Permiso[]).filter((p) => !tienePermiso(p)).map((p) => (
-                    <span
-                      key={p}
-                      className="rounded-lg border border-border bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground line-through"
-                    >
-                      {PERMISO_META[p].label}
-                    </span>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

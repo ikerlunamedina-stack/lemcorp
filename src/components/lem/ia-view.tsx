@@ -657,7 +657,7 @@ export function IAView() {
           </button>
           <AlanaAvatar size={28} />
           <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-[14px] font-semibold tracking-tight text-foreground">
+            <h1 className="text-[20px] font-semibold flex items-center gap-2 text-[14px] tracking-tight text-foreground">
               Alana
               <span className="relative flex h-1.5 w-1.5" aria-label="Activo">
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/50" />

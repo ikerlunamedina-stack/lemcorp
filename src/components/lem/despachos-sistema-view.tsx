@@ -85,7 +85,7 @@ export function DespachosView() {
     <div className="px-6 py-6">
       {/* Encabezado */}
       <div className="anim-fade-up mb-6">
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+        <h1 className="text-[20px] font-semibold flex items-center gap-2 tracking-tight">
           <TrendingDown className="h-5 w-5" />
           Despachos
         </h1>

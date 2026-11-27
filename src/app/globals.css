@@ -6,8 +6,8 @@
 @theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -37,172 +37,139 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
+  /* Superficie elevada (cabeceras de tabla, barras) y colores de estado */
+  --color-surface: var(--surface);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-danger: var(--danger);
+
+  /* Radios contenidos: aspecto corporativo, no "burbujas".
+     Se reducen también xl/2xl para que TODAS las pantallas antiguas se vean igual. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
+
+  /* Sombras pequeñas = filete de 1px (paneles planos con borde fino).
+     Las grandes (menús, diálogos) sí proyectan sombra. */
+  --shadow-xs: 0 0 0 1px var(--border);
+  --shadow-sm: 0 0 0 1px var(--border);
+  --shadow: 0 0 0 1px var(--border);
+  --shadow-md: 0 0 0 1px var(--border), 0 4px 12px -4px rgb(0 0 0 / 0.18);
+  --shadow-lg: 0 0 0 1px var(--border), 0 12px 32px -8px rgb(0 0 0 / 0.35);
+  --shadow-xl: 0 0 0 1px var(--border), 0 20px 48px -12px rgb(0 0 0 / 0.45);
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   LEMCORP — DISEÑO PREMIUM CORPORATIVO (referencia Apple/Linear)
-   - Fondo blanco con tinte sutil / negro casi negro (#0A0A0C)
-   - Cards con fondo ligeramente diferente para profundidad
-   - Acentos de marca en dosis medidas (puntos, bordes activos)
-   - Iconografía line-art (contornos finos, sin relleno de color)
-   - Tipografía con jerarquía clara: pesos distintos, tamaños variados
-   - Sombras sutiles pero presentes para dar profundidad
-   - Microanimaciones fluidas: fade, slide, draw-in
+   LEMCORP WMS — SISTEMA DE DISEÑO CORPORATIVO
+   - Modo oscuro grafito por defecto; modo claro equivalente
+   - Paneles planos con borde de 1px, radios de 6-10px, sin sombras decorativas
+   - Tipografía Inter compacta (12-14px), números tabulares
+   - Un único acento: azul LEMCORP. Estados: verde / ámbar / azul / rojo / gris
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  --radius: 0.75rem;
-  --font-geist-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-geist-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --radius: 0.5rem;
 
-  /* ====== LIGHT: blanco puro (igual al SpaceCom / shadcn/ui default) ====== */
-  /* Background blanco puro, sin tinte azul */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.10 0 0);
-  /* Cards: blanco puro para coincidir con el background */
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.10 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.10 0 0);
-  /* Acento de marca: indigo/violeta del SpaceCom */
-  --primary: oklch(0.48 0.20 270);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.96 0 0);
-  --secondary-foreground: oklch(0.20 0 0);
-  --muted: oklch(0.965 0 0);
-  /* muted-foreground más oscuro para mejor legibilidad */
-  --muted-foreground: oklch(0.42 0 0);
-  --accent: oklch(0.96 0 0);
-  --accent-foreground: oklch(0.20 0 0);
-  --destructive: oklch(0.55 0.20 25);
-  /* Borders más visibles que antes para mejor separación */
-  --border: oklch(0.96 0 0);
-  --input: oklch(0.93 0 0);
-  --ring: oklch(0.48 0.20 270);
-  /* Charts neutros: grises + 1 acento indigo */
-  --chart-1: oklch(0.20 0 0);
-  --chart-2: oklch(0.50 0 0);
-  --chart-3: oklch(0.70 0 0);
-  --chart-4: oklch(0.48 0.20 270);
-  --chart-5: oklch(0.85 0 0);
-  --sidebar: oklch(0.99 0 0);
-  --sidebar-foreground: oklch(0.10 0 0);
-  --sidebar-primary: oklch(0.48 0.155 255);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.96 0 0);
-  --sidebar-accent-foreground: oklch(0.20 0 0);
-  --sidebar-border: oklch(0.91 0 0);
-  --sidebar-ring: oklch(0.48 0.155 255);
+  /* ====== CLARO ====== */
+  --background: #f5f6f8;
+  --foreground: #15171c;
+  --surface: #eef0f3;
+  --card: #ffffff;
+  --card-foreground: #15171c;
+  --popover: #ffffff;
+  --popover-foreground: #15171c;
+  --primary: #1f56d6;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0f3;
+  --secondary-foreground: #23262d;
+  --muted: #eef0f3;
+  --muted-foreground: #5d6370;
+  --accent: #e8ebf0;
+  --accent-foreground: #15171c;
+  --destructive: #d03a3a;
+  --border: #e1e4e9;
+  --input: #d6dae1;
+  --ring: #1f56d6;
 
-  /* Tailwind v4 color mapping */
-  --color-background: oklch(0.985 0.002 250);
-  --color-foreground: oklch(0.10 0 0);
-  --color-card: oklch(1 0 0);
-  --color-card-foreground: oklch(0.10 0 0);
-  --color-popover: oklch(1 0 0);
-  --color-popover-foreground: oklch(0.10 0 0);
-  --color-primary: oklch(0.48 0.155 255);
-  --color-primary-foreground: oklch(1 0 0);
-  --color-secondary: oklch(0.96 0.002 250);
-  --color-secondary-foreground: oklch(0.20 0 0);
-  --color-muted: oklch(0.965 0.001 250);
-  --color-muted-foreground: oklch(0.42 0 0);
-  --color-accent: oklch(0.96 0.003 250);
-  --color-accent-foreground: oklch(0.20 0 0);
-  --color-destructive: oklch(0.55 0.20 25);
-  --color-border: oklch(0.91 0 0);
-  --color-input: oklch(0.93 0 0);
-  --color-ring: oklch(0.48 0.155 255);
+  --ok: #12925a;
+  --warn: #c27a08;
+  --info: #1f6fd6;
+  --danger: #d03a3a;
 
-  /* Sombras sutiles pero presentes — dan profundidad premium */
-  --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 0.05);
-  --shadow-sm: 0 1px 3px 0 oklch(0 0 0 / 0.07), 0 1px 2px -1px oklch(0 0 0 / 0.04);
-  --shadow-md: 0 4px 8px -2px oklch(0 0 0 / 0.08), 0 2px 4px -1px oklch(0 0 0 / 0.04);
-  --shadow-lg: 0 12px 24px -6px oklch(0 0 0 / 0.10), 0 4px 8px -2px oklch(0 0 0 / 0.05);
-  --shadow-primary: 0 4px 12px -2px oklch(0.48 0.155 255 / 0.20);
+  --chart-1: #1f56d6;
+  --chart-2: #12925a;
+  --chart-3: #c27a08;
+  --chart-4: #7a5af0;
+  --chart-5: #8a919e;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #15171c;
+  --sidebar-primary: #1f56d6;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef0f3;
+  --sidebar-accent-foreground: #15171c;
+  --sidebar-border: #e1e4e9;
+  --sidebar-ring: #1f56d6;
+
+  --shadow-primary: none;
   --shadow-glow: none;
 }
 
-/* ====== DARK: negro gris apagado (estilo SpaceCom #1a1a1c) ====== */
+/* ====== OSCURO (grafito neutro) ====== */
 .dark {
-  /* SpaceCom-style dark mode: fondo oscuro con tinte cálido */
-  --background: #242220;
-  --foreground: #EAE6E0;
-  /* Cards ligeramente más claros que el background */
-  --card: #2B2927;
-  --card-foreground: #EAE6E0;
-  --popover: #2B2927;
-  --popover-foreground: #EAE6E0;
-  --primary: oklch(0.48 0.20 270);
-  --primary-foreground: #FFFFFF;
-  --secondary: #383634;
-  --secondary-foreground: #EAE6E0;
-  --muted: #383634;
-  --muted-foreground: #B5B0A8;
-  --accent: #3E3C3A;
-  --accent-foreground: #EAE6E0;
-  --destructive: #BA3030;
-  --border: #484643;
-  --input: #484643;
-  --ring: oklch(0.48 0.20 270);
-  --chart-1: #E4E6E8;
-  --chart-2: #9CA3AF;
-  --chart-3: #6B7280;
-  --chart-4: oklch(0.48 0.20 270);
-  --chart-5: #4A4350;
-  --sidebar: #242220;
-  --sidebar-foreground: #EAE6E0;
-  --sidebar-primary: oklch(0.48 0.20 270);
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-border: #4A4350;
-  --sidebar-accent: #35303A;
-  --sidebar-accent-foreground: #E4E6E8;
-  --sidebar-ring: oklch(0.48 0.20 270);
+  --background: #1b1c1f;
+  --foreground: #e7e8eb;
+  --surface: #222327;
+  --card: #232428;
+  --card-foreground: #e7e8eb;
+  --popover: #26272c;
+  --popover-foreground: #e7e8eb;
+  --primary: #4f7ff0;
+  --primary-foreground: #ffffff;
+  --secondary: #2c2d32;
+  --secondary-foreground: #e7e8eb;
+  --muted: #2a2b30;
+  --muted-foreground: #9a9da6;
+  --accent: #2f3036;
+  --accent-foreground: #e7e8eb;
+  --destructive: #e05252;
+  --border: #33353b;
+  --input: #3a3c43;
+  --ring: #4f7ff0;
 
-  --color-background: #242220;
-  --color-foreground: #EAE6E0;
-  --color-card: #2B2927;
-  --color-card-foreground: #EAE6E0;
-  --color-popover: #2B2927;
-  --color-popover-foreground: #EAE6E0;
-  --color-primary: oklch(0.48 0.20 270);
-  --color-primary-foreground: #FFFFFF;
-  --color-secondary: #383634;
-  --color-secondary-foreground: #EAE6E0;
-  --color-muted: #383634;
-  --color-muted-foreground: #B5B0A8;
-  --color-accent: #3E3C3A;
-  --color-accent-foreground: #EAE6E0;
-  --color-destructive: #BA3030;
-  --color-border: #484643;
-  --color-input: #484643;
-  --color-ring: oklch(0.48 0.20 270);
+  --ok: #34c27e;
+  --warn: #f0a531;
+  --info: #5b9bf5;
+  --danger: #ef6464;
 
-  --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 0.30);
-  --shadow-sm: 0 1px 3px 0 oklch(0 0 0 / 0.40), 0 1px 2px -1px oklch(0 0 0 / 0.20);
-  --shadow-md: 0 2px 6px -1px oklch(0 0 0 / 0.50), 0 1px 3px -1px oklch(0 0 0 / 0.25);
-  --shadow-lg: 0 8px 24px -4px oklch(0 0 0 / 0.60), 0 2px 8px -2px oklch(0 0 0 / 0.30);
-  --shadow-primary: 0 2px 8px -2px oklch(0.62 0.17 255 / 0.20);
-  --shadow-glow: none;
+  --chart-1: #5b8cf5;
+  --chart-2: #34c27e;
+  --chart-3: #f0a531;
+  --chart-4: #9b82f5;
+  --chart-5: #6b7080;
+
+  --sidebar: #1f2023;
+  --sidebar-foreground: #e7e8eb;
+  --sidebar-primary: #4f7ff0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #2a2b30;
+  --sidebar-accent-foreground: #e7e8eb;
+  --sidebar-border: #33353b;
+  --sidebar-ring: #4f7ff0;
 }
 
-/* Default theme */
+/* Tema por defecto (antes de hidratar) */
 html {
-  color-scheme: light;
-}
-html:not(.light) {
-  background-color: oklch(0.12 0 0);
   color-scheme: dark;
+  background-color: #1b1c1f;
 }
 html.light {
-  background-color: oklch(0.985 0.002 250);
   color-scheme: light;
+  background-color: #f5f6f8;
 }
 
 @layer base {
@@ -212,25 +179,33 @@ html.light {
   body {
     @apply text-foreground;
     background: var(--background);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-size: 13px;
+    line-height: 1.45;
+    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
-  /* Tipografía: pesos medios, jerarquía clara */
+  /* Tipografía corporativa: títulos sobrios, sin tamaños de "landing" */
   h1, h2, h3, h4 {
-    font-weight: 590;
-    letter-spacing: -0.02em;
+    font-weight: 650;
+    letter-spacing: -0.012em;
     color: var(--foreground);
   }
-  h1 { font-size: clamp(1.5rem, 2.5vw, 1.875rem); }
-  h2 { font-size: clamp(1.125rem, 2vw, 1.375rem); }
-  h3 { font-size: 1rem; }
+  h1 { font-size: 1.25rem; }
+  h2 { font-size: 1rem; }
+  h3 { font-size: 0.875rem; }
 
-  /* Inputs: font-size 16px previene zoom en iOS */
+  /* Números alineados en tablas y cifras */
+  table, .tabular-nums { font-variant-numeric: tabular-nums; }
+
+  /* Inputs: 16px en móvil (evita el zoom de iOS), compactos en escritorio */
   input, textarea, select {
     font-size: 16px;
+  }
+  @media (min-width: 768px) {
+    input, textarea, select { font-size: 13px; }
   }
 
   /* Focus: ring sutil, no glow */
@@ -432,11 +407,12 @@ html.light {
 .press {
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, opacity 0.2s ease;
 }
+/* Corporativo: sin saltos al pasar el ratón */
 .press:hover {
-  transform: translateY(-1px);
+  transform: none;
 }
 .press:active {
-  transform: scale(0.96);
+  transform: scale(0.985);
   transition: transform 0.08s ease;
 }
 
@@ -626,3 +602,64 @@ html.light {
   pointer-events: auto;
   transform: translateY(0) scale(1);
 }
+
+/* Pantallas de acceso: entrada corta y discreta al cambiar de paso */
+@keyframes auth-entrada {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.auth-entrada { animation: auth-entrada 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-entrada { animation: none; }
+}
+
+/* Clic del cursor en el vídeo tutorial de la portada */
+@keyframes tut-clic { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+
+/* Zonas con tema propio dentro de otra página (portada y login en oscuro aunque la app esté en claro):
+   @theme resuelve los colores en :root, así que aquí se vuelven a resolver con las variables de esta zona. */
+.tema-local {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-surface: var(--surface);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-danger: var(--danger);
+  --shadow-xs: 0 0 0 1px var(--border);
+  --shadow-sm: 0 0 0 1px var(--border);
+  --shadow: 0 0 0 1px var(--border);
+  --shadow-md: 0 0 0 1px var(--border), 0 4px 12px -4px rgb(0 0 0 / 0.18);
+  --shadow-lg: 0 0 0 1px var(--border), 0 12px 32px -8px rgb(0 0 0 / 0.35);
+  --shadow-xl: 0 0 0 1px var(--border), 0 20px 48px -12px rgb(0 0 0 / 0.45);
+}
+

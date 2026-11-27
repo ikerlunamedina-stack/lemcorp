@@ -277,7 +277,7 @@ export function InventarioView() {
       {/* Header */}
       <header className="anim-slide-up mb-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Inventario</h1>
+          <h1 className="text-[20px] font-semibold tracking-tight text-foreground">Inventario</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {products.length} producto(s) · {fmtNum(totalUnidades)} unidades
           </p>

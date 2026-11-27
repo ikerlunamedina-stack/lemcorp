@@ -46,7 +46,7 @@ export default function SeriesModeloPage() {
 
       {/* Header */}
       <div className="anim-fade-up mb-5">
-        <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+        <h1 className="text-[20px] font-semibold flex items-center gap-2 tracking-tight">
           <Hash className="h-5 w-5" /> {modelo}
         </h1>
         <p className="text-sm text-muted-foreground">{equiposModelo.length} serie(s) registradas</p>

@@ -140,7 +140,7 @@ export function EquipmentView() {
     <div className="mx-auto max-w-5xl px-6 py-6">
       <div className="anim-fade-up mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Equipos</h1>
+          <h1 className="text-[20px] font-semibold tracking-tight">Equipos</h1>
           <p className="text-sm text-muted-foreground">
             {totalSeries} equipos registrados · {models.length} modelo(s) · {eqFiles.length} archivo(s)
           </p>

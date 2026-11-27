@@ -51,3 +51,6 @@ prompt
 server.log
 # Skills directory
 /skills/
+
+# Notas privadas de análisis (datos de negocio): se quedan en el equipo, no se suben al repositorio público
+docs/

@@ -3,6 +3,7 @@
 import { useMemo, useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
+import { useAuth } from "@/components/lem/auth-provider";
 import {
   Package, Boxes, AlertTriangle, Download,
   TrendingUp, Clock, ArrowRight, DollarSign,
@@ -270,6 +271,8 @@ function CardHeader({
 }
 
 export function DashboardView() {
+  const { usuario: usuarioSesion } = useAuth();
+  const nombreSaludo = usuarioSesion?.nombre.split(" ")[0] ?? "";
   const products = useStore((s) => s.products) ?? [];
   const equipos = useStore((s) => s.equipos) ?? [];
   const entradas = useStore((s) => s.entradas) ?? [];
@@ -564,28 +567,34 @@ export function DashboardView() {
   const composicionTotal = (stats.valorPropio + stats.valorConsignado) || 1;
 
   return (
-    <div className="px-4 py-6 sm:px-6 lg:px-10">
-      {/* ─── Header: en móvil apilado, en desktop en fila ─── */}
-      <div className="mb-6 flex flex-col lg:flex-row lg:items-stretch lg:justify-between gap-4">
-        {/* Saludo */}
-        <div className="w-full lg:w-auto lg:shrink-0 flex flex-col justify-center">
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {stats.horaStr} · {new Date().toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long" })}
-          </p>
-          <h1 className="mt-1 text-[26px] font-bold tracking-tight text-foreground sm:text-[32px]">
-            {stats.saludo}, Iker
+    <div className="px-4 pb-8 pt-4 sm:px-6 lg:px-8">
+      {/* ─── Cabecera compacta ─── */}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold tracking-tight text-foreground">
+            {stats.saludo}{nombreSaludo ? `, ${nombreSaludo}` : ""}
           </h1>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">Centro de Control Logístico</p>
+          <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+            Centro de Control Logístico · {new Date().toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long" })}
+          </p>
         </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[11.5px] italic text-muted-foreground">Actualizado: {stats.horaStr}</span>
+          <Button onClick={() => exportInventarioExcel()} variant="outline" size="sm" className="h-8 text-[12.5px]">
+            <Download className="h-3.5 w-3.5" {...ICON_PROPS} /> Exportar
+          </Button>
+        </div>
+      </div>
 
-        {/* 2 recuadros: ocupan todo el espacio disponible entre el saludo y Exportar */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 w-full lg:flex-1 min-w-0">
+      <div className="mb-4">
+        {/* Avisos + resumen */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 min-w-0">
           {/* Recuadro Grande — Bandeja Importante */}
-          <div className="sm:col-span-1 lg:col-span-8 bg-card border border-border rounded-xl p-4 shadow-sm">
+          <div className="lg:col-span-8 bg-card border border-border rounded-lg p-4">
             <AnunciosDelSistema products={products} notas={notas} horario={horario} />
           </div>
           {/* Recuadro Pequeño — Resumen */}
-          <div className="sm:col-span-1 lg:col-span-4 bg-card border border-border rounded-xl p-4 shadow-sm">
+          <div className="lg:col-span-4 bg-card border border-border rounded-lg p-4">
             <div className="flex h-full flex-col gap-3">
               <div className="flex items-center gap-1.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Resumen</p>
@@ -616,14 +625,6 @@ export function DashboardView() {
             </div>
           </div>
         </div>
-
-        <Button
-          onClick={() => exportInventarioExcel()}
-          variant="outline"
-          className="press h-9 rounded-lg border-border bg-card px-3 text-[13px] font-medium shadow-sm hover:bg-muted w-full lg:w-auto lg:shrink-0"
-        >
-          <Download className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Exportar
-        </Button>
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════

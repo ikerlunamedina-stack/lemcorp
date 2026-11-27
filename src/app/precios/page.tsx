@@ -19,9 +19,9 @@ export default function PreciosPage() {
 
   return (
     <AppShell>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div className="px-4 pb-8 pt-3 sm:px-6 lg:px-8">
         <div className="mb-6">
-          <h1 className="text-[22px] font-bold tracking-tight text-foreground">Precios</h1>
+          <h1 className="text-[20px] font-semibold text-[22px] tracking-tight text-foreground">Precios</h1>
           <p className="text-[13px] text-muted-foreground">Gestión de precios y valorización del inventario</p>
         </div>
 

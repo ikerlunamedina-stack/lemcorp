@@ -470,7 +470,7 @@ export function PistolearView() {
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
             {pistoleoFilas.length} series escaneadas · {equipos.length} en sistema
           </p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight text-foreground sm:text-[32px]">Pistolear</h1>
+          <h1 className="text-[20px] font-semibold text-[28px] tracking-tight text-foreground sm:text-[32px]">Pistolear</h1>
         </div>
         <motion.div
           whileTap={{ scale: 0.97 }}

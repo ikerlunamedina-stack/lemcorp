@@ -198,7 +198,7 @@ export function SummaryView() {
     <div className="px-6 py-6">
       {/* Encabezado */}
       <div className="anim-fade-up mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">Resumen general</h1>
+        <h1 className="text-[20px] font-semibold tracking-tight">Resumen general</h1>
         <p className="text-sm text-muted-foreground">
           Vista consolidada de todo el inventario y operaciones de LEMCORP.
         </p>

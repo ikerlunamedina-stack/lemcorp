@@ -26,10 +26,10 @@ export default function ReportesPage() {
 
   return (
     <AppShell>
-      <div className="px-4 py-6 sm:px-6 lg:px-8">
+      <div className="px-4 pb-8 pt-3 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h1 className="text-[22px] font-bold tracking-tight text-foreground">Reportes</h1>
+            <h1 className="text-[20px] font-semibold text-[22px] tracking-tight text-foreground">Reportes</h1>
             <p className="text-[13px] text-muted-foreground">Análisis y estadísticas del almacén</p>
           </div>
           <Button variant="outline" className="press h-9 rounded-lg border-border bg-card px-3 text-[13px] shadow-sm hover:bg-muted">

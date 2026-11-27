@@ -198,7 +198,7 @@ export function SystemManager() {
           className="h-16 w-16 rounded-2xl object-contain opacity-30"
           style={{ animation: "lem-loading-pulse 3s ease-in-out infinite" }}
         />
-        <h1 className="mt-8 text-xl font-bold text-muted-foreground/40">SISTEMA APAGADO</h1>
+        <h1 className="text-[20px] font-semibold mt-8 text-muted-foreground/40">SISTEMA APAGADO</h1>
         <p className="mt-1 text-[12px] text-muted-foreground/30">LEMCORP · Almacén</p>
 
         {/* Botón de encender estilo Apple */}
@@ -234,7 +234,7 @@ export function SystemManager() {
         </div>
 
         {/* Nombre */}
-        <h1 className="mt-6 text-lg font-bold text-foreground">Alana</h1>
+        <h1 className="text-[20px] font-semibold mt-6 text-lg text-foreground">Alana</h1>
 
         {/* Mensaje actual */}
         <div className="mt-4 max-w-sm">

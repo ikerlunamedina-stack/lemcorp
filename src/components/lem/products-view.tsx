@@ -173,7 +173,7 @@ export function ProductsView() {
       {/* Encabezado */}
       <div className="anim-fade-up mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Catálogo de productos</h1>
+          <h1 className="text-[20px] font-semibold tracking-tight">Catálogo de productos</h1>
           <p className="text-sm text-muted-foreground">
             {products.length} producto(s) · {totalQuantity.toLocaleString("es-PE")} unidades en catálogo ·{" "}
             {mismatches.length} discrepancia(s)
