@@ -13,7 +13,7 @@ import { ROL_META, type Permiso, type Tema } from "@/lib/types";
 import { useAuth } from "@/components/lem/auth-provider";
 import { ROL_USUARIO_META } from "@/lib/auth-shared";
 import { LemcorpMark } from "@/components/lem/lemcorp-mark";
-import { SECCIONES, estaActivo, itemsDeSeccion, ubicar, type ItemNav, type SeccionNav } from "@/lib/navegacion";
+import { MOSTRAR_HEREDADAS, SECCIONES, estaActivo, itemsDeSeccion, ubicar, visibleEnMenu, type ItemNav, type SeccionNav } from "@/lib/navegacion";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
   DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
@@ -76,9 +76,9 @@ export function Navbar() {
   ] : [];
   // Secciones/grupos visibles según el rol
   const visibles = tecnico ? SECCIONES_TECNICO : SECCIONES.map((s): SeccionNav | null => {
-    if (s.item) return tienePermiso(s.item.permiso) ? s : null;
+    if (s.item) return tienePermiso(s.item.permiso) && visibleEnMenu(s.item) ? s : null;
     const grupos = (s.grupos ?? [])
-      .map((g) => ({ ...g, items: g.items.filter((i) => tienePermiso(i.permiso)) }))
+      .map((g) => ({ ...g, items: g.items.filter((i) => tienePermiso(i.permiso) && visibleEnMenu(i)) }))
       .filter((g) => g.items.length > 0);
     return grupos.length ? { ...s, grupos } : null;
   }).filter((s): s is SeccionNav => s !== null);
@@ -165,7 +165,7 @@ export function Navbar() {
               <span className="max-w-[160px] truncate">{empresaNombre}</span>
             </div>
 
-            {tienePermiso("ver_notificaciones") && (
+            {MOSTRAR_HEREDADAS && tienePermiso("ver_notificaciones") && (
               <Link
                 href="/notificaciones"
                 className="relative flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"

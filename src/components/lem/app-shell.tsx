@@ -17,6 +17,7 @@ import {
   Sparkles, Copy, ClipboardPaste, CheckSquare, X, Brain, FileText, Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MOSTRAR_HEREDADAS } from "@/lib/navegacion";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -184,7 +185,7 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
             pageContext={alanaPageContext}
           />
         </div>
-        {!isChat && !esTecnico && <Footer />}
+        {!isChat && !esTecnico && MOSTRAR_HEREDADAS && <Footer />}
         <NotificationStack />
         <ScrollToTop />
 
@@ -230,6 +231,7 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
               <CheckSquare className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
               Seleccionar todo
             </button>
+            {MOSTRAR_HEREDADAS && (<>
             <div className="my-1 border-t border-border" />
             <button
               onClick={goToBloc}
@@ -245,6 +247,7 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
               <Brain className="h-4 w-4 text-muted-foreground" strokeWidth={1.5} />
               Ir a Reportes
             </button>
+            </>)}
           </div>
           <div className="border-t border-border bg-muted/20 px-3 py-1.5">
             <button

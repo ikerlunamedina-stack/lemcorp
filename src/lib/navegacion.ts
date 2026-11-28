@@ -14,7 +14,16 @@ export interface ItemNav {
   exact?: boolean;
   /** Texto de ayuda en el desplegable */
   desc?: string;
+  /** Pantalla del sistema anterior (datos en el blob JSON): oculta del menú salvo que se pida verla */
+  heredado?: boolean;
 }
+
+/**
+ * Las pantallas del sistema anterior siguen existiendo (se puede entrar por su dirección),
+ * pero no salen en el menú. Para volver a mostrarlas: NEXT_PUBLIC_MOSTRAR_HEREDADAS=1.
+ */
+export const MOSTRAR_HEREDADAS = process.env.NEXT_PUBLIC_MOSTRAR_HEREDADAS === "1";
+export const visibleEnMenu = (i: ItemNav) => !i.heredado || MOSTRAR_HEREDADAS;
 
 export interface GrupoNav {
   titulo?: string;
@@ -29,8 +38,8 @@ export interface SeccionNav {
 }
 
 export const SECCIONES: SeccionNav[] = [
-  { label: "Dashboard", item: { href: "/", label: "Dashboard", icon: LayoutDashboard, permiso: "ver_dashboard", exact: true } },
-  { label: "Inventario", item: { href: "/inventario", label: "Inventario", icon: Boxes, permiso: "ver_inventario" } },
+  { label: "Inicio", item: { href: "/", label: "Inicio", icon: LayoutDashboard, permiso: "ver_dashboard", exact: true } },
+  { label: "Inventario", item: { href: "/inventario", label: "Inventario", icon: Boxes, permiso: "ver_inventario", heredado: true } },
   {
     label: "Operaciones",
     grupos: [
@@ -55,9 +64,10 @@ export const SECCIONES: SeccionNav[] = [
       {
         titulo: "Registro rápido",
         items: [
-          { href: "/despachos", label: "Despachos a técnicos", icon: Truck, permiso: "ver_despachos" },
-          { href: "/pistolear", label: "Pistolear series", icon: ScanLine, permiso: "pistolear" },
-          { href: "/movimientos", label: "Historial (sistema anterior)", icon: TrendingDown, permiso: "ver_despachos" },
+          { href: "/despachos", label: "Despachos a técnicos", icon: Truck, permiso: "ver_despachos", heredado: true },
+          { href: "/pistolear", label: "Pistolear series", icon: ScanLine, permiso: "pistolear", heredado: true },
+          { href: "/dashboard", label: "Dashboard (sistema anterior)", icon: LayoutDashboard, permiso: "ver_dashboard", heredado: true },
+          { href: "/movimientos", label: "Historial (sistema anterior)", icon: TrendingDown, permiso: "ver_despachos", heredado: true },
         ],
       },
     ],
@@ -68,10 +78,10 @@ export const SECCIONES: SeccionNav[] = [
       {
         items: [
           { href: "/estructura", label: "Proyectos y almacenes", icon: Network, permiso: "gestionar_personal", desc: "Zonas, técnicos y stock por almacén" },
-          { href: "/catalogo", label: "Catálogo de productos", icon: Package, permiso: "ver_inventario" },
-          { href: "/equipos", label: "Equipos", icon: Cpu, permiso: "ver_equipos" },
-          { href: "/series", label: "Series", icon: Hash, permiso: "ver_equipos" },
-          { href: "/precios", label: "Precios", icon: Tags, permiso: "ver_inventario" },
+          { href: "/catalogo", label: "Catálogo de productos", icon: Package, permiso: "ver_inventario", heredado: true },
+          { href: "/equipos", label: "Equipos", icon: Cpu, permiso: "ver_equipos", heredado: true },
+          { href: "/series", label: "Series", icon: Hash, permiso: "ver_equipos", heredado: true },
+          { href: "/precios", label: "Precios", icon: Tags, permiso: "ver_inventario", heredado: true },
           { href: "/socios", label: "Socios", icon: Handshake, permiso: "ver_empresa", desc: "Clientes, proveedores y transportistas" },
         ],
       },
@@ -83,12 +93,12 @@ export const SECCIONES: SeccionNav[] = [
       {
         items: [
           { href: "/stock", label: "Stock", icon: Warehouse, permiso: "ver_inventario", desc: "Centros de distribución y cuadrillas" },
-          { href: "/reportes", label: "Reportes", icon: BarChart3, permiso: "ver_dashboard" },
-          { href: "/kpis", label: "KPIs", icon: Gauge, permiso: "ver_dashboard" },
-          { href: "/reporte-semanal", label: "Reporte semanal", icon: ClipboardList, permiso: "ver_dashboard" },
-          { href: "/alertas", label: "Alertas de stock", icon: Bell, permiso: "ver_notificaciones" },
-          { href: "/auditoria", label: "Auditoría", icon: ShieldCheck, permiso: "ver_config" },
-          { href: "/exportar", label: "Exportar datos", icon: FileText, permiso: "ver_inventario" },
+          { href: "/reportes", label: "Reportes", icon: BarChart3, permiso: "ver_dashboard", heredado: true },
+          { href: "/kpis", label: "KPIs", icon: Gauge, permiso: "ver_dashboard", heredado: true },
+          { href: "/reporte-semanal", label: "Reporte semanal", icon: ClipboardList, permiso: "ver_dashboard", heredado: true },
+          { href: "/alertas", label: "Alertas de stock", icon: Bell, permiso: "ver_notificaciones", heredado: true },
+          { href: "/auditoria", label: "Auditoría", icon: ShieldCheck, permiso: "ver_config", heredado: true },
+          { href: "/exportar", label: "Exportar datos", icon: FileText, permiso: "ver_inventario", heredado: true },
         ],
       },
     ],
@@ -100,17 +110,17 @@ export const SECCIONES: SeccionNav[] = [
         titulo: "Administración",
         items: [
           { href: "/usuarios", label: "Usuarios y roles", icon: UserCog, permiso: "gestionar_permisos" },
-          { href: "/empresa", label: "Empresa", icon: Building2, permiso: "ver_empresa" },
+          { href: "/empresa", label: "Empresa", icon: Building2, permiso: "ver_empresa", heredado: true },
           { href: "/config", label: "Configuración", icon: Settings, permiso: "ver_config" },
         ],
       },
       {
         titulo: "Herramientas",
         items: [
-          { href: "/horario", label: "Horario", icon: Calendar, permiso: "ver_horario" },
-          { href: "/bloc", label: "Bloc de notas", icon: StickyNote, permiso: "ver_bloc" },
+          { href: "/horario", label: "Horario", icon: Calendar, permiso: "ver_horario", heredado: true },
+          { href: "/bloc", label: "Bloc de notas", icon: StickyNote, permiso: "ver_bloc", heredado: true },
           { href: "/ia", label: "Alana (asistente IA)", icon: Sparkles, permiso: "usar_ia" },
-          { href: "/notificaciones", label: "Avisos", icon: Bell, permiso: "ver_notificaciones" },
+          { href: "/notificaciones", label: "Avisos", icon: Bell, permiso: "ver_notificaciones", heredado: true },
         ],
       },
     ],

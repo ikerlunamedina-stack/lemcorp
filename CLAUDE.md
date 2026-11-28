@@ -35,12 +35,14 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 - Portada pública `/inicio` y login: `src/app/inicio`, `src/components/lem/landing/*` (réplicas en código de las pantallas reales + vídeo tutorial animado, `tutoriales.tsx`), `src/components/lem/auth-shell.tsx`. La clase `.tema-local` (globals.css) permite zonas en oscuro dentro de una página clara.
 - IA "Alana": `src/app/api/ia/route.ts` + `src/lib/server/contexto-ia.ts` (contexto real de la base; sin clave de OpenRouter responde con reglas).
 - Pantallas heredadas (sistema anterior en un blob JSON) siguen existiendo; migración en `scripts/migrar-fase1.ts`.
+  Están marcadas con `heredado: true` en `src/lib/navegacion.ts` y no salen en el menú (tampoco la campana, el pie con datos antiguos ni los atajos del clic derecho). Se entra por su dirección; para volver a mostrarlas: `NEXT_PUBLIC_MOSTRAR_HEREDADAS=1`. El dashboard anterior está en `/dashboard`.
+- Inicio (`/`): `src/components/lem/panel-inicio.tsx` + `/api/v1/panel` (pendientes por documento y estado, SOT, almacenes, últimos documentos).
 
 ## Estado y pendientes (27/11/2026)
 Hecho y probado: transferencias con aprobación y reservas, stock tipo "Centros de Distribución", liquidaciones por SOT desde el celular, login con roles (incluido Técnico), portada con vídeo tutorial y login en dos paneles.
 
 Pendiente para salir al mercado:
-- Migrar u ocultar las pantallas heredadas.
+- Pantallas heredadas: ya ocultas del menú (28/11). Falta rehacer con datos nuevos las que hagan falta (catálogo de productos, reportes/kardex, series).
 - Maestros: productos propios / consignados e importación desde Excel.
 - Alta de empresas nuevas (onboarding).
 - Base de datos de producción separada y con copias de seguridad.
