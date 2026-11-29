@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE_SESION, rutaPermitidaTecnico } from "@/lib/auth-shared";
 import { loginDesactivado, usuarioDeTokenConCache } from "@/lib/server/auth";
 
-const PUBLICAS = new Set(["/inicio", "/login", "/api/auth/estado", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"]);
+const PUBLICAS = new Set(["/inicio", "/login", "/terminos", "/privacidad", "/api/auth/estado", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"]);
 const PERMITIDAS_CON_TEMPORAL = new Set(["/cambiar-password", "/api/auth/me", "/api/auth/password"]);
 
 export async function proxy(req: NextRequest) {

@@ -209,7 +209,7 @@ export default function InicioPage() {
             { titulo: "Producto", items: [["Stock por cuadrilla", "#cuadrillas"], ["Transferencias", "#producto"], ["Liquidaciones", "#liquidaciones"], ["Por qué LEMCORP", "#por-que"]] },
             { titulo: "Acceso", items: [["Iniciar sesión", "/login"], ["Vista del técnico", "/login"]] },
             { titulo: "Para quién", items: [["Contratas de telecomunicaciones", "#por-que"], ["Logística y almacén", "#producto"], ["Técnicos en campo", "#liquidaciones"]] },
-            { titulo: "LEMCORP", items: [["Inicio", "/inicio"]] },
+            { titulo: "LEMCORP", items: [["Inicio", "/inicio"], ["Términos y condiciones", "/terminos"], ["Política de privacidad", "/privacidad"]] },
           ].map((col) => (
             <div key={col.titulo}>
               <p className="mb-3 text-[#6b6860]">{col.titulo}</p>

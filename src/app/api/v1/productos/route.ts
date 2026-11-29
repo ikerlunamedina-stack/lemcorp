@@ -1,10 +1,12 @@
 // /api/v1/productos — catálogo de la empresa del usuario
-//  GET                                                                       (cualquier rol)
-//  POST { sku, nombre, udm?, categoria?, precio?, requiereSerie?, stockMin? } (ADMIN o SUPERVISOR)
+//  GET   [?conStock=1 → con stock total por producto]                        (cualquier rol)
+//  POST  { sku, nombre, udm?, categoria?, precio?, requiereSerie?, stockMin? } (ADMIN o SUPERVISOR)
+//  PATCH { id, nombre?, udm?, categoria?, precio?, requiereSerie?, stockMin?, activo? } (ADMIN o SUPERVISOR)
 import { z } from "zod";
 import { crearProducto, listarProductos, respuestaError } from "@/lib/server/inventario";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
+import { actualizarProducto, listarCatalogo } from "@/lib/server/productos";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +21,11 @@ const schema = z.object({
   stockMin: z.number().int().nonnegative().optional(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const u = await requerirUsuario();
-    return Response.json({ ok: true, productos: await listarProductos(u.empresaId) });
+    const conStock = new URL(req.url).searchParams.get("conStock") === "1";
+    return Response.json({ ok: true, productos: conStock ? await listarCatalogo(u.empresaId) : await listarProductos(u.empresaId) });
   } catch (e) {
     return respuestaError(e);
   }
@@ -33,6 +36,27 @@ export async function POST(req: Request) {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
     const creado = await crearProducto({ ...(await leerCuerpo(req, schema)), empresaId: u.empresaId });
     return Response.json({ ok: true, creado }, { status: 201 });
+  } catch (e) {
+    return respuestaError(e);
+  }
+}
+
+const patchSchema = z.object({
+  id: z.string().min(1),
+  nombre: z.string().min(1).max(200).optional(),
+  udm: z.string().max(20).nullable().optional(),
+  categoria: z.string().max(60).nullable().optional(),
+  precio: z.number().nonnegative().nullable().optional(),
+  requiereSerie: z.boolean().optional(),
+  stockMin: z.number().int().nonnegative().nullable().optional(),
+  activo: z.boolean().optional(),
+});
+
+export async function PATCH(req: Request) {
+  try {
+    const u = await requerirUsuario("ADMIN", "SUPERVISOR");
+    const { id, ...d } = await leerCuerpo(req, patchSchema);
+    return Response.json({ ok: true, producto: await actualizarProducto(u.empresaId, id, d) });
   } catch (e) {
     return respuestaError(e);
   }

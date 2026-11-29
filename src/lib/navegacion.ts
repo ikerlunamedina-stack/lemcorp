@@ -1,7 +1,7 @@
 // Estructura de navegación única: la usan la barra superior, el menú móvil y las migas de pan.
 import {
   ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Cpu,
-  FileText, Gauge, Handshake, Hash, LayoutDashboard, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
+  FileText, Gauge, Handshake, Hash, History, LayoutDashboard, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
   SlidersHorizontal, Smartphone, StickyNote, Tags, TrendingDown, Truck, Upload, UserCog, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Permiso } from "@/lib/types";
@@ -78,6 +78,7 @@ export const SECCIONES: SeccionNav[] = [
       {
         items: [
           { href: "/estructura", label: "Proyectos y almacenes", icon: Network, permiso: "gestionar_personal", desc: "Zonas, técnicos y stock por almacén" },
+          { href: "/productos", label: "Productos", icon: Package, permiso: "ver_inventario", desc: "Catálogo de materiales y equipos" },
           { href: "/catalogo", label: "Catálogo de productos", icon: Package, permiso: "ver_inventario", heredado: true },
           { href: "/equipos", label: "Equipos", icon: Cpu, permiso: "ver_equipos", heredado: true },
           { href: "/series", label: "Series", icon: Hash, permiso: "ver_equipos", heredado: true },
@@ -93,6 +94,7 @@ export const SECCIONES: SeccionNav[] = [
       {
         items: [
           { href: "/stock", label: "Stock", icon: Warehouse, permiso: "ver_inventario", desc: "Centros de distribución y cuadrillas" },
+          { href: "/kardex", label: "Kardex", icon: History, permiso: "ver_inventario", desc: "Entradas, salidas y saldo por producto" },
           { href: "/reportes", label: "Reportes", icon: BarChart3, permiso: "ver_dashboard", heredado: true },
           { href: "/kpis", label: "KPIs", icon: Gauge, permiso: "ver_dashboard", heredado: true },
           { href: "/reporte-semanal", label: "Reporte semanal", icon: ClipboardList, permiso: "ver_dashboard", heredado: true },

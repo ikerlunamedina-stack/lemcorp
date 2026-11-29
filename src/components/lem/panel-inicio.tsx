@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, ClipboardCheck, LayoutDashboard, Network, Plus, Smartphone, Upload, Warehouse,
+  ArrowRight, ClipboardCheck, History, LayoutDashboard, Network, Package, Plus, Smartphone, Upload, Warehouse,
 } from "lucide-react";
 import { KpiCard, PageBody, PageHeader, Panel, StatusPill } from "@/components/lem/corp";
 import { useAuth } from "@/components/lem/auth-provider";
@@ -145,6 +145,8 @@ export function PanelInicio() {
           {[
             { href: "/stock", label: "Stock por almacén", desc: "Centros de distribución y cuadrillas", icon: Warehouse, ver: true },
             { href: "/liquidaciones", label: "Liquidaciones", desc: "SOT por llenar, en aprobación y liquidadas", icon: ClipboardCheck, ver: true },
+            { href: "/productos", label: "Productos", desc: "Catálogo de materiales y equipos", icon: Package, ver: true },
+            { href: "/kardex", label: "Kardex", desc: "Entradas, salidas y saldo por producto", icon: History, ver: true },
             { href: "/liquidaciones/cargar", label: "Cargar SOT", desc: "Carga masiva desde Excel", icon: Upload, ver: logistica },
             { href: "/estructura", label: "Proyectos y almacenes", desc: "Zonas, técnicos y ubicaciones", icon: Network, ver: auth.usuario?.rol === "ADMIN" },
           ].filter((a) => a.ver).map((a) => (

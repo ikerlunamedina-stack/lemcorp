@@ -30,7 +30,8 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 
 ## Dónde está cada cosa
 - APIs nuevas: `src/app/api/v1/*` · lógica de servidor: `src/lib/server/*` · sesión: `src/app/api/auth/*`, `src/proxy.ts`.
-- Pantallas nuevas: `transferencias`, `recepciones`, `salidas`, `ajustes` (componente común `documento-operacion.tsx`), `stock` (Centros de Distribución y stock por almacén), `liquidaciones`, `tecnico`, `estructura`, `usuarios`, `socios`.
+- Pantallas nuevas: `transferencias`, `recepciones`, `salidas`, `ajustes` (componente común `documento-operacion.tsx`), `stock` (Centros de Distribución y stock por almacén), `liquidaciones`, `tecnico`, `estructura`, `usuarios`, `socios`, `productos` (catálogo + importación Excel por SKU, `src/lib/server/productos.ts`), `kardex` (`/api/v1/kardex`: saldo calculado hacia atrás desde el stock actual).
+- Páginas legales públicas: `/terminos` y `/privacidad` (plantilla `landing/pagina-legal.tsx`; textos genéricos, que los revise un abogado).
 - Componentes del sistema: `src/components/lem/corp.tsx` (DataTable, StatusPill, Field…), `navbar.tsx`, `combo.tsx`.
 - Portada pública `/inicio` y login: `src/app/inicio`, `src/components/lem/landing/*` (réplicas en código de las pantallas reales + vídeo tutorial animado, `tutoriales.tsx`), `src/components/lem/auth-shell.tsx`. La clase `.tema-local` (globals.css) permite zonas en oscuro dentro de una página clara.
 - IA "Alana": `src/app/api/ia/route.ts` + `src/lib/server/contexto-ia.ts` (contexto real de la base; sin clave de OpenRouter responde con reglas).
@@ -38,17 +39,16 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
   Están marcadas con `heredado: true` en `src/lib/navegacion.ts` y no salen en el menú (tampoco la campana, el pie con datos antiguos ni los atajos del clic derecho). Se entra por su dirección; para volver a mostrarlas: `NEXT_PUBLIC_MOSTRAR_HEREDADAS=1`. El dashboard anterior está en `/dashboard`.
 - Inicio (`/`): `src/components/lem/panel-inicio.tsx` + `/api/v1/panel` (pendientes por documento y estado, SOT, almacenes, últimos documentos).
 
-## Estado y pendientes (27/11/2026)
+## Estado y pendientes (29/11/2026)
 Hecho y probado: transferencias con aprobación y reservas, stock tipo "Centros de Distribución", liquidaciones por SOT desde el celular, login con roles (incluido Técnico), portada con vídeo tutorial y login en dos paneles.
 
 Pendiente para salir al mercado:
-- Pantallas heredadas: ya ocultas del menú (28/11). Falta rehacer con datos nuevos las que hagan falta (catálogo de productos, reportes/kardex, series).
-- Maestros: productos propios / consignados e importación desde Excel.
+- Pantallas heredadas: ya ocultas del menú (28/11). Catálogo y kardex ya rehechos (29/11). Falta: series/equipos y reportes con datos nuevos.
+- Productos propios / consignados: necesita un campo nuevo en `Producto` (cambio de esquema en Neon: hacerlo desde la laptop con `prisma migrate diff` + `db execute`).
 - Alta de empresas nuevas (onboarding).
 - Base de datos de producción separada y con copias de seguridad.
-- Páginas legales.
 - Foto del acta en la liquidación.
-- Reportes y kardex.
+- Más reportes (consumo por técnico, por SOT, valorizado).
 - Botón de contacto o demo en la portada (falta el canal de contacto).
 - `OPENROUTER_API_KEY` en Vercel para que Alana use un modelo de verdad.
 - Antes de producción: borrar o desactivar los usuarios demo o cambiarles la contraseña.

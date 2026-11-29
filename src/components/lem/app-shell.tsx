@@ -42,6 +42,9 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
   // Bloquear click derecho nativo del navegador y mostrar menú propio
   useEffect(() => {
     const handleContextMenu = (e: MouseEvent) => {
+      // En campos de texto se deja el menú normal del navegador (copiar, pegar, corrector…)
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable='true']")) return;
       e.preventDefault();
       e.stopPropagation();
       setCtxMenu({ x: e.clientX, y: e.clientY, visible: true });
@@ -66,29 +69,6 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
       document.removeEventListener("keydown", handleKey);
     };
   }, [ctxMenu.visible]);
-
-  // Bloquear F12, Ctrl+Shift+I, Ctrl+U (inspeccionar / ver código)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // F12
-      if (e.key === "F12") {
-        e.preventDefault();
-        return false;
-      }
-      // Ctrl+Shift+I o Ctrl+Shift+J o Ctrl+Shift+C (DevTools)
-      if (e.ctrlKey && e.shiftKey && (e.key === "I" || e.key === "i" || e.key === "J" || e.key === "j" || e.key === "C" || e.key === "c")) {
-        e.preventDefault();
-        return false;
-      }
-      // Ctrl+U (ver código fuente)
-      if (e.ctrlKey && (e.key === "U" || e.key === "u")) {
-        e.preventDefault();
-        return false;
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
 
   const copySelection = useCallback(async () => {
     const selection = window.getSelection()?.toString() || "";
