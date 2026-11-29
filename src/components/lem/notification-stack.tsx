@@ -38,8 +38,6 @@ interface FullScreenNotif {
   alarma?: DatosAlarma;
 }
 
-const POSPONER_MS = 5 * 60_000;
-
 /** ¿La persona está fuera de Pirwa (otra pestaña, otro programa o navegador minimizado)? */
 const fueraDePirwa = () => document.visibilityState !== "visible" || !document.hasFocus();
 
@@ -88,18 +86,6 @@ export function NotificationStack() {
   const cerrarFull = useCallback(() => {
     detenerAlarma();
     if (fullNotif) void cerrarAvisoSistema(fullNotif.internalKey);
-    setFullNotif(null);
-  }, [fullNotif]);
-
-  // Posponer 5 min: se calla y vuelve a sonar después (lo revisa el mismo reloj de 5 s del horario)
-  const pospuestas = useRef<{ n: FullScreenNotif; cuando: number }[]>([]);
-  const posponer = useCallback(() => {
-    detenerAlarma();
-    const n = fullNotif;
-    if (n?.alarma) {
-      void cerrarAvisoSistema(n.internalKey);
-      pospuestas.current.push({ n: { ...n, sinSonido: false, alarma: { ...n.alarma, pospuesta: true, sinSonido: false } }, cuando: Date.now() + POSPONER_MS });
-    }
     setFullNotif(null);
   }, [fullNotif]);
 
@@ -184,12 +170,6 @@ export function NotificationStack() {
       if (running) return; // evitar checks superpuestos
       running = true;
       try {
-        const vencidas = pospuestas.current.filter((x) => x.cuando <= Date.now());
-        if (vencidas.length) {
-          pospuestas.current = pospuestas.current.filter((x) => x.cuando > Date.now());
-          await avisar(vencidas[0].n);
-        }
-
         const matches = checkHorario();
         if (matches.length === 0) return;
         const fechaISO = fechaLocalISO();
@@ -347,8 +327,6 @@ export function NotificationStack() {
           key={fullNotif.internalKey}
           datos={fullNotif.alarma}
           onDetener={cerrarFull}
-          onPosponer={posponer}
-          onVer={verFull}
           onActivarSonido={activarSonido}
         />
       )}
