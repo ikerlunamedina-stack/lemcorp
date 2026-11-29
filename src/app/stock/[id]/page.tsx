@@ -5,6 +5,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Download, PackagePlus, Search } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
+import { useAuth } from "@/components/lem/auth-provider";
 import { DataTable, PageBody, StatusPill, type Columna } from "@/components/lem/corp";
 import { DialogoReservas, type FilaConReserva } from "@/components/lem/dialogo-reservas";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,9 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
 
   const obraDe = useMemo(() => new Map(almacenes.map((a) => [a.id, a.obra.nombre])), [almacenes]);
   const esContrata = !!almacen?.esContrata;
+  const { usuario } = useAuth();
+  // El técnico pide su propio material (queda registrado que lo pidió él); el resto arma la transferencia
+  const esTecnico = usuario?.rol === "TECNICO" && usuario.almacenId === id;
   const detallada = porSerie || porObra;
 
   // Filas visibles: resumen, o una fila por serie en los productos que se rastrean por serie
@@ -148,7 +152,11 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {esContrata && (
+            {esTecnico ? (
+              <Button asChild size="sm">
+                <Link href="/tecnico?pedir=1"><PackagePlus className="h-4 w-4" /> Pedir reabastecimiento</Link>
+              </Button>
+            ) : esContrata && (
               <Button asChild size="sm">
                 <Link href={`/transferencias/nuevo?tipo=CONSIGNACION_ENTREGADA&destino=${id}${almacen?.padreId ? `&origen=${almacen.padreId}` : ""}`}>
                   <PackagePlus className="h-4 w-4" /> Pedir reabastecimiento

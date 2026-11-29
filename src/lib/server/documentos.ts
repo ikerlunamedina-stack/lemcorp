@@ -11,6 +11,7 @@ import {
   siguienteReferencia, type ItemMovimientoInput,
 } from "@/lib/server/inventario";
 import { exigirDisponible } from "@/lib/server/reservas";
+import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
 
 /** Qué tipos de operación admite cada clase de documento. */
 export const OPERACIONES_POR_TIPO: Record<TipoMovimiento, TipoOperacion[]> = {
@@ -155,9 +156,20 @@ async function exigirDocumento(id: string, empresaId: string, tipo?: TipoMovimie
   return d;
 }
 
+/**
+ * Consignación entregada a un técnico con usuario activo: solo ese técnico la confirma (valida) al recibirla.
+ * Así el almacén no puede cargarle material a su stock sin su confirmación. Devuelve el técnico o null.
+ */
+export async function tecnicoQueConfirma(d: { tipoOperacion: string | null; almacenDestinoId: string | null }) {
+  if (d.tipoOperacion !== "CONSIGNACION_ENTREGADA" || !d.almacenDestinoId) return null;
+  return db.usuario.findFirst({ where: { almacenId: d.almacenDestinoId, rol: "TECNICO", activo: true }, select: { id: true, nombre: true } });
+}
+
 export async function obtenerDocumento(id: string, empresaId: string, tipo?: TipoMovimiento) {
   await exigirDocumento(id, empresaId, tipo);
-  return db.movimiento.findUniqueOrThrow({ where: { id }, include: INCLUDE_DETALLE });
+  const doc = await db.movimiento.findUniqueOrThrow({ where: { id }, include: INCLUDE_DETALLE });
+  const t = await tecnicoQueConfirma(doc);
+  return { ...doc, confirmaTecnico: t?.nombre ?? null };
 }
 
 /** Solo se edita en borrador. Reemplaza cabecera y líneas. La clase de documento no cambia. */
@@ -204,12 +216,15 @@ const PASO_PREVIO: Partial<Record<AccionDocumento, string>> = {
 };
 
 /** Requisitos que solo se exigen al validar (como en la referencia: "Falta guía de remisión"). */
-function requisitosValidacion(d: { tipo: TipoMovimiento; documento: string | null; motivoAjuste: MotivoAjuste | null }) {
-  if ((d.tipo === "ENTRADA" || d.tipo === "TRANSFERENCIA") && !d.documento) throw new ErrorNegocio("Falta la guía de remisión. Complétala antes de validar.");
+function requisitosValidacion(d: { tipo: TipoMovimiento; documento: string | null; motivoAjuste: MotivoAjuste | null }, confirmadoPorTecnico: boolean) {
+  // Entrega en mano al técnico que la confirma desde su celular: su confirmación reemplaza a la guía
+  if ((d.tipo === "ENTRADA" || d.tipo === "TRANSFERENCIA") && !d.documento && !confirmadoPorTecnico) throw new ErrorNegocio("Falta la guía de remisión. Complétala antes de validar.");
   if (d.tipo === "AJUSTE" && !d.motivoAjuste) throw new ErrorNegocio("Indica el motivo del ajuste antes de validar.");
 }
 
-export async function accionDocumento(id: string, empresaId: string, accion: AccionDocumento, tipo?: TipoMovimiento) {
+export async function accionDocumento(
+  id: string, empresaId: string, accion: AccionDocumento, tipo?: TipoMovimiento, opciones: { confirmadoPorTecnico?: boolean } = {},
+) {
   const doc = await exigirDocumento(id, empresaId, tipo);
   const t = TRANSICIONES[accion];
   if (!t.desde.includes(doc.estado)) {
@@ -232,12 +247,18 @@ export async function accionDocumento(id: string, empresaId: string, accion: Acc
         })), id);
       }
     }
+    if (accion === "aprobar" && esPedidoTecnico(doc)) {
+      // Despachar un pedido del técnico: los equipos con serie deben llevar sus series antes de salir
+      const items = await db.movimientoItem.findMany({ where: { movimientoId: id }, include: { producto: { select: { nombre: true, requiereSerie: true } } } });
+      const sinSerie = items.find((i) => i.producto.requiereSerie && i.series.length !== i.cantidad);
+      if (sinSerie) throw new ErrorNegocio(`Faltan las series de «${sinSerie.producto.nombre}». Regrésalo a borrador, escanea las series y vuelve a enviarlo.`);
+    }
     const r = await db.movimiento.updateMany({ where: { id, estado: { in: t.desde } }, data: { estado: t.hacia } });
     if (r.count === 0) throw new ErrorNegocio("El documento cambió de estado; recarga la página", 409);
     return obtenerDocumento(id, empresaId);
   }
 
-  requisitosValidacion(doc);
+  requisitosValidacion(doc, !!opciones.confirmadoPorTecnico);
   // Validar: marcar HECHO (bloqueo optimista) y mover el stock en la MISMA transacción.
   // Si el stock falla, se revierte todo y el documento sigue en su estado anterior.
   await db.$transaction(

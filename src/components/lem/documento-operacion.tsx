@@ -26,6 +26,7 @@ import {
   type ClaseDoc, type EstadoDoc, type MotivoAjusteDoc, type TipoOperacionDoc,
 } from "@/lib/documentos-meta";
 import { normalizarNombre } from "@/lib/normalizar";
+import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
 import { cn } from "@/lib/utils";
 
 // ─────────── Tipos ───────────
@@ -53,6 +54,8 @@ interface DocServidor {
   socioId: string | null; numeroPedido: string | null; transportistaId: string | null; placa: string | null; conductor: string | null;
   fechaTraslado: string | null; documento: string | null; instrucciones: string | null; observacion: string | null; usuario: string | null;
   createdAt: string; validadoEn: string | null;
+  /** Técnico que confirma la recepción desde su celular (consignación a un técnico con usuario): solo él valida */
+  confirmaTecnico?: string | null;
   obra: { id: string; nombre: string };
   ordenTrabajo?: { id: string; numero: string } | null;
   ordenTrabajoRetiro?: { id: string; numero: string } | null;
@@ -412,7 +415,10 @@ export function DocumentoOperacion({ clase, id, inicial }: {
   const transportistas = socios.filter((s) => s.categoria === "TRANSPORTISTA" && (s.activo || s.id === transportistaId));
   const transportista = socios.find((s) => s.id === transportistaId);
   const conTransporte = clase !== "ajustes";
-  const puedeAprobar = usuario?.rol === "ADMIN" || usuario?.rol === "SUPERVISOR";
+  // Pedido hecho por el técnico desde su celular: el almacenero de origen lo despacha (aprueba) y el técnico confirma al recibir
+  const pedidoTecnico = esPedidoTecnico(doc);
+  const confirmaTecnico = doc?.confirmaTecnico ?? null;
+  const puedeAprobar = usuario?.rol === "ADMIN" || usuario?.rol === "SUPERVISOR" || (pedidoTecnico && usuario?.rol === "ALMACENERO");
 
   // Campos de almacén/ubicación reutilizables
   const campoAlmacen = (lado: "origen" | "destino", etiqueta: string) => {
@@ -550,10 +556,10 @@ export function DocumentoOperacion({ clase, id, inicial }: {
           )}
           {puedeOperar && puedeAprobar && estado === "EN_REVISION" && (
             <Button size="sm" disabled={!!trabajando} onClick={() => onAccion("aprobar")}>
-              {trabajando === "aprobar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Aprobar
+              {trabajando === "aprobar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {pedidoTecnico ? "Despachar" : "Aprobar"}
             </Button>
           )}
-          {puedeOperar && estado === "LISTO" && (
+          {puedeOperar && estado === "LISTO" && !confirmaTecnico && (
             <Button size="sm" disabled={!!trabajando || faltaParaValidar.length > 0} title={faltaParaValidar[0]} onClick={() => setConfirmarValidar(true)}>
               {trabajando === "validar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />} Validar
             </Button>
@@ -576,10 +582,18 @@ export function DocumentoOperacion({ clase, id, inicial }: {
       {estado === "CANCELADO" && <div className="mb-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12.5px]">Documento cancelado. No movió stock.</div>}
       {estado === "EN_REVISION" && (
         <div className="mb-3 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-[12.5px]">
-          En revisión: solo lectura. {puedeAprobar ? "Revísalo y pulsa Aprobar, o regrésalo a borrador para corregirlo." : "Un supervisor o administrador debe aprobarlo."}
+          {pedidoTecnico
+            ? <>Pedido de <b>{doc?.usuario ?? "el técnico"}</b> desde su celular. Prepara el material{doc?.items.some((i) => prodPorId.get(i.productoId)?.requiereSerie) ? " (los equipos con serie: regrésalo a borrador y escanea las series)" : ""} y pulsa <b>Despachar</b> al entregarlo.</>
+            : <>En revisión: solo lectura. {puedeAprobar ? "Revísalo y pulsa Aprobar, o regrésalo a borrador para corregirlo." : "Un supervisor o administrador debe aprobarlo."}</>}
         </div>
       )}
-      {estado === "LISTO" && <div className="mb-3 rounded-md border border-info/30 bg-info/10 px-3 py-2 text-[12.5px]">Aprobado. Al pulsar Validar se moverá el stock.</div>}
+      {estado === "LISTO" && (
+        <div className="mb-3 rounded-md border border-info/30 bg-info/10 px-3 py-2 text-[12.5px]">
+          {confirmaTecnico
+            ? <>{pedidoTecnico ? "Despachado" : "Aprobado"}. <b>{confirmaTecnico}</b> debe confirmar desde su celular que lo recibió; recién ahí se mueve el stock. Nadie más puede validarlo.</>
+            : "Aprobado. Al pulsar Validar se moverá el stock."}
+        </div>
+      )}
 
       {/* ── Cabecera ── */}
       <section className="mb-3 rounded-lg border border-border bg-card p-4">

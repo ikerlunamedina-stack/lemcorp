@@ -2,12 +2,15 @@
 //  GET                       → detalle (cualquier rol)
 //  PUT  { ...documento }     → edita (solo en BORRADOR)
 //  PATCH { documento }      → completa la guía de remisión (hasta validar)
-//  POST { accion }           → revision | aprobar | borrador | validar | cancelar   (aprobar: ADMIN o SUPERVISOR)
+//  POST { accion }           → revision | aprobar | borrador | validar | cancelar
+//     aprobar: ADMIN o SUPERVISOR (o el almacenero de origen si es un pedido del técnico: "despachar")
+//     validar: si el destino es un técnico con usuario, solo él confirma desde su celular (/api/v1/reabastecimiento)
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { accionDocumento, actualizarDocumento, actualizarGuia, obtenerDocumento } from "@/lib/server/documentos";
 import { ErrorNegocio, respuestaError } from "@/lib/server/inventario";
+import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
 import { documentoSchema, exigirPermisoDocumento, fechaONull } from "../esquema";
 
 export const runtime = "nodejs";
@@ -47,7 +50,12 @@ export async function POST(req: Request, { params }: Ctx) {
     const { accion } = await leerCuerpo(req, z.object({ accion: z.enum(["revision", "aprobar", "borrador", "validar", "cancelar"]) }));
     const actual = await obtenerDocumento(id, u.empresaId);
     exigirPermisoDocumento(u, actual.tipo, actual);
-    if (accion === "aprobar" && u.rol !== "ADMIN" && u.rol !== "SUPERVISOR") throw new ErrorNegocio("Solo un supervisor o administrador puede aprobar", 403);
+    if (accion === "aprobar" && u.rol !== "ADMIN" && u.rol !== "SUPERVISOR" && !(u.rol === "ALMACENERO" && esPedidoTecnico(actual))) {
+      throw new ErrorNegocio("Solo un supervisor o administrador puede aprobar", 403);
+    }
+    if (accion === "validar" && actual.confirmaTecnico) {
+      throw new ErrorNegocio(`Este material lo confirma ${actual.confirmaTecnico} desde su celular cuando lo recibe. Así nadie le carga material sin su confirmación.`, 403);
+    }
     return Response.json({ ok: true, documento: await accionDocumento(id, u.empresaId, accion) });
   } catch (e) {
     return respuestaError(e);
