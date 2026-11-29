@@ -153,7 +153,8 @@ function Marco({ children, isChat = false }: AppShellProps) {
     const pageNames: Record<string, string> = {
       "/": "Dashboard",
       "/inventario": "Inventario",
-      "/equipos": "Equipos",
+      "/equipos": "Equipos y series",
+      "/equipos-anterior": "Equipos (sistema anterior)",
       "/series": "Series",
       "/despachos": "Despachos",
       "/pistolear": "Pistolear",

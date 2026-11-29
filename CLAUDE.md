@@ -32,6 +32,7 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 ## Dónde está cada cosa
 - APIs nuevas: `src/app/api/v1/*` · lógica de servidor: `src/lib/server/*` · sesión: `src/app/api/auth/*`, `src/proxy.ts`.
 - Pantallas nuevas: `transferencias`, `recepciones`, `salidas`, `ajustes` (componente común `documento-operacion.tsx`), `stock` (Centros de Distribución y stock por almacén), `liquidaciones`, `tecnico`, `estructura`, `usuarios`, `socios`, `productos` (catálogo + importación Excel por SKU, `src/lib/server/productos.ts`), `kardex` (`/api/v1/kardex`: saldo calculado hacia atrás desde el stock actual).
+- **Equipos y series** (`/equipos`; la pantalla antigua quedó en `/equipos-anterior`): lista de equipos con serie (routers, ONT, decos, antenas) con búsqueda por serie/MAC, filtros por estado, almacén y producto, y panel con el **historial de la serie** armado de `MovimientoItem.series` (recibido, entregado al técnico, instalado/retirado en SOT, devuelto, ajustes) + SOT sin liquidar donde aparece. Solo lectura. Código: `src/lib/server/equipos.ts`, `/api/v1/equipos/lista`, `/api/v1/equipos/[id]` (la ruta `/api/v1/equipos` sigue siendo la que usan los documentos para elegir series).
 - Páginas legales públicas: `/terminos` y `/privacidad` (plantilla `landing/pagina-legal.tsx`; textos genéricos, que los revise un abogado).
 - Componentes del sistema: `src/components/lem/corp.tsx` (DataTable, StatusPill, Field…), `navbar.tsx`, `combo.tsx`.
 - Fluidez (29/11): el marco (barra, Alana, menú del clic derecho) es `MarcoApp` en el layout raíz y no se vuelve a montar; las páginas siguen usando `<AppShell>`, que dentro del marco solo pinta su contenido (rutas sin marco: `sinMarco()` en `app-shell.tsx`). Sin pantalla de logo al entrar. `src/app/loading.tsx` = esqueleto bajo el menú.
@@ -48,7 +49,8 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 Hecho y probado: transferencias con aprobación y reservas, stock tipo "Centros de Distribución", liquidaciones por SOT desde el celular, login con roles (incluido Técnico), portada con vídeo tutorial y login en dos paneles.
 
 Pendiente para salir al mercado:
-- Pantallas heredadas: ya ocultas del menú (28/11). Catálogo y kardex ya rehechos (29/11). Falta: series/equipos y reportes con datos nuevos.
+- Pantallas heredadas: ya ocultas del menú (28/11). Catálogo, kardex y equipos/series ya rehechos (29/11). Falta: reportes con datos nuevos.
+- Telecom (siguiente, en este orden): cuadre de material por técnico (entregado vs liquidado vs en su poder), equipos retirados y devolución al operador, carga de series con MAC desde el Excel del operador, propios/consignados, herramientas y EPP por técnico.
 - Productos propios / consignados: necesita un campo nuevo en `Producto` (cambio de esquema en Neon: hacerlo desde la laptop con `prisma migrate diff` + `db execute`).
 - Alta de empresas nuevas (onboarding).
 - Base de datos de producción separada y con copias de seguridad.
