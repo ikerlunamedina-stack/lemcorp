@@ -100,7 +100,7 @@ export function Navbar() {
   return (
     <>
       <header
-        className="sticky top-0 z-50 select-none border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+        className="sticky top-0 z-50 select-none border-b border-border bg-sidebar/95 backdrop-blur supports-[backdrop-filter]:bg-sidebar/85"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
         <div className="flex h-12 items-center gap-2 px-3 lg:px-5">
