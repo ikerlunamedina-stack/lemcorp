@@ -3,7 +3,7 @@
 // empresa activa, avisos y menú de usuario. Menú lateral en móvil.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Bell, Building2, ChevronDown, ChevronRight, CircleUser, KeyRound, LogOut, Menu, Monitor, Moon, Package, Smartphone, Sun, SunMoon, X,
 } from "lucide-react";
@@ -36,6 +36,15 @@ const itemMenuCls =
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  // Precarga: al pasar el mouse (o enfocar) por un enlace, la pantalla se descarga antes del clic
+  const precargar = (href: string) => { try { router.prefetch(href); } catch { /* sin precarga */ } };
+  // El menú ya no se vuelve a montar al cambiar de pantalla: al elegir una opción se cierra a mano
+  const [cerrado, setCerrado] = useState<string | null>(null);
+  const elegir = (seccion: string) => {
+    setCerrado(seccion);
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
   const products = useStore((s) => s.products);
   const settings = useStore((s) => s.settings);
   const setSetting = useStore((s) => s.setSetting);
@@ -108,6 +117,8 @@ export function Navbar() {
                   <Link
                     key={s.label}
                     href={s.item.href}
+                    onMouseEnter={() => precargar(s.item!.href)}
+                    onFocus={() => precargar(s.item!.href)}
                     aria-current={activo ? "page" : undefined}
                     className={cn(
                       "flex h-8 items-center rounded-md px-2.5 text-[13px] font-medium transition-colors",
@@ -120,7 +131,13 @@ export function Navbar() {
               }
               const activo = itemsDeSeccion(s).some((i) => estaActivo(i, pathname));
               return (
-                <div key={s.label} className="group relative">
+                <div
+                  key={s.label}
+                  className="group relative"
+                  // Al acercarse a la sección se precargan todas sus pantallas
+                  onMouseEnter={() => { itemsDeSeccion(s).forEach((i) => precargar(i.href)); }}
+                  onMouseLeave={() => { if (cerrado === s.label) setCerrado(null); }}
+                >
                   <button
                     type="button"
                     aria-haspopup="menu"
@@ -134,8 +151,9 @@ export function Navbar() {
                     <ChevronDown className="h-3.5 w-3.5 opacity-60 transition-transform duration-200 group-hover:rotate-180" />
                   </button>
                   <div
+                    style={cerrado === s.label ? { visibility: "hidden", opacity: 0 } : undefined}
                     className={cn(
-                      "invisible absolute left-0 top-full z-50 pt-1.5 opacity-0 transition-[opacity,transform] duration-150",
+                      "invisible absolute left-0 top-full z-50 pt-1.5 opacity-0 transition-[opacity,transform,visibility] duration-150",
                       "translate-y-1 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100",
                       "group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100",
                     )}
@@ -147,7 +165,7 @@ export function Navbar() {
                             <p className="px-2 pb-1 pt-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">{g.titulo}</p>
                           )}
                           {g.items.map((i) => (
-                            <ItemDesplegable key={i.href} item={i} activo={ubicar(pathname).item?.href === i.href} />
+                            <ItemDesplegable key={i.href} item={i} activo={ubicar(pathname).item?.href === i.href} onElegir={() => elegir(s.label)} />
                           ))}
                         </div>
                       ))}
@@ -283,6 +301,7 @@ export function Navbar() {
                       <Link
                         key={i.href}
                         href={i.href}
+                        onTouchStart={() => precargar(i.href)}
                         onClick={() => setDrawerOpen(false)}
                         className={cn(
                           "flex items-center gap-3 rounded-md px-2.5 py-2 text-[14px] font-medium transition-colors",
@@ -324,10 +343,11 @@ export function Navbar() {
   );
 }
 
-function ItemDesplegable({ item, activo }: { item: ItemNav; activo: boolean }) {
+function ItemDesplegable({ item, activo, onElegir }: { item: ItemNav; activo: boolean; onElegir: () => void }) {
   return (
     <Link
       href={item.href}
+      onClick={onElegir}
       role="menuitem"
       aria-current={activo ? "page" : undefined}
       className={cn(

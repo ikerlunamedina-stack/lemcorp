@@ -1,7 +1,6 @@
 "use client";
 // Página de inicio del sistema: qué hay pendiente (documentos y SOT), accesos rápidos y últimos documentos.
 // Solo usa datos del sistema nuevo (/api/v1/panel).
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight, ClipboardCheck, History, LayoutDashboard, Network, Package, Plus, Smartphone, Upload, Warehouse,
@@ -14,6 +13,8 @@ import {
   type ClaseDoc, type EstadoDoc, type TipoMov, type TipoOperacionDoc,
 } from "@/lib/documentos-meta";
 import { cn } from "@/lib/utils";
+import { useDatos } from "@/lib/hooks/use-datos";
+import { Esqueleto, EsqueletoFilas } from "@/components/lem/esqueleto";
 
 interface DatosPanel {
   documentos: { tipo: TipoMov; estado: EstadoDoc; cantidad: number }[];
@@ -35,25 +36,18 @@ function saludo() {
 
 export function PanelInicio() {
   const auth = useAuth();
-  const [datos, setDatos] = useState<DatosPanel | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { datos, error } = useDatos<DatosPanel & { ok: boolean; error?: string }>("/api/v1/panel");
   const logistica = esLogistica(auth.usuario?.rol);
   const puedeCrear = auth.usuario?.rol !== "CONSULTA";
 
-  useEffect(() => {
-    fetch("/api/v1/panel", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j) => { if (!j.ok) throw new Error(j.error); setDatos(j); })
-      .catch((e) => setError(String(e?.message ?? e)));
-  }, []);
 
   const contar = (tipo: TipoMov, estado: EstadoDoc) =>
     datos?.documentos.find((d) => d.tipo === tipo && d.estado === estado)?.cantidad ?? 0;
   const totalEstado = (estado: EstadoDoc) =>
     (datos?.documentos ?? []).filter((d) => d.estado === estado).reduce((s, d) => s + d.cantidad, 0);
   const cargando = !datos && !error;
-  // Sin datos (cargando o con error) se muestra una raya, nunca un 0 engañoso
-  const num = (n: number) => (!datos ? "—" : n.toLocaleString("es-PE"));
+  // Cargando: bloque gris del tamaño del número. Con error: una raya, nunca un 0 engañoso
+  const num = (n: number) => (datos ? n.toLocaleString("es-PE") : cargando ? <Esqueleto className="inline-block h-[0.9em] w-10 align-middle" /> : "—");
 
   const nombre = auth.usuario?.nombre?.split(/\s+/)[0] ?? "";
 
@@ -124,7 +118,7 @@ export function PanelInicio() {
                       const n = contar(cfg.tipo, e);
                       return (
                         <StatusPill key={e} tone={n > 0 ? ESTADO_DOC[e].tone : "neutral"} className={cn(n === 0 && "opacity-50")}>
-                          {ESTADO_DOC[e].label}: {!datos ? "—" : n}
+                          {ESTADO_DOC[e].label}: {datos ? n : cargando ? <Esqueleto className="ml-0.5 inline-block h-2.5 w-3 align-middle" /> : "—"}
                         </StatusPill>
                       );
                     })}
@@ -164,8 +158,10 @@ export function PanelInicio() {
 
       {/* Últimos documentos */}
       <Panel title="Últimos documentos" className="mt-4" flush>
-        {!datos ? (
-          <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">{cargando ? "Cargando…" : "—"}</p>
+        {cargando ? (
+          <table className="w-full"><tbody><EsqueletoFilas columnas={5} filas={6} /></tbody></table>
+        ) : !datos ? (
+          <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">—</p>
         ) : !datos.recientes.length ? (
           <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">Todavía no hay documentos. Empieza con una recepción del material que te llega.</p>
         ) : (
@@ -182,7 +178,7 @@ export function PanelInicio() {
               </thead>
               <tbody>
                 {datos.recientes.map((d) => (
-                  <tr key={d.id} className="border-b border-border last:border-0 hover:bg-accent/40">
+                  <tr key={d.id} className="anim-aparecer border-b border-border last:border-0 hover:bg-accent/40">
                     <td className="px-4 py-2">
                       <Link href={`/${CLASE_DE_TIPO[d.tipo]}/${d.id}`} className="font-mono font-semibold text-primary hover:underline">{d.referencia}</Link>
                     </td>

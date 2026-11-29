@@ -3,6 +3,7 @@
 // cabecera según la clase + panel "Añadir productos" + tabla "Productos a mover" con ubicación por línea.
 // Flujo: elegir proyecto → almacenes de ese proyecto → Guardar (borrador) → añadir materiales del almacén de origen
 //        → Enviar a revisión (solo lectura) → Aprobar → Validar (mueve el stock) · Cancelado.
+import { EsqueletoPagina } from "@/components/lem/esqueleto";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -77,6 +78,14 @@ const MENSAJE_ACCION: Record<Accion, string> = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════
+type ListasDoc = {
+  estructura: { empresas: { obras: { id: string; nombre: string; activo: boolean; almacenes: Omit<AlmacenOpt, "obraId" | "obraNombre">[] }[] }[] };
+  productos: Producto[];
+  socios: Socio[];
+};
+/** Memoria de la pestaña: listas de la última carga y documentos recién guardados (se usan una vez). */
+const MEMORIA: { listas?: ListasDoc; docs: Map<string, DocServidor> } = { docs: new Map() };
+
 export function DocumentoOperacion({ clase, id, inicial }: {
   clase: ClaseDoc;
   id?: string;
@@ -134,28 +143,47 @@ export function DocumentoOperacion({ clase, id, inicial }: {
   const editable = puedeOperar && estado === "BORRADOR";
 
   // ── Carga inicial ──
+  // Con listas ya recordadas en esta pestaña (y, si es un documento, recién guardado aquí mismo)
+  // la pantalla se pinta al instante; las listas frescas llegan por detrás y la reemplazan.
   useEffect(() => {
     let vivo = true;
+    const docMemo = id ? MEMORIA.docs.get(id) : undefined;
+    if (id) MEMORIA.docs.delete(id);
+    let iniciado = false;
+    const aplicarListas = (l: ListasDoc) => {
+      const obras = l.estructura.empresas[0]?.obras ?? [];
+      setProyectos(obras.map((o) => ({ id: o.id, nombre: o.nombre, activo: o.activo })));
+      setAlmacenes(obras.flatMap((o) => o.almacenes.map((a) => ({ ...a, activo: a.activo && o.activo, obraId: o.id, obraNombre: o.nombre }))));
+      setProductos(l.productos);
+      setSocios(l.socios);
+      return obras;
+    };
+    const iniciar = (obras: ListasDoc["estructura"]["empresas"][number]["obras"], d: DocServidor | null) => {
+      iniciado = true;
+      // Un solo proyecto activo: queda elegido
+      const activos = obras.filter((o) => o.activo);
+      if (!d && activos.length === 1) setProyectoId(activos[0].id);
+      const pre = obras.find((o) => o.almacenes.some((a) => a.id === (inicial?.destinoId || inicial?.origenId)));
+      if (!d && pre) setProyectoId(pre.id);
+      if (d) cargarDoc(d);
+    };
+    if (MEMORIA.listas && (!id || docMemo)) {
+      iniciar(aplicarListas(MEMORIA.listas), docMemo ?? null);
+      setCargando(false);
+    }
     (async () => {
       try {
         const [e, p, s, d] = await Promise.all([
-          api<{ empresas: { obras: { id: string; nombre: string; activo: boolean; almacenes: Omit<AlmacenOpt, "obraId" | "obraNombre">[] }[] }[] }>("/api/v1/estructura"),
+          api<ListasDoc["estructura"]>("/api/v1/estructura"),
           api<{ productos: Producto[] }>("/api/v1/productos"),
           api<{ socios: Socio[] }>("/api/v1/socios"),
-          id ? api<{ documento: DocServidor }>(`/api/v1/documentos/${id}`) : Promise.resolve(null),
+          id && !docMemo ? api<{ documento: DocServidor }>(`/api/v1/documentos/${id}`) : Promise.resolve(null),
         ]);
+        const listas: ListasDoc = { estructura: e, productos: p.productos, socios: s.socios };
+        MEMORIA.listas = listas;
         if (!vivo) return;
-        const obras = e.empresas[0]?.obras ?? [];
-        setProyectos(obras.map((o) => ({ id: o.id, nombre: o.nombre, activo: o.activo })));
-        setAlmacenes(obras.flatMap((o) => o.almacenes.map((a) => ({ ...a, activo: a.activo && o.activo, obraId: o.id, obraNombre: o.nombre }))));
-        // Un solo proyecto activo: queda elegido
-        const activos = obras.filter((o) => o.activo);
-        if (!d && activos.length === 1) setProyectoId(activos[0].id);
-        const pre = obras.find((o) => o.almacenes.some((a) => a.id === (inicial?.destinoId || inicial?.origenId)));
-        if (!d && pre) setProyectoId(pre.id);
-        setProductos(p.productos);
-        setSocios(s.socios);
-        if (d) cargarDoc(d.documento);
+        const obras = aplicarListas(listas);
+        if (!iniciado) iniciar(obras, d?.documento ?? null);
       } catch (err) {
         avisar(err, "No se pudo cargar");
       } finally {
@@ -341,6 +369,7 @@ export function DocumentoOperacion({ clase, id, inicial }: {
       return id;
     }
     const r = await api<{ documento: DocServidor }>(`/api/v1/documentos?clase=${clase}`, { method: "POST", body: cuerpo() });
+    MEMORIA.docs.set(r.documento.id, r.documento); // la pantalla del documento se abre al instante
     if (!silencioso) toast({ title: "Operación creada", description: `${r.documento.referencia} · Borrador` });
     return r.documento.id;
      
@@ -365,12 +394,12 @@ export function DocumentoOperacion({ clase, id, inicial }: {
     }
     const r = await api<{ documento: DocServidor }>(`/api/v1/documentos/${docId}`, { method: "POST", body: JSON.stringify({ accion }) });
     toast({ title: MENSAJE_ACCION[accion], description: r.documento.referencia ?? undefined });
-    if (!id) router.replace(`/${clase}/${docId}`);
+    if (!id) { MEMORIA.docs.set(r.documento.id, r.documento); router.replace(`/${clase}/${docId}`); }
     else cargarDoc(r.documento);
   });
 
   if (cargando) {
-    return <PageBody><div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando…</div></PageBody>;
+    return <EsqueletoPagina />;
   }
   if (id && !doc) {
     return <PageBody><p className="text-muted-foreground">No se encontró el documento. <Link href={`/${clase}`} className="text-primary hover:underline">Volver a la lista</Link></p></PageBody>;

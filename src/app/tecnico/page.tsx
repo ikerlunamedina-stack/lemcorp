@@ -1,9 +1,10 @@
 "use client";
 // Vista del técnico (pensada para el celular): sus SOT por llenar, en aprobación y liquidadas, y su stock.
 // Mientras no haya inicio de sesión, el técnico se elige una vez y queda recordado en este dispositivo.
+import { EsqueletoLista } from "@/components/lem/esqueleto";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardList, Loader2, MapPin, Package, UserRound } from "lucide-react";
+import { ChevronRight, ClipboardList, MapPin, Package, UserRound } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
 import { useAuth } from "@/components/lem/auth-provider";
 import { StatusPill, selectCorp } from "@/components/lem/corp";
@@ -106,7 +107,7 @@ export default function VistaTecnicoPage() {
         {!almacenId ? (
           <p className="py-10 text-center text-[13px] text-muted-foreground">{esTecnico ? "Tu usuario no tiene un almacén asignado. Pide a tu administrador que te lo asigne." : "Elige un técnico para ver sus SOT."}</p>
         ) : ordenes === null ? (
-          <p className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando tus SOT…</p>
+          <EsqueletoLista filas={4} alto="h-16" />
         ) : (
           <>
             <section className="mb-5">

@@ -1,6 +1,7 @@
 "use client";
 // Centros de Distribución: tarjetas de los almacenes principales (zonas) y de las contratas / cuadrillas,
 // con sus ítems en stock. Cada tarjeta abre el stock de ese almacén.
+import { useDatos } from "@/lib/hooks/use-datos";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BarChart3, LayoutGrid, Layers, List, Search, Warehouse, Wrench } from "lucide-react";
@@ -58,7 +59,8 @@ function Seccion({ icono: Icono, titulo, cantidad, children }: { icono: typeof W
 }
 
 export default function CentrosDistribucionPage() {
-  const [almacenes, setAlmacenes] = useState<AlmacenResumen[] | null>(null);
+  const { datos, error } = useDatos<{ ok: boolean; error?: string; almacenes: AlmacenResumen[] }>("/api/v1/stock/resumen");
+  const almacenes = datos?.almacenes ?? (error ? [] : null);
   const [q, setQ] = useState("");
   const [agrupar, setAgrupar] = useState<Agrupar>("NINGUNO");
   const [vista, setVista] = useState<"grid" | "lista">("grid");
@@ -66,11 +68,10 @@ export default function CentrosDistribucionPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- preferencia de vista guardada (solo en el navegador)
     try { const v = localStorage.getItem(VISTA_KEY); if (v === "grid" || v === "lista") setVista(v); } catch { /* sin almacenamiento */ }
-    fetch("/api/v1/stock/resumen", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j) => { if (!j.ok) throw new Error(j.error); setAlmacenes(j.almacenes); })
-      .catch((e) => { toast({ title: "No se pudo cargar el stock", description: String(e?.message ?? e), variant: "destructive" }); setAlmacenes([]); });
   }, []);
+  useEffect(() => {
+    if (error) toast({ title: "No se pudo cargar el stock", description: error, variant: "destructive" });
+  }, [error]);
   const cambiarVista = (v: "grid" | "lista") => { setVista(v); try { localStorage.setItem(VISTA_KEY, v); } catch { /* sin almacenamiento */ } };
 
   const filtrados = useMemo(() => {
@@ -161,7 +162,7 @@ export default function CentrosDistribucionPage() {
 
         {almacenes === null ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 8 }, (_, i) => <div key={i} className="h-[104px] animate-pulse rounded-lg border border-border bg-muted/40" />)}
+            {Array.from({ length: 8 }, (_, i) => <div key={i} className="esqueleto h-[104px] rounded-lg" style={{ opacity: 1 - i * 0.08 }} />)}
           </div>
         ) : filtrados.length === 0 ? (
           <p className="py-12 text-center text-[13px] text-muted-foreground">{q ? "Ningún almacén coincide con la búsqueda." : "Aún no hay almacenes."}</p>

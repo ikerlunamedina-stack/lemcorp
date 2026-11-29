@@ -1,6 +1,7 @@
 "use client";
 // Catálogo de servicios por obra, en árbol (Nivel 1 › Nivel 2 › Nivel 3 › Nivel 4).
 // Las OTs eligen su servicio de aquí: nada se escribe a mano en la OT.
+import { EsqueletoLista } from "@/components/lem/esqueleto";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, ListTree, Loader2, Pencil, Plus, Power } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
@@ -133,7 +134,7 @@ export default function ServiciosPage() {
         </div>
         <section className="rounded-lg border border-border bg-card">
           {servicios === null ? (
-            <p className="flex items-center justify-center gap-2 py-12 text-[12.5px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando…</p>
+            <EsqueletoLista filas={6} className="p-3" />
           ) : raices.length === 0 ? (
             <p className="py-12 text-center text-[12.5px] text-muted-foreground">
               Esta obra aún no tiene servicios.{puedeEditar && <> Pulsa <strong className="text-foreground">Servicio de nivel 1</strong> (por ejemplo: Instalación, Mantenimiento, Avería).</>}

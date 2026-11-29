@@ -2,6 +2,7 @@
 // Liquidación de una SOT. El técnico la rellena desde el celular (datos del acta, lo instalado y lo retirado)
 // y la envía; queda EN APROBACIÓN (su material reservado) y logística la revisa contra el acta,
 // la corrige si hace falta y la valida: sale lo instalado y entra lo retirado a su almacén (RETIRO).
+import { EsqueletoPagina } from "@/components/lem/esqueleto";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Ban, CheckCheck, Loader2, Plus, Printer, RotateCcw, Save, ScanLine, Send, Trash2, Undo2, X } from "lucide-react";
@@ -202,7 +203,7 @@ export default function DetalleLiquidacion({ params }: { params: Promise<{ id: s
     } catch (e) { avisar(e); } finally { setTrabajando(null); }
   };
 
-  if (cargando) return <AppShell><PageBody><p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando…</p></PageBody></AppShell>;
+  if (cargando) return <AppShell><EsqueletoPagina /></AppShell>;
   if (!ot) return <AppShell><PageBody><p className="text-muted-foreground">No se encontró la liquidación. <Link href="/liquidaciones" className="text-primary hover:underline">Volver</Link></p></PageBody></AppShell>;
 
   const lineaSeries = seriesDe ? lineas.find((l) => l.key === seriesDe) : undefined;

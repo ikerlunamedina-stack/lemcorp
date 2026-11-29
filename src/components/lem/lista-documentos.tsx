@@ -2,6 +2,7 @@
 // Lista de documentos de una clase (Recepciones, Transferencias, Salidas, Ajustes):
 // filtros por estado, buscador, columnas configurables, selección múltiple con exportación.
 import { useEffect, useMemo, useState } from "react";
+import { useDatos } from "@/lib/hooks/use-datos";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Download, FileSpreadsheet, Plus, X } from "lucide-react";
@@ -42,22 +43,14 @@ export function ListaDocumentos({ clase }: { clase: ClaseDoc }) {
   const cfg = CLASES[clase];
   const router = useRouter();
   const { usuario } = useAuth();
-  const [docs, setDocs] = useState<DocFila[] | null>(null);
+  const { datos, error } = useDatos<{ ok: boolean; error?: string; documentos: DocFila[] }>(`/api/v1/documentos?clase=${clase}`);
+  const docs = datos?.documentos ?? (error ? [] : null);
   const [filtro, setFiltro] = useState<Filtro>("TODAS");
   const [sel, setSel] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch(`/api/v1/documentos?clase=${clase}`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j) => {
-        if (!j.ok) throw new Error(j.error);
-        setDocs(j.documentos);
-      })
-      .catch((e) => {
-        toast({ title: `No se pudieron cargar las ${cfg.titulo.toLowerCase()}`, description: String(e?.message ?? e), variant: "destructive" });
-        setDocs([]);
-      });
-  }, [clase, cfg.titulo]);
+    if (error) toast({ title: `No se pudieron cargar las ${cfg.titulo.toLowerCase()}`, description: error, variant: "destructive" });
+  }, [error, cfg.titulo]);
 
   const conteo = useMemo(() => {
     const c: Record<Filtro, number> = { TODAS: 0, BORRADOR: 0, EN_REVISION: 0, LISTO: 0, HECHO: 0, CANCELADO: 0 };

@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/lem/theme-provider";
-import { SplashScreen } from "@/components/lem/splash-screen";
+import { MarcoApp } from "@/components/lem/app-shell";
 import { AuthProvider } from "@/components/lem/auth-provider";
 
 // Tipografía corporativa (se descarga en el build y se sirve desde el propio dominio)
@@ -78,9 +78,8 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="antialiased font-sans" style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}>
-        <SplashScreen />
         <ThemeProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider><MarcoApp>{children}</MarcoApp></AuthProvider>
         </ThemeProvider>
         <Toaster />
       </body>

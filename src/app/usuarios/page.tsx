@@ -1,6 +1,7 @@
 "use client";
 // Gestión de usuarios (solo ADMIN): crear, asignar rol y almacén, activar/desactivar
 // y restablecer contraseña. Las contraseñas temporales se muestran UNA sola vez.
+import { EsqueletoLista } from "@/components/lem/esqueleto";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/lem/app-shell";
 import { useAuth } from "@/components/lem/auth-provider";
@@ -234,7 +235,7 @@ export default function UsuariosPage() {
         />
 
         {cargando ? (
-          <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando…</div>
+          <EsqueletoLista filas={6} />
         ) : !esAdmin ? (
           <Panel className="max-w-md"><p className="flex items-center gap-2"><Lock className="h-4 w-4 text-muted-foreground" /> Solo un administrador puede gestionar usuarios.</p></Panel>
         ) : (

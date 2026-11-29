@@ -1,6 +1,7 @@
 "use client";
 // Kit de componentes corporativos de LEMCORP WMS:
 // PageHeader · Panel · StatusPill · Field · KpiCard · DataTable (orden, columnas, paginación).
+import { EsqueletoFilas } from "@/components/lem/esqueleto";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Columns3, Info, Search,
@@ -302,7 +303,7 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={visibles.length + (seleccion ? 1 : 0)} className="px-3 py-10 text-center text-muted-foreground">Cargando…</td></tr>
+              <EsqueletoFilas columnas={visibles.length + (seleccion ? 1 : 0)} filas={Math.min(size, 8)} dense={dense} />
             ) : pagina.length === 0 ? (
               <tr><td colSpan={visibles.length + (seleccion ? 1 : 0)} className="px-3 py-10 text-center text-muted-foreground">{q ? "Sin resultados para la búsqueda" : emptyMessage}</td></tr>
             ) : (
@@ -311,7 +312,7 @@ export function DataTable<T>({
                   key={getRowId(r)}
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
                   className={cn(
-                    "border-b border-border/70 transition-colors last:border-0 hover:bg-accent/40",
+                    "anim-aparecer border-b border-border/70 transition-colors last:border-0 hover:bg-accent/40",
                     onRowClick && "cursor-pointer",
                     seleccion?.ids.has(getRowId(r)) && "bg-primary/8",
                   )}

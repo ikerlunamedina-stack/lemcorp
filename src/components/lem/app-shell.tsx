@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useCallback, useContext, createContext, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { SyncProvider } from "@/components/lem/sync-provider";
 import { Navbar } from "@/components/lem/navbar";
 import { Breadcrumbs } from "@/components/lem/breadcrumbs";
@@ -24,14 +24,55 @@ interface AppShellProps {
   isChat?: boolean;
 }
 
+// El marco (barra superior, Alana, menú del clic derecho) vive en el layout raíz y NO se vuelve a
+// montar al cambiar de pantalla: así el menú queda fijo y el cambio de página es inmediato.
+// Las páginas siguen envolviéndose en <AppShell>; dentro del marco, AppShell solo pinta su contenido.
+const MarcoContext = createContext(false);
+
+/** Pantallas que se pintan sin el marco (públicas, acceso y pantallas antiguas con su propio marco). */
+const SIN_MARCO = ["/inicio", "/login", "/cambiar-password", "/terminos", "/privacidad", "/dashboard"];
+export function sinMarco(ruta: string) {
+  return SIN_MARCO.some((r) => ruta === r || ruta.startsWith(r + "/")) || ruta.startsWith("/series/");
+}
+
+/** Se usa una sola vez, en el layout raíz. */
+export function MarcoApp({ children }: { children: React.ReactNode }) {
+  const ruta = usePathname() ?? "/";
+  if (sinMarco(ruta)) return <>{children}</>;
+  return (
+    <MarcoContext.Provider value={true}>
+      <Marco isChat={ruta === "/ia"}>{children}</Marco>
+    </MarcoContext.Provider>
+  );
+}
+
+export function AppShell({ children, isChat = false }: AppShellProps) {
+  const dentroDelMarco = useContext(MarcoContext);
+  if (dentroDelMarco) return <>{children}</>;
+  return <Marco isChat={isChat}>{children}</Marco>;
+}
+
 interface ContextMenuState {
   x: number;
   y: number;
   visible: boolean;
 }
 
-export function AppShell({ children, isChat = false }: AppShellProps) {
+function Marco({ children, isChat = false }: AppShellProps) {
   const router = useRouter();
+  const ruta = usePathname();
+  const mainRef = useRef<HTMLElement>(null);
+  const paginaRef = useRef<HTMLDivElement>(null);
+  // El contenedor con scroll ya no se vuelve a crear: al cambiar de pantalla se vuelve arriba
+  // y se repite la entrada corta de la página (sin volver a montar nada).
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+    const el = paginaRef.current;
+    if (!el) return;
+    el.classList.remove("anim-page-enter");
+    void el.offsetWidth; // fuerza a reiniciar la animación
+    el.classList.add("anim-page-enter");
+  }, [ruta]);
   // La barra inferior resume datos del sistema anterior: el técnico no la ve
   const esTecnico = useAuth().usuario?.rol === "TECNICO";
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState>({ x: 0, y: 0, visible: false });
@@ -147,13 +188,13 @@ export function AppShell({ children, isChat = false }: AppShellProps) {
         <Navbar />
         {/* Wrapper horizontal: main + sidebar al lado (el sidebar EMPUJA el contenido, no se encima) */}
         <div className="flex flex-1 overflow-hidden">
-          <main className={cn("relative flex-1", isChat ? "overflow-hidden" : "overflow-auto scroll-thin")}>
+          <main ref={mainRef} className={cn("relative flex-1", isChat ? "overflow-hidden" : "overflow-auto scroll-thin [scrollbar-gutter:stable]")}>
             {isChat ? (
               children
             ) : (
-              <div className="min-h-full pb-14 lg:pb-0 anim-page-enter">
+              <div className="min-h-full pb-14 lg:pb-0">
                 <Breadcrumbs />
-                {children}
+                <div ref={paginaRef} className="anim-page-enter">{children}</div>
               </div>
             )}
           </main>

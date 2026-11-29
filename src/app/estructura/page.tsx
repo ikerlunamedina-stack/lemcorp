@@ -2,6 +2,7 @@
 // Fase 1 — Administración de la estructura real: Empresa → Obras → Almacenes,
 // stock por almacén, técnicos y movimientos. Todo se elige de listas; los
 // nombres se normalizan para que no existan duplicados ("Altas lima." = "ALTAS LIMA").
+import { EsqueletoLista } from "@/components/lem/esqueleto";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/lem/app-shell";
 import { useAuth } from "@/components/lem/auth-provider";
@@ -256,7 +257,7 @@ export default function EstructuraPage() {
         />
 
         {empresas === null ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando estructura…</div>
+          <EsqueletoLista filas={6} />
         ) : empresas.length === 0 ? (
           <div className="max-w-md rounded-2xl bg-card p-5 text-[13px] text-muted-foreground shadow-sm">
             No se encontró la empresa de tu usuario.
