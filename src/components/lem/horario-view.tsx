@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useSyncExternalStore } from "react";
 import {
   Calendar,
   Plus,
@@ -51,6 +51,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/lem/use-confirm";
 import { isAudioUnlocked, onAudioUnlock, unlockAudioManually, playAlarmaHorario } from "@/lib/alarma";
+import { pedirPermisoAvisos, permisoAvisos, suscribirPermisoAvisos } from "@/lib/avisos-sistema";
 
 const ICON_PROPS = { strokeWidth: 1.5 } as const;
 
@@ -126,6 +127,16 @@ export function HorarioView() {
     const id = setInterval(() => setPulseKey((k) => k + 1), 5000);
     return () => clearInterval(id);
   }, []);
+
+  // Permiso para avisos del sistema (alarma cuando estás en otra ventana o programa)
+  const permisoSistema = useSyncExternalStore(suscribirPermisoAvisos, permisoAvisos, () => "no-soportado" as const);
+  // Suena a los 5 s: da tiempo a cambiar de ventana para ver también el aviso del sistema
+  const [probando, setProbando] = useState(false);
+  const probarAlarma = () => {
+    unlockAudioManually();
+    setProbando(true);
+    setTimeout(() => { setProbando(false); window.dispatchEvent(new Event("pirwa-probar-alarma")); }, 5000);
+  };
 
   // Estado de desbloqueo de audio (para el banner "Activar alarma")
   const [audioUnlocked, setAudioUnlocked] = useState(() => isAudioUnlocked());
@@ -266,6 +277,8 @@ export function HorarioView() {
               unlockAudioManually();
               // Reproduce el ringtone para confirmar que el audio funciona
               void playAlarmaHorario();
+              // Y pide permiso para avisar también cuando estés en otra ventana o programa
+              void pedirPermisoAvisos();
             }}
             className="press inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-foreground px-4 text-[13px] font-medium text-background hover:bg-foreground/90"
           >
@@ -280,8 +293,25 @@ export function HorarioView() {
             <Check className="h-3 w-3" {...ICON_PROPS} />
           </span>
           <p className="text-[12px] font-medium text-foreground">Alarma activada</p>
-          <p className="text-[11px] text-muted-foreground">· sonará cuando empiece una actividad (también en pestañas en segundo plano)</p>
+          <p className="hidden text-[11px] text-muted-foreground sm:block">
+            · suena 1 minuto cuando empieza una actividad{permisoSistema === "granted" ? ", y te avisa aunque estés en otra ventana" : ""}
+          </p>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {permisoSistema === "default" && (
+              <button type="button" onClick={() => void pedirPermisoAvisos()} className="press h-8 rounded-lg border border-border px-3 text-[12px] font-medium hover:bg-accent">
+                Avisarme fuera de Pirwa
+              </button>
+            )}
+            <button type="button" onClick={probarAlarma} disabled={probando} className="press inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-[12px] font-medium text-background hover:bg-foreground/90 disabled:opacity-70">
+              <BellRing className="h-3.5 w-3.5" {...ICON_PROPS} /> {probando ? "Sonará en 5 s…" : "Probar alarma"}
+            </button>
+          </div>
         </div>
+      )}
+      {permisoSistema === "denied" && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          Los avisos fuera de Pirwa están bloqueados en este navegador. Para activarlos: candado junto a la dirección → Notificaciones → Permitir.
+        </p>
       )}
 
       {/* KPIs */}

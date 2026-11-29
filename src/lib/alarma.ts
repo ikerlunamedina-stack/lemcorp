@@ -121,31 +121,51 @@ if (typeof window !== "undefined") {
   window.addEventListener("pointerdown", autoUnlock, opts);
 }
 
+let corteAlarma: ReturnType<typeof setTimeout> | null = null;
+
+/** Cuánto suena la alarma del horario si nadie la detiene (el tono dura ~7 s y se repite). */
+export const DURACION_ALARMA_MS = 60_000;
+
 /**
- * Intenta sonar la alarma UNA vez, sin reintentos. true si sonó, false si el navegador lo bloqueó
- * (pasa cuando nadie hizo clic en la página desde que se abrió). Así el aviso en pantalla no espera al sonido.
+ * Intenta sonar la alarma, sin reintentos: el tono se repite hasta `duracionMs` o hasta detenerAlarma().
+ * true si sonó, false si el navegador lo bloqueó (nadie hizo clic en la página desde que se abrió).
+ * Así el aviso en pantalla no espera al sonido.
  */
-export function sonarAlarmaUnaVez(): Promise<boolean> {
+export function sonarAlarmaUnaVez(duracionMs = DURACION_ALARMA_MS): Promise<boolean> {
   const a = getAudio();
   if (!a) return Promise.resolve(false);
   const ctx = getAudioCtx();
   if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+  const empezar = () => {
+    notifyUnlocked();
+    if (corteAlarma) clearTimeout(corteAlarma);
+    corteAlarma = duracionMs > 0 ? setTimeout(detenerAlarma, duracionMs) : null;
+    return true;
+  };
   try {
+    a.loop = duracionMs > 0;
     a.currentTime = 0;
     a.muted = false;
     const p = a.play();
-    if (!p || typeof p.then !== "function") { notifyUnlocked(); return Promise.resolve(true); }
-    return p.then(() => { notifyUnlocked(); return true; }).catch(() => false);
+    if (!p || typeof p.then !== "function") return Promise.resolve(empezar());
+    return p.then(empezar).catch(() => { a.loop = false; return false; });
   } catch {
+    a.loop = false;
     return Promise.resolve(false);
   }
 }
 
-/** Detiene la alarma si está sonando (al cerrar el aviso). */
+/** ¿Está sonando la alarma ahora mismo? */
+export function alarmaSonando(): boolean {
+  return !!audioCache && !audioCache.paused;
+}
+
+/** Detiene la alarma si está sonando (al cerrar el aviso o al cumplirse su duración). */
 export function detenerAlarma(): void {
+  if (corteAlarma) { clearTimeout(corteAlarma); corteAlarma = null; }
   const a = audioCache;
   if (!a) return;
-  try { a.pause(); a.currentTime = 0; } catch { /* nada que detener */ }
+  try { a.loop = false; a.pause(); a.currentTime = 0; } catch { /* nada que detener */ }
 }
 
 /**

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,8 @@ import { detenerAlarma, sonarAlarmaUnaVez, unlockAudioManually } from "@/lib/ala
 import { fechaLocalISO, minutosDesde } from "@/lib/horario-disparos";
 import { PirwaIcono } from "@/components/lem/pirwa-logo";
 import { Volume2 } from "lucide-react";
+import { AlarmaHorario, type DatosAlarma } from "@/components/lem/alarma-horario";
+import { cerrarAvisoSistema, mostrarAvisoSistema, permisoAvisos, registrarServiceWorker } from "@/lib/avisos-sistema";
 
 interface FullScreenNotif {
   id: string;
@@ -32,7 +34,14 @@ interface FullScreenNotif {
   silent?: boolean;
   // el navegador bloqueó el sonido (nadie hizo clic en la página todavía): se muestra "Activar sonido"
   sinSonido?: boolean;
+  // datos de la tarjeta de alarma del horario
+  alarma?: DatosAlarma;
 }
+
+const POSPONER_MS = 5 * 60_000;
+
+/** ¿La persona está fuera de Pirwa (otra pestaña, otro programa o navegador minimizado)? */
+const fueraDePirwa = () => document.visibilityState !== "visible" || !document.hasFocus();
 
 const AUTO_DISMISS_MS = 15_000;
 /** Si Pirwa se abre más tarde que esto después de la hora de inicio, la actividad no suena (solo queda en el historial). */
@@ -78,20 +87,37 @@ export function NotificationStack() {
   // Cerrar la notificación full-screen (y callar la alarma si sigue sonando)
   const cerrarFull = useCallback(() => {
     detenerAlarma();
+    if (fullNotif) void cerrarAvisoSistema(fullNotif.internalKey);
     setFullNotif(null);
-  }, []);
+  }, [fullNotif]);
+
+  // Posponer 5 min: se calla y vuelve a sonar después (lo revisa el mismo reloj de 5 s del horario)
+  const pospuestas = useRef<{ n: FullScreenNotif; cuando: number }[]>([]);
+  const posponer = useCallback(() => {
+    detenerAlarma();
+    const n = fullNotif;
+    if (n?.alarma) {
+      void cerrarAvisoSistema(n.internalKey);
+      pospuestas.current.push({ n: { ...n, sinSonido: false, alarma: { ...n.alarma, pospuesta: true, sinSonido: false } }, cuando: Date.now() + POSPONER_MS });
+    }
+    setFullNotif(null);
+  }, [fullNotif]);
+
+  // Si ya dio permiso para avisos del sistema, se deja listo el service worker (en celulares es obligatorio)
+  useEffect(() => { if (permisoAvisos() === "granted") void registrarServiceWorker(); }, []);
 
   // "Activar sonido": el clic desbloquea el audio del navegador y suena en ese momento
   const activarSonido = useCallback(() => {
     unlockAudioManually();
     setTimeout(() => {
-      void sonarAlarmaUnaVez().then((ok) => { if (ok) setFullNotif((n) => (n ? { ...n, sinSonido: false } : n)); });
+      void sonarAlarmaUnaVez().then((ok) => { if (ok) setFullNotif((n) => (n ? { ...n, sinSonido: false, alarma: n.alarma && { ...n.alarma, sinSonido: false } } : n)); });
     }, 150);
   }, []);
 
   // Botón "Ver": navega al destino y cierra
   const verFull = useCallback(() => {
     detenerAlarma();
+    if (fullNotif) void cerrarAvisoSistema(fullNotif.internalKey);
     if (fullNotif?.viewDestino) {
       router.push(fullNotif.viewDestino === "ia" ? "/ia" : "/horario");
     }
@@ -125,11 +151,45 @@ export function NotificationStack() {
   // Check horario — usa Web Worker para no ser throttleado en pestañas en segundo plano
   // + setInterval de respaldo + visibilitychange para check inmediato al volver a la pestaña
   useEffect(() => {
+    // Suena: aviso en pantalla, sonido (hasta 1 min) y, si estás fuera de Pirwa, aviso del sistema
+    const avisar = async (n: FullScreenNotif) => {
+      dispararFull(n);
+      if (fueraDePirwa() && n.alarma) {
+        void mostrarAvisoSistema({
+          titulo: `${n.alarma.hora} · ${n.alarma.actividades[0]}`,
+          cuerpo: `Horario del almacén (${n.alarma.hora} – ${n.alarma.horaFin}). Toca para abrir Pirwa.`,
+          tag: n.internalKey,
+        });
+      }
+      if (alarmaHorarioEnabled) {
+        const sono = await sonarAlarmaUnaVez();
+        if (!sono) setFullNotif((x) => (x && x.internalKey === n.internalKey ? { ...x, sinSonido: true, alarma: x.alarma && { ...x.alarma, sinSonido: true } } : x));
+      }
+    };
+
+    // "Probar alarma" (pantalla Horario): muestra la alarma de verdad sin tocar el horario guardado
+    const probar = () => {
+      const ahora = new Date();
+      const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      void avisar({
+        id: "prueba", internalKey: `prueba-${ahora.getTime()}`, titulo: "Horario del almacén", cuerpo: "Prueba de alarma",
+        tipo: "horario", textoVoz: "Prueba de alarma", viewDestino: "horario", silent: true,
+        alarma: { hora: a12h(hhmm(ahora)), horaFin: a12h(hhmm(new Date(ahora.getTime() + 3600_000))), actividades: ["Prueba de alarma"] },
+      });
+    };
+    window.addEventListener("pirwa-probar-alarma", probar);
+
     let running = false;
     const check = async () => {
       if (running) return; // evitar checks superpuestos
       running = true;
       try {
+        const vencidas = pospuestas.current.filter((x) => x.cuando <= Date.now());
+        if (vencidas.length) {
+          pospuestas.current = pospuestas.current.filter((x) => x.cuando > Date.now());
+          await avisar(vencidas[0].n);
+        }
+
         const matches = checkHorario();
         if (matches.length === 0) return;
         const fechaISO = fechaLocalISO();
@@ -145,8 +205,8 @@ export function NotificationStack() {
 
         for (const h of aTiempo) addNotificacion("Horario", `${a12h(h.horaInicio)} · ${h.actividad}`, "horario");
         const h = aTiempo[0];
-        // 1) El aviso en pantalla sale SIEMPRE, aunque el navegador no deje sonar
-        dispararFull({
+        // El aviso en pantalla sale SIEMPRE, aunque el navegador no deje sonar (entonces muestra "Activar")
+        await avisar({
           id: h.id,
           internalKey: `hor-${h.id}-${fechaISO}`,
           titulo: "Horario del almacén",
@@ -155,12 +215,8 @@ export function NotificationStack() {
           textoVoz: `Es hora de ${h.actividad}`,
           viewDestino: "horario",
           silent: alarmaHorarioEnabled,
+          alarma: { hora: a12h(h.horaInicio), horaFin: a12h(h.horaFin), actividades: aTiempo.map((x) => x.actividad) },
         });
-        // 2) Luego el sonido; si está bloqueado, el aviso muestra "Activar sonido"
-        if (alarmaHorarioEnabled) {
-          const sono = await sonarAlarmaUnaVez();
-          if (!sono) setFullNotif((n) => (n && n.tipo === "horario" ? { ...n, sinSonido: true } : n));
-        }
       } finally {
         running = false;
       }
@@ -208,6 +264,7 @@ export function NotificationStack() {
         } catch {}
       }
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pirwa-probar-alarma", probar);
     };
   }, [checkHorario, marcarHorarioDisparado, addNotificacion, dispararFull, alarmaHorarioEnabled]);
 
@@ -284,8 +341,20 @@ export function NotificationStack() {
         })}
       </div>
 
-      {/* ───── Notificación full-screen estilo iPhone (z-[200]) ───── */}
-      {fullNotif && (
+      {/* ───── Alarma del horario ───── */}
+      {fullNotif?.tipo === "horario" && fullNotif.alarma && (
+        <AlarmaHorario
+          key={fullNotif.internalKey}
+          datos={fullNotif.alarma}
+          onDetener={cerrarFull}
+          onPosponer={posponer}
+          onVer={verFull}
+          onActivarSonido={activarSonido}
+        />
+      )}
+
+      {/* ───── Notificación full-screen estilo iPhone (z-[200]) — recordatorios ───── */}
+      {fullNotif && !(fullNotif.tipo === "horario" && fullNotif.alarma) && (
         <div
           className="fixed inset-0 z-[200] flex items-start justify-center px-4 pt-[max(env(safe-area-inset-top,0px),1rem)] sm:pt-16"
           role="alertdialog"
