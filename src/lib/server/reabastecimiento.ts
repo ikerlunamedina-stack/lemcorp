@@ -1,5 +1,5 @@
-// Reabastecimiento pedido por el técnico (control contra movimientos sin su autorización):
-//  1. El técnico, desde su stock, elige lo que necesita → se crea la transferencia "Consignación entregada"
+// Solicitud de reabastecimiento para el almacén de un técnico (control contra movimientos sin su autorización):
+//  1. El técnico desde su stock (o logística / el almacenero de su zona, desde el stock de ese técnico) elige lo que necesita → se crea la transferencia "Consignación entregada"
 //     de SU zona a SU almacén, ya EN REVISIÓN (el material queda reservado en la zona).
 //  2. El almacenero de la zona la ve y la despacha (= aprobar; puede hacerlo él mismo porque es un pedido del técnico).
 //  3. Al recibir el material, el TÉCNICO confirma (= validar) y recién ahí se mueve el stock.
@@ -12,16 +12,25 @@ import { accionDocumento, crearDocumento, obtenerDocumento } from "@/lib/server/
 import { ErrorNegocio, stockPorAlmacen } from "@/lib/server/inventario";
 import { reservasPorUbicacion } from "@/lib/server/reservas";
 
-async function almacenDelTecnico(u: UsuarioSesion) {
-  if (u.rol !== "TECNICO" || !u.almacenId) throw new ErrorNegocio("Solo un técnico con almacén asignado puede pedir reabastecimiento", 403);
-  const a = await db.almacen.findUnique({ where: { id: u.almacenId }, select: { id: true, nombre: true, padreId: true, empresaId: true, padre: { select: { id: true, nombre: true, activo: true, obra: { select: { nombre: true } } } } } });
-  if (!a || a.empresaId !== u.empresaId) throw new ErrorNegocio("Tu almacén no existe", 404);
+/**
+ * Almacén de técnico para el que se pide:
+ *  - TÉCNICO: siempre el suyo.  - ADMIN / SUPERVISOR: cualquier técnico de la empresa.
+ *  - ALMACENERO: los técnicos de SU zona.  - CONSULTA: nunca.
+ */
+async function almacenParaPedido(u: UsuarioSesion, almacenId?: string | null) {
+  if (u.rol === "CONSULTA") throw new ErrorNegocio("Tu rol es de solo lectura", 403);
+  const id = u.rol === "TECNICO" ? u.almacenId : almacenId;
+  if (!id) throw new ErrorNegocio(u.rol === "TECNICO" ? "Tu usuario no tiene un almacén asignado" : "Falta el almacén del técnico", u.rol === "TECNICO" ? 403 : 400);
+  const a = await db.almacen.findUnique({ where: { id }, select: { id: true, nombre: true, padreId: true, empresaId: true, padre: { select: { id: true, nombre: true, activo: true, obra: { select: { nombre: true } } } } } });
+  if (!a || a.empresaId !== u.empresaId) throw new ErrorNegocio("El almacén no existe", 404);
+  if (u.rol !== "TECNICO" && !a.padreId) throw new ErrorNegocio("El reabastecimiento se pide para el almacén de un técnico (que cuelga de una zona)");
+  if (u.rol === "ALMACENERO" && a.padreId !== u.almacenId) throw new ErrorNegocio(`Solo puedes pedir para los técnicos de tu almacén (${u.almacenNombre ?? "sin asignar"})`, 403);
   return a;
 }
 
 /** Lo que ve el técnico al pulsar "Pedir reabastecimiento": sus productos, lo que hay en su zona y sus entregas. */
-export async function datosReabastecimiento(u: UsuarioSesion) {
-  const a = await almacenDelTecnico(u);
+export async function datosReabastecimiento(u: UsuarioSesion, almacenId?: string | null) {
+  const a = await almacenParaPedido(u, almacenId);
   const zona = a.padre && a.padre.activo ? a.padre : null;
 
   const [mio, deZona, principalZona, reservasZona, entregas] = await Promise.all([
@@ -73,8 +82,8 @@ async function entregasDelTecnico(almacenId: string) {
 }
 
 /** El técnico crea su pedido: transferencia zona → técnico, enviada a revisión (reserva el material). */
-export async function crearPedidoTecnico(u: UsuarioSesion, items: { productoId: string; cantidad: number }[], nota?: string) {
-  const a = await almacenDelTecnico(u);
+export async function crearPedidoTecnico(u: UsuarioSesion, items: { productoId: string; cantidad: number }[], nota?: string, almacenId?: string | null) {
+  const a = await almacenParaPedido(u, almacenId);
   if (!a.padreId || !a.padre?.activo) throw new ErrorNegocio("Tu almacén no tiene un almacén de zona asignado. Pide a logística que lo asigne.");
   const limpios = items.filter((i) => i.cantidad > 0);
   if (!limpios.length) throw new ErrorNegocio("Elige al menos un producto y su cantidad");
@@ -85,7 +94,7 @@ export async function crearPedidoTecnico(u: UsuarioSesion, items: { productoId: 
     almacenOrigenId: a.padreId,
     almacenDestinoId: a.id,
     numeroPedido: MARCA_PEDIDO_TECNICO,
-    instrucciones: nota?.trim() ? `Nota del técnico: ${nota.trim()}` : undefined,
+    instrucciones: nota?.trim() ? `${u.rol === "TECNICO" ? "Nota del técnico" : `Nota de ${u.nombre}`}: ${nota.trim()}` : undefined,
     usuario: u.nombre,
     items: limpios,
   });
@@ -100,7 +109,8 @@ export async function crearPedidoTecnico(u: UsuarioSesion, items: { productoId: 
 
 /** Acciones del técnico sobre lo que le llega: confirmar que lo recibió, cancelar su pedido o reportar un problema. */
 export async function accionTecnico(u: UsuarioSesion, id: string, accion: "confirmar" | "cancelar" | "reportar", nota?: string) {
-  const a = await almacenDelTecnico(u);
+  if (u.rol !== "TECNICO") throw new ErrorNegocio("Solo el técnico confirma lo que recibe", 403);
+  const a = await almacenParaPedido(u);
   const d = await obtenerDocumento(id, u.empresaId, "TRANSFERENCIA");
   if (d.almacenDestinoId !== a.id || d.tipoOperacion !== "CONSIGNACION_ENTREGADA") throw new ErrorNegocio("Este documento no es para tu almacén", 403);
 
@@ -109,7 +119,7 @@ export async function accionTecnico(u: UsuarioSesion, id: string, accion: "confi
     return accionDocumento(id, u.empresaId, "validar", "TRANSFERENCIA", { confirmadoPorTecnico: true });
   }
   if (accion === "cancelar") {
-    if (!esPedidoTecnico(d)) throw new ErrorNegocio("Solo puedes cancelar tus propios pedidos", 403);
+    if (!esPedidoTecnico(d)) throw new ErrorNegocio("Solo puedes cancelar solicitudes de reabastecimiento", 403);
     if (d.estado !== "EN_REVISION" && d.estado !== "BORRADOR") throw new ErrorNegocio("El almacén ya lo despachó: si no lo quieres, usa «Reportar problema»", 409);
     return accionDocumento(id, u.empresaId, "cancelar");
   }

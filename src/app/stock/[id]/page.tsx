@@ -68,8 +68,10 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
   const obraDe = useMemo(() => new Map(almacenes.map((a) => [a.id, a.obra.nombre])), [almacenes]);
   const esContrata = !!almacen?.esContrata;
   const { usuario } = useAuth();
-  // El técnico pide su propio material (queda registrado que lo pidió él); el resto arma la transferencia
+  // "Pedir reabastecimiento" abre la ventana de solicitud: el técnico en su stock, o logística / el almacenero de la zona
+  // en el stock de un técnico. Nace en revisión; el almacén despacha y el técnico confirma al recibir.
   const esTecnico = usuario?.rol === "TECNICO" && usuario.almacenId === id;
+  const puedePedirPorTecnico = !!almacen?.padreId && (usuario?.rol === "ADMIN" || usuario?.rol === "SUPERVISOR" || (usuario?.rol === "ALMACENERO" && usuario.almacenId === almacen.padreId));
   const detallada = porSerie || porObra;
 
   // Filas visibles: resumen, o una fila por serie en los productos que se rastrean por serie
@@ -169,6 +171,8 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
                   </DropdownMenuContent>
                 </DropdownMenu>
               </>
+            ) : puedePedirPorTecnico ? (
+              <Button size="sm" onClick={() => setPidiendo(true)}><PackagePlus className="h-4 w-4" /> Pedir reabastecimiento</Button>
             ) : esContrata && (
               <Button asChild size="sm">
                 <Link href={`/transferencias/nuevo?tipo=CONSIGNACION_ENTREGADA&destino=${id}${almacen?.padreId ? `&origen=${almacen.padreId}` : ""}`}>
@@ -217,7 +221,12 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
       </PageBody>
       {reservasDe && <DialogoReservas fila={reservasDe} onCerrar={() => setReservasDe(null)} />}
       {/* Al enviar la solicitud se recarga el stock: lo pedido aparece "En tránsito" hasta que el técnico lo confirme */}
-      {esTecnico && <DialogoReabastecimiento abierto={pidiendo} onCerrar={() => setPidiendo(false)} onEnviado={() => setRecarga((x) => x + 1)} />}
+      {(esTecnico || puedePedirPorTecnico) && (
+        <DialogoReabastecimiento
+          abierto={pidiendo} onCerrar={() => setPidiendo(false)} onEnviado={() => setRecarga((x) => x + 1)}
+          almacenId={esTecnico ? undefined : id} porTecnico={esTecnico}
+        />
+      )}
     </AppShell>
   );
 }

@@ -57,7 +57,10 @@ export function useReabastecimiento() {
 }
 
 // ─────────── Ventana "Pedir reabastecimiento" ───────────
-export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abierto: boolean; onCerrar: () => void; onEnviado?: () => void }) {
+/** almacenId: el almacén del técnico para el que se pide (lo pasa logística o el almacenero; el técnico no lo necesita). */
+export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado, almacenId, porTecnico = true }: {
+  abierto: boolean; onCerrar: () => void; onEnviado?: () => void; almacenId?: string; porTecnico?: boolean;
+}) {
   const [datos, setDatos] = useState<DatosReabastecimiento | null>(null);
   const [cant, setCant] = useState<Record<string, number>>({});
   const [q, setQ] = useState("");
@@ -69,11 +72,11 @@ export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abie
   useEffect(() => {
     if (!abierto) return;
     let vivo = true;
-    fetch("/api/v1/reabastecimiento", { cache: "no-store" }).then((r) => r.json())
+    fetch(`/api/v1/reabastecimiento${almacenId ? `?almacenId=${encodeURIComponent(almacenId)}` : ""}`, { cache: "no-store" }).then((r) => r.json())
       .then((j) => { if (!vivo) return; if (!j.ok) throw new Error(j.error); setDatos(j); })
       .catch((e) => { if (vivo) toast({ title: "No se pudo cargar el material", description: String(e?.message ?? e), variant: "destructive" }); });
     return () => { vivo = false; setCant({}); setQ(""); setNota(""); setPaso("elegir"); setDatos(null); };
-  }, [abierto]);
+  }, [abierto, almacenId]);
 
   const productos = useMemo(() => datos?.productos ?? [], [datos]);
   const lista = useMemo(() => {
@@ -87,8 +90,13 @@ export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abie
   const confirmar = async () => {
     setEnviando(true);
     try {
-      const j = await enviar("/api/v1/reabastecimiento", { items: elegidos.map((p) => ({ productoId: p.productoId, cantidad: cant[p.productoId] })), nota: nota.trim() || undefined });
-      toast({ title: "Solicitud enviada · en revisión del almacén", description: `${j.documento.referencia}. Entra a tu stock cuando confirmes que lo recibiste.` });
+      const j = await enviar("/api/v1/reabastecimiento", { items: elegidos.map((p) => ({ productoId: p.productoId, cantidad: cant[p.productoId] })), nota: nota.trim() || undefined, almacenId });
+      toast({
+        title: "Solicitud enviada · en revisión del almacén",
+        description: porTecnico
+          ? `${j.documento.referencia}. Entra a tu stock cuando confirmes que lo recibiste.`
+          : `${j.documento.referencia}. Está en Transferencias; entra al stock del técnico cuando confirme que lo recibió.`,
+      });
       onEnviado?.();
       onCerrar();
     } catch (e) {
@@ -115,12 +123,12 @@ export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abie
         {!datos ? (
           <div className="flex items-center justify-center gap-2 py-12 text-[13px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando…</div>
         ) : !datos.zona ? (
-          <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">Tu almacén no tiene un almacén de zona asignado. Pide a logística que lo asigne.</p>
+          <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">{porTecnico ? "Tu almacén no tiene un almacén de zona asignado. Pide a logística que lo asigne." : "Este técnico no tiene un almacén de zona asignado. Asígnalo en Estructura."}</p>
         ) : paso === "elegir" ? (
           <div className="flex min-h-0 flex-1 flex-col px-5 pt-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Almacén de origen</p>
             <div className="mt-1 flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 text-[13px] font-medium">{datos.zona.nombre}</div>
-            <p className="mt-1 text-[11px] text-muted-foreground">Tu almacén de zona · proyecto {datos.zona.proyecto}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{porTecnico ? "Tu almacén de zona" : "Almacén de zona del técnico"} · proyecto {datos.zona.proyecto}</p>
 
             <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Material disponible en el almacén</p>
             <div className="relative mt-1">
@@ -138,7 +146,7 @@ export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abie
                       <p className="truncate text-[12.5px] font-semibold uppercase">{p.nombre}</p>
                       <p className="truncate text-[11px] text-muted-foreground">
                         <span className="font-mono">{p.sku}</span> · {und(p.udm)} · {sinStock ? <span className="text-danger">sin disponible</span> : <>disp. {n(p.enZona)}</>}
-                        {p.tengo > 0 && <> · <span className="font-medium text-warn">ya tienes {n(p.tengo)}</span></>}
+                        {p.tengo > 0 && <> · <span className="font-medium text-warn">{porTecnico ? "ya tienes" : "ya tiene"} {n(p.tengo)}</span></>}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-border">
@@ -172,7 +180,7 @@ export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abie
                 <li key={p.productoId} className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
                   <span className="min-w-0">
                     <span className="block truncate text-[12.5px] font-semibold uppercase">{p.nombre}</span>
-                    <span className="block truncate text-[11px] text-muted-foreground"><span className="font-mono">{p.sku}</span>{p.tengo > 0 && <> · <span className="text-warn">ya tienes {n(p.tengo)}</span></>}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground"><span className="font-mono">{p.sku}</span>{p.tengo > 0 && <> · <span className="text-warn">{porTecnico ? "ya tienes" : "ya tiene"} {n(p.tengo)}</span></>}</span>
                   </span>
                   <span className="shrink-0 text-[13px] font-semibold tabular-nums">pides {n(cant[p.productoId])}</span>
                 </li>
@@ -180,7 +188,7 @@ export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abie
             </ul>
             <Textarea value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} rows={2} placeholder="Nota para el almacén (opcional)" className="mt-2 text-[13px]" />
             <p className="mt-2 pb-3 text-[11px] leading-snug text-muted-foreground">
-              Nace en revisión del almacén. El almacén asigna las series de los equipos que las llevan. Entra a tu stock solo cuando tú confirmes que lo recibiste.
+              Nace en revisión del almacén. El almacén asigna las series de los equipos que las llevan. {porTecnico ? "Entra a tu stock solo cuando tú confirmes que lo recibiste." : "Entra al stock del técnico solo cuando lo confirme desde su usuario."}
             </p>
           </div>
         )}

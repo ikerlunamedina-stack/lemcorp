@@ -583,7 +583,7 @@ export function DocumentoOperacion({ clase, id, inicial }: {
       {estado === "EN_REVISION" && (
         <div className="mb-3 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-[12.5px]">
           {pedidoTecnico
-            ? <>Pedido de <b>{doc?.usuario ?? "el técnico"}</b> desde su celular. Prepara el material{doc?.items.some((i) => prodPorId.get(i.productoId)?.requiereSerie) ? " (los equipos con serie: regrésalo a borrador y escanea las series)" : ""} y pulsa <b>Despachar</b> al entregarlo.</>
+            ? <>Solicitud de reabastecimiento de <b>{doc?.usuario ?? "el técnico"}</b>. Prepara el material{doc?.items.some((i) => prodPorId.get(i.productoId)?.requiereSerie) ? " (los equipos con serie: regrésalo a borrador y escanea las series)" : ""} y pulsa <b>Despachar</b> al entregarlo.</>
             : <>En revisión: solo lectura. {puedeAprobar ? "Revísalo y pulsa Aprobar, o regrésalo a borrador para corregirlo." : "Un supervisor o administrador debe aprobarlo."}</>}
         </div>
       )}
