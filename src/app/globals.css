@@ -705,20 +705,7 @@ html.light {
   .pirwa-caja-rebota { animation: pirwa-salto 0.9s cubic-bezier(0.3, 0, 0.3, 1) infinite !important; }
 }
 
-/* ── Alarma del horario: ondas suaves alrededor de la campana y entrada de la tarjeta ── */
-@keyframes alarma-onda { 0% { transform: scale(1); opacity: 0.45; } 100% { transform: scale(1.75); opacity: 0; } }
-@keyframes alarma-campana {
-  0%, 60%, 100% { transform: rotate(0); }
-  8% { transform: rotate(14deg); } 16% { transform: rotate(-12deg); } 24% { transform: rotate(9deg); }
-  32% { transform: rotate(-6deg); } 40% { transform: rotate(3deg); }
-}
-@keyframes alarma-entrar { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
-.alarma-tarjeta { animation: alarma-entrar 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.alarma-onda { position: absolute; inset: 0; border-radius: 9999px; border: 2px solid var(--primary); opacity: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .alarma-sonando .alarma-onda { animation: alarma-onda 2.4s ease-out infinite; }
-  .alarma-sonando .alarma-onda:nth-child(2) { animation-delay: 0.8s; }
-  .alarma-sonando .alarma-onda:nth-child(3) { animation-delay: 1.6s; }
-  .alarma-sonando .alarma-icono { animation: alarma-campana 1.6s ease-in-out infinite; transform-origin: 50% 10%; }
-}
+/* ── Alarma del horario: entrada discreta de la tarjeta (sin animaciones llamativas) ── */
+@keyframes alarma-entrar { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.alarma-tarjeta { animation: alarma-entrar 0.2s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .alarma-tarjeta { animation: none; } }
