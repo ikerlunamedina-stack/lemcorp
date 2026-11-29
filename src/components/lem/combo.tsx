@@ -45,7 +45,7 @@ export function Combo({
           aria-expanded={abierto}
           className={cn(
             "flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-2.5 text-left text-[13px] outline-none transition-colors",
-            "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50",
+            "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/15 disabled:cursor-not-allowed disabled:opacity-50",
             mono && "font-mono",
             className,
           )}

@@ -93,7 +93,7 @@
   --destructive: #b54a40;
   --border: #e1e4e9;
   --input: #d6dae1;
-  --ring: #9a5a3e;
+  --ring: #9aa1ab; /* foco: gris neutro, no cobre (el dueño lo pidió sobrio) */
 
   --ok: #3d7a57;
   --warn: #a8742a;
@@ -113,7 +113,7 @@
   --sidebar-accent: #eef0f3;
   --sidebar-accent-foreground: #15171c;
   --sidebar-border: #e1e4e9;
-  --sidebar-ring: #9a5a3e;
+  --sidebar-ring: #9aa1ab;
 
   --shadow-primary: none;
   --shadow-glow: none;
@@ -139,7 +139,7 @@
   --destructive: #cc6a5e;
   --border: #3b3933;
   --input: #45423b;
-  --ring: #b2704f;
+  --ring: #77736a;
 
   --ok: #6fa584;
   --warn: #cfa05a;
@@ -159,7 +159,7 @@
   --sidebar-accent: #312f29;
   --sidebar-accent-foreground: #eceae4;
   --sidebar-border: #3b3933;
-  --sidebar-ring: #b2704f;
+  --sidebar-ring: #77736a;
 }
 
 /* Tema por defecto (antes de hidratar) */
@@ -208,10 +208,10 @@ html.light {
     input, textarea, select { font-size: 13px; }
   }
 
-  /* Focus: ring sutil, no glow */
+  /* Focus: solo el borde en gris neutro, sin halo */
   input:focus, textarea:focus, select:focus {
     outline: none;
-    box-shadow: 0 0 0 1px var(--ring), 0 0 0 4px color-mix(in oklch, var(--ring) 12%, transparent);
+    box-shadow: 0 0 0 1px var(--ring);
   }
 
   /* Scrollbar minimalista */

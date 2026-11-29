@@ -108,7 +108,7 @@ export function Field({ label, hint, children, className }: { label: ReactNode; 
 }
 
 export const selectCorp =
-  "h-9 w-full rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50";
+  "h-9 w-full rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/15 disabled:opacity-50";
 
 // ─────────── KPI ───────────
 export function KpiCard({
@@ -230,7 +230,7 @@ export function DataTable<T>({
                 value={q}
                 onChange={(e) => { setQ(e.target.value); setPage(0); }}
                 placeholder={search.placeholder}
-                className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-2 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+                className="h-8 w-full rounded-md border border-input bg-background pl-8 pr-2 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/15"
                 aria-label={search.placeholder}
               />
             </div>

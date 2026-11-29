@@ -331,7 +331,7 @@ export function HorarioView() {
               <div className="grid gap-1.5">
                 <Label className="text-[12px]">Día</Label>
                 <Select value={dia} onValueChange={(v) => setDia(v as DiaSemana)}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {DIAS_ORDEN.map((d) => <SelectItem key={d} value={d}>{DIA_SEMANA_META[d].label}</SelectItem>)}
                   </SelectContent>
@@ -340,7 +340,7 @@ export function HorarioView() {
               <div className="grid gap-1.5">
                 <Label className="text-[12px]">Tipo</Label>
                 <Select value={tipo} onValueChange={(v) => setTipo(v as TipoHorario)}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(Object.keys(TIPO_HORARIO_META) as TipoHorario[]).map((t) => <SelectItem key={t} value={t}>{TIPO_HORARIO_META[t].label}</SelectItem>)}
                   </SelectContent>
