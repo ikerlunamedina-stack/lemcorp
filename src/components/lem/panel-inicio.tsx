@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useDatos } from "@/lib/hooks/use-datos";
 import { Esqueleto, EsqueletoFilas, EsqueletoLista } from "@/components/lem/esqueleto";
-import { BarrasPorMes, Ranking, type FilaMes } from "@/components/lem/graficos-inicio";
+import { Avisos, BarrasPorMes, ClasesABC, EstadoEquipos, Ranking, type Aviso, type FilaMes } from "@/components/lem/graficos-inicio";
 
 interface DatosPanel {
   documentos: { tipo: TipoMov; estado: EstadoDoc; cantidad: number }[];
@@ -31,6 +31,11 @@ interface DatosPanel {
     almacenes: { almacenId: string; nombre: string; unidades: number; valor: number }[];
     meses: FilaMes[];
     usuarios: { usuario: string; n: number }[];
+    criticos: { total: number; lista: { sku: string; nombre: string; total: number; minimo: number }[] };
+    despachados: { nombre: string; udm: string | null; total: number }[];
+    categorias: { nombre: string; unidades: number; valor: number }[];
+    abc: { A: number; B: number; C: number };
+    equipos: Partial<Record<"DISPONIBLE" | "AVERIADO" | "EN_RETIRO" | "DESPACHADO", number>>;
   };
 }
 
@@ -61,6 +66,20 @@ export function PanelInicio() {
 
   const nombre = auth.usuario?.nombre?.split(/\s+/)[0] ?? "";
   const g = datos?.graficos;
+  // Las notas del Bloc del sistema anterior NO se muestran: no están separadas por empresa (se verían entre empresas).
+
+  const avisos: Aviso[] = [];
+  if (datos && g) {
+    if (g.criticos.total)
+      avisos.push({ id: "criticos", tono: "danger", href: "/productos", texto: <>{g.criticos.total} {g.criticos.total === 1 ? "producto está" : "productos están"} en o bajo su mínimo: {g.criticos.lista.slice(0, 3).map((c) => c.nombre).join(", ")}{g.criticos.total > 3 ? "…" : ""}</> });
+    const porAprobar = totalEstado("EN_REVISION"), porValidar = totalEstado("LISTO");
+    if (porAprobar) avisos.push({ id: "aprobar", tono: "warn", href: "/transferencias", texto: <>{porAprobar} {porAprobar === 1 ? "documento espera" : "documentos esperan"} aprobación</> });
+    if (porValidar) avisos.push({ id: "validar", tono: "warn", href: "/transferencias", texto: <>{porValidar} {porValidar === 1 ? "documento aprobado falta" : "documentos aprobados faltan"} validar (el stock aún no se mueve)</> });
+    if (datos.ordenes.LISTA) avisos.push({ id: "sot", tono: "warn", href: "/liquidaciones", texto: <>{datos.ordenes.LISTA} SOT enviadas por los técnicos esperan revisión</> });
+    if (g.equipos.EN_RETIRO) avisos.push({ id: "retiro", href: "/stock", texto: <>{g.equipos.EN_RETIRO} equipos retirados a clientes faltan devolver al almacén</> });
+    if (g.equipos.AVERIADO) avisos.push({ id: "averiado", href: "/stock", texto: <>{g.equipos.AVERIADO} equipos marcados como averiados</> });
+    if (!avisos.length) avisos.push({ id: "ok", tono: "ok", texto: "Todo en orden: no hay pendientes ni productos bajo su mínimo" });
+  }
 
   return (
     <PageBody>
@@ -83,6 +102,8 @@ export function PanelInicio() {
           No se pudo cargar el resumen: {error}
         </div>
       )}
+
+      {avisos.length > 0 ? <Avisos avisos={avisos} /> : cargando && <Esqueleto className="mb-4 h-11 w-full rounded-lg" />}
 
       {/* Indicadores */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -127,6 +148,60 @@ export function PanelInicio() {
               }))}
             />
           ) : <EsqueletoLista filas={6} alto="h-7" />}
+        </Panel>
+      </div>
+
+      {/* Stock crítico, lo que más sale y valor por categoría */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Panel title={`Stock crítico${g?.criticos.total ? ` · ${g.criticos.total}` : ""}`} flush>
+          {!g ? <EsqueletoLista filas={5} alto="h-7" className="p-4" /> : !g.criticos.total ? (
+            <p className="px-4 py-8 text-center text-[12.5px] text-muted-foreground">Ningún producto está en o bajo su mínimo</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {g.criticos.lista.map((c) => (
+                <li key={c.sku} className="anim-aparecer flex items-center justify-between gap-3 px-4 py-2 text-[12.5px]">
+                  <span className="min-w-0">
+                    <span className="block truncate" title={c.nombre}>{c.nombre}</span>
+                    <span className="block font-mono text-[11px] text-muted-foreground">{c.sku}</span>
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">
+                    <span className={cn("font-semibold", c.total === 0 ? "text-danger" : "text-warn")}>{c.total.toLocaleString("es-PE")}</span>
+                    <span className="text-muted-foreground"> / mín. {c.minimo.toLocaleString("es-PE")}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+        <Panel title="Lo que más sale · 90 días">
+          {g ? (
+            <Ranking
+              vacio="Sin salidas validadas en los últimos 90 días"
+              filas={g.despachados.map((d) => ({ nombre: d.nombre, valor: d.total, texto: `${d.total.toLocaleString("es-PE")} ${d.udm?.toLowerCase() ?? "und"}` }))}
+            />
+          ) : <EsqueletoLista filas={5} alto="h-7" />}
+        </Panel>
+        <Panel title={g?.hayPrecios === false ? "Stock por categoría (unidades)" : "Valor por categoría"}>
+          {g ? (
+            <Ranking
+              vacio="Todavía no hay stock registrado"
+              filas={g.categorias.map((c) => ({
+                nombre: c.nombre,
+                valor: g.hayPrecios ? c.valor : c.unidades,
+                texto: g.hayPrecios ? soles(c.valor) : c.unidades.toLocaleString("es-PE"),
+              }))}
+            />
+          ) : <EsqueletoLista filas={5} alto="h-7" />}
+        </Panel>
+      </div>
+
+      {/* Clasificación ABC y equipos con serie */}
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Panel title="Clasificación ABC del stock">
+          {g ? <ClasesABC abc={g.abc} /> : <EsqueletoLista filas={3} alto="h-8" />}
+        </Panel>
+        <Panel title="Equipos con serie">
+          {g ? <EstadoEquipos equipos={g.equipos} /> : <EsqueletoLista filas={3} alto="h-8" />}
         </Panel>
       </div>
 

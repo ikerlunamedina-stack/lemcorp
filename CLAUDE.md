@@ -39,7 +39,7 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 - IA "Alana": `src/app/api/ia/route.ts` + `src/lib/server/contexto-ia.ts` (contexto real de la base; sin clave de OpenRouter responde con reglas).
 - Pantallas heredadas (sistema anterior en un blob JSON) siguen existiendo; migración en `scripts/migrar-fase1.ts`.
   Están marcadas con `heredado: true` en `src/lib/navegacion.ts` y no salen en el menú (tampoco la campana, el pie con datos antiguos ni los atajos del clic derecho). Se entra por su dirección; para volver a mostrarlas: `NEXT_PUBLIC_MOSTRAR_HEREDADAS=1`. El dashboard anterior está en `/dashboard`.
-- Inicio (`/`): tablero en `src/components/lem/panel-inicio.tsx` + `/api/v1/panel` (indicadores, valor del stock, gráficos en `graficos-inicio.tsx`: documentos validados por mes, stock por almacén, operaciones por usuario; pendientes y últimos documentos).
+- Inicio (`/`): tablero en `src/components/lem/panel-inicio.tsx` + `/api/v1/panel` (indicadores, valor del stock, gráficos en `graficos-inicio.tsx`: documentos validados por mes, stock por almacén, operaciones por usuario, stock crítico, lo que más sale, valor por categoría, ABC, equipos con serie; franja de avisos rotativa; pendientes y últimos documentos). Las notas del Bloc antiguo NO van en avisos: viven en el blob compartido y no están separadas por empresa (falta modelo `Nota` por empresa).
 - Colores: sobrios y empresariales (el dueño no quiere nada infantil ni muy colorido). Primario = cobre apagado; gráficos con `--chart-*` (cobre, piedra, arena). Oscuro = grafito cálido suave, no negro. Sin morado.
 
 ## Estado y pendientes (29/11/2026)

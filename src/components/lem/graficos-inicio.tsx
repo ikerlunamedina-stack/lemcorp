@@ -2,6 +2,9 @@
 // Gráficos del Inicio, con la paleta sobria del sistema (--chart-*): cobre, piedra, arena.
 // - BarrasPorMes: documentos validados por mes (recepciones, transferencias, salidas).
 // - Ranking: barras horizontales en HTML (nombres legibles, sin cortar), para almacenes o usuarios.
+// - Avisos (franja rotativa), ClasesABC y EstadoEquipos.
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
 
@@ -80,5 +83,113 @@ export function Ranking({ filas, vacio, className }: {
         </li>
       ))}
     </ul>
+  );
+}
+
+// ─────────── Avisos rotativos ───────────
+export interface Aviso { id: string; texto: React.ReactNode; href?: string; tono?: "neutral" | "warn" | "danger" | "ok" }
+
+const TONO_AVISO = { neutral: "bg-primary", warn: "bg-warn", danger: "bg-danger", ok: "bg-ok" } as const;
+
+/** Franja de avisos: cambia sola cada 6 s (se detiene con el mouse encima) y se puede elegir con los puntos. */
+export function Avisos({ avisos }: { avisos: Aviso[] }) {
+  const [i, setI] = useState(0);
+  const [pausa, setPausa] = useState(false);
+  const n = avisos.length;
+  useEffect(() => {
+    if (n <= 1 || pausa) return;
+    const t = setInterval(() => setI((x) => (x + 1) % n), 6000);
+    return () => clearInterval(t);
+  }, [n, pausa]);
+  if (!n) return null;
+  const a = avisos[i % n];
+  const contenido = (
+    <span key={a.id} className="anim-aparecer flex min-w-0 items-center gap-2.5">
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", TONO_AVISO[a.tono ?? "neutral"])} />
+      <span className="min-w-0 truncate">{a.texto}</span>
+    </span>
+  );
+  return (
+    <div
+      className="mb-4 flex h-11 items-center gap-3 rounded-lg border border-border bg-card px-4 text-[13px]"
+      onMouseEnter={() => setPausa(true)} onMouseLeave={() => setPausa(false)}
+      role="status" aria-live="polite"
+    >
+      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Avisos</span>
+      <span className="h-4 w-px shrink-0 bg-border" />
+      {a.href ? <Link href={a.href} className="flex min-w-0 flex-1 hover:text-primary">{contenido}</Link> : <span className="flex min-w-0 flex-1">{contenido}</span>}
+      {n > 1 && (
+        <span className="flex shrink-0 items-center gap-1">
+          {avisos.map((x, k) => (
+            <button
+              key={x.id} type="button" aria-label={`Aviso ${k + 1} de ${n}`} onClick={() => setI(k)}
+              className={cn("h-1.5 rounded-full transition-all", k === i % n ? "w-4 bg-foreground/70" : "w-1.5 bg-foreground/20 hover:bg-foreground/40")}
+            />
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// ─────────── Clasificación ABC ───────────
+export function ClasesABC({ abc }: { abc: { A: number; B: number; C: number } }) {
+  const total = abc.A + abc.B + abc.C;
+  if (!total) return <p className="py-8 text-center text-[12.5px] text-muted-foreground">Faltan precios en los productos para calcularla</p>;
+  const filas = [
+    { clase: "A", n: abc.A, desc: "80 % del valor", color: "var(--chart-1)" },
+    { clase: "B", n: abc.B, desc: "siguiente 15 %", color: "var(--chart-3)" },
+    { clase: "C", n: abc.C, desc: "último 5 %", color: "var(--chart-2)" },
+  ];
+  return (
+    <ul className="space-y-3">
+      {filas.map((f) => (
+        <li key={f.clase} className="flex items-center gap-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-[13px] font-semibold">{f.clase}</span>
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex items-baseline justify-between text-[12.5px]">
+              <span className="text-muted-foreground">{f.desc}</span>
+              <span className="font-medium tabular-nums">{f.n.toLocaleString("es-PE")} productos</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-accent">
+              <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(2, (f.n / total) * 100)}%`, background: f.color }} />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ─────────── Estado de equipos con serie ───────────
+export function EstadoEquipos({ equipos }: { equipos: Partial<Record<"DISPONIBLE" | "AVERIADO" | "EN_RETIRO" | "DESPACHADO", number>> }) {
+  const estados = [
+    { k: "DISPONIBLE", label: "Disponibles", color: "var(--ok)" },
+    { k: "DESPACHADO", label: "Instalados / despachados", color: "var(--chart-2)" },
+    { k: "EN_RETIRO", label: "Retirados por devolver", color: "var(--warn)" },
+    { k: "AVERIADO", label: "Averiados", color: "var(--danger)" },
+  ] as const;
+  const total = estados.reduce((s, e) => s + (equipos[e.k] ?? 0), 0);
+  if (!total) return <p className="py-8 text-center text-[12.5px] text-muted-foreground">Todavía no hay equipos con serie registrados</p>;
+  return (
+    <div>
+      <p className="text-[22px] font-semibold leading-none tabular-nums">{total.toLocaleString("es-PE")}<span className="ml-1.5 text-[12px] font-normal text-muted-foreground">equipos</span></p>
+      <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-accent">
+        {estados.map((e) => (equipos[e.k] ?? 0) > 0 && (
+          <div key={e.k} style={{ width: `${((equipos[e.k] ?? 0) / total) * 100}%`, background: e.color }} />
+        ))}
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12.5px]">
+        {estados.map((e) => (
+          <li key={e.k} className="flex items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+              <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: e.color }} />
+              <span className="truncate">{e.label}</span>
+            </span>
+            <span className="font-medium tabular-nums">{(equipos[e.k] ?? 0).toLocaleString("es-PE")}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

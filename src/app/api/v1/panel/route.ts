@@ -28,6 +28,65 @@ export async function GET() {
       ...(soloAlmacen ? { almacen: { OR: [{ id: soloAlmacen }, { padreId: soloAlmacen }] } } : {}),
     };
 
+    // ── Gráficos ──
+    const desde = new Date(); desde.setMonth(desde.getMonth() - 5, 1); desde.setHours(0, 0, 0, 0);
+    const hace90 = new Date(Date.now() - 90 * 86400000);
+    const filtroStock = soloAlmacen ? Prisma.sql`AND (a.id = ${soloAlmacen} OR a."padreId" = ${soloAlmacen})` : Prisma.empty;
+    const filtroMov = soloAlmacen ? Prisma.sql`AND ("almacenOrigenId" = ${soloAlmacen} OR "almacenDestinoId" = ${soloAlmacen})` : Prisma.empty;
+    // Se lanzan a la vez que las consultas de arriba (una sola espera a la base)
+    const graficosP = Promise.all([
+      db.$queryRaw<{ almacenId: string; nombre: string; unidades: number; valor: number }[]>`
+        SELECT a.id AS "almacenId", a.nombre, SUM(s.cantidad)::int AS unidades,
+               COALESCE(SUM(s.cantidad * COALESCE(p.precio, 0)), 0)::float AS valor
+        FROM "Stock" s JOIN "Almacen" a ON a.id = s."almacenId" JOIN "Producto" p ON p.id = s."productoId"
+        WHERE a."empresaId" = ${u.empresaId} AND s.cantidad > 0 ${filtroStock}
+        GROUP BY a.id, a.nombre`,
+      db.$queryRaw<{ mes: Date; tipo: string; n: number }[]>`
+        SELECT date_trunc('month', COALESCE("validadoEn", fecha)) AS mes, tipo::text AS tipo, COUNT(*)::int AS n
+        FROM "Movimiento"
+        WHERE "empresaId" = ${u.empresaId} AND "legacyId" IS NULL AND referencia IS NOT NULL
+          AND estado = 'HECHO' AND COALESCE("validadoEn", fecha) >= ${desde} ${filtroMov}
+        GROUP BY 1, 2`,
+      db.movimiento.groupBy({
+        by: ["usuario"],
+        where: { ...docsWhere, usuario: { not: null }, createdAt: { gte: hace90 } },
+        _count: { _all: true },
+        orderBy: { _count: { usuario: "desc" } },
+        take: 6,
+      }),
+      // Productos en o bajo su mínimo (stock físico total)
+      db.$queryRaw<{ sku: string; nombre: string; total: number; minimo: number }[]>`
+        SELECT p.sku, p.nombre, COALESCE(SUM(s.cantidad), 0)::int AS total, p."stockMin" AS minimo
+        FROM "Producto" p
+        LEFT JOIN "Stock" s ON s."productoId" = p.id
+          AND s."almacenId" IN (SELECT a.id FROM "Almacen" a WHERE a."empresaId" = ${u.empresaId} ${filtroStock})
+        WHERE p."empresaId" = ${u.empresaId} AND p.activo AND p."stockMin" > 0
+        GROUP BY p.id
+        HAVING COALESCE(SUM(s.cantidad), 0) <= p."stockMin"
+        ORDER BY COALESCE(SUM(s.cantidad), 0)::float / p."stockMin" ASC
+        LIMIT 50`,
+      // Lo que más sale (salidas validadas, incluye lo instalado en liquidaciones), últimos 90 días
+      db.$queryRaw<{ nombre: string; udm: string | null; total: number }[]>`
+        SELECT p.nombre, p.udm, SUM(i.cantidad)::int AS total
+        FROM "MovimientoItem" i JOIN "Movimiento" m ON m.id = i."movimientoId" JOIN "Producto" p ON p.id = i."productoId"
+        WHERE m."empresaId" = ${u.empresaId} AND m."legacyId" IS NULL AND m.tipo = 'SALIDA' AND m.estado = 'HECHO'
+          AND COALESCE(m."validadoEn", m.fecha) >= ${hace90} ${soloAlmacen ? Prisma.sql`AND (m."almacenOrigenId" = ${soloAlmacen})` : Prisma.empty}
+        GROUP BY p.id, p.nombre, p.udm
+        ORDER BY 3 DESC
+        LIMIT 6`,
+      // Valor por producto (para categorías y clasificación ABC)
+      db.$queryRaw<{ categoria: string | null; unidades: number; valor: number }[]>`
+        SELECT p.categoria, SUM(s.cantidad)::int AS unidades, COALESCE(SUM(s.cantidad * COALESCE(p.precio, 0)), 0)::float AS valor
+        FROM "Stock" s JOIN "Almacen" a ON a.id = s."almacenId" JOIN "Producto" p ON p.id = s."productoId"
+        WHERE a."empresaId" = ${u.empresaId} AND s.cantidad > 0 ${filtroStock}
+        GROUP BY p.id, p.categoria`,
+      db.equipo.groupBy({
+        by: ["estado"],
+        where: { empresaId: u.empresaId, ...(soloAlmacen ? { almacen: { OR: [{ id: soloAlmacen }, { padreId: soloAlmacen }] } } : {}) },
+        _count: { _all: true },
+      }),
+    ]);
+
     const [docs, ots, almacenes, recientes] = await Promise.all([
       db.movimiento.groupBy({
         by: ["tipo", "estado"],
@@ -51,32 +110,25 @@ export async function GET() {
       }),
     ]);
 
-    // ── Gráficos ──
-    const desde = new Date(); desde.setMonth(desde.getMonth() - 5, 1); desde.setHours(0, 0, 0, 0);
-    const hace90 = new Date(Date.now() - 90 * 86400000);
-    const filtroStock = soloAlmacen ? Prisma.sql`AND (a.id = ${soloAlmacen} OR a."padreId" = ${soloAlmacen})` : Prisma.empty;
-    const filtroMov = soloAlmacen ? Prisma.sql`AND ("almacenOrigenId" = ${soloAlmacen} OR "almacenDestinoId" = ${soloAlmacen})` : Prisma.empty;
-    const [stockAlm, porMes, porUsuario] = await Promise.all([
-      db.$queryRaw<{ almacenId: string; nombre: string; unidades: number; valor: number }[]>`
-        SELECT a.id AS "almacenId", a.nombre, SUM(s.cantidad)::int AS unidades,
-               COALESCE(SUM(s.cantidad * COALESCE(p.precio, 0)), 0)::float AS valor
-        FROM "Stock" s JOIN "Almacen" a ON a.id = s."almacenId" JOIN "Producto" p ON p.id = s."productoId"
-        WHERE a."empresaId" = ${u.empresaId} AND s.cantidad > 0 ${filtroStock}
-        GROUP BY a.id, a.nombre`,
-      db.$queryRaw<{ mes: Date; tipo: string; n: number }[]>`
-        SELECT date_trunc('month', COALESCE("validadoEn", fecha)) AS mes, tipo::text AS tipo, COUNT(*)::int AS n
-        FROM "Movimiento"
-        WHERE "empresaId" = ${u.empresaId} AND "legacyId" IS NULL AND referencia IS NOT NULL
-          AND estado = 'HECHO' AND COALESCE("validadoEn", fecha) >= ${desde} ${filtroMov}
-        GROUP BY 1, 2`,
-      db.movimiento.groupBy({
-        by: ["usuario"],
-        where: { ...docsWhere, usuario: { not: null }, createdAt: { gte: hace90 } },
-        _count: { _all: true },
-        orderBy: { _count: { usuario: "desc" } },
-        take: 6,
-      }),
-    ]);
+    const [stockAlm, porMes, porUsuario, criticos, despachados, porProducto, equiposEstado] = await graficosP;
+
+    // Categorías (por valor si hay precios, si no por unidades)
+    const cats = new Map<string, { unidades: number; valor: number }>();
+    for (const r of porProducto) {
+      const k = r.categoria?.trim() || "Sin categoría";
+      const c = cats.get(k) ?? { unidades: 0, valor: 0 };
+      c.unidades += r.unidades; c.valor += r.valor; cats.set(k, c);
+    }
+    // ABC: A = productos que suman el 80 % del valor, B = el siguiente 15 %, C = el resto
+    const valores = porProducto.map((r) => r.valor).filter((v) => v > 0).sort((a, b) => b - a);
+    const totalValor = valores.reduce((s, v) => s + v, 0);
+    const abc = { A: 0, B: 0, C: 0 };
+    let acumulado = 0;
+    for (const v of valores) {
+      const antes = acumulado / (totalValor || 1);
+      acumulado += v;
+      if (antes < 0.8) abc.A++; else if (antes < 0.95) abc.B++; else abc.C++;
+    }
     const meses = Array.from({ length: 6 }, (_, i) => {
       const d = new Date(desde); d.setMonth(desde.getMonth() + i);
       const fila = { mes: d.toISOString().slice(0, 7), ENTRADA: 0, TRANSFERENCIA: 0, SALIDA: 0, AJUSTE: 0 };
@@ -91,6 +143,12 @@ export async function GET() {
       almacenes: [...stockAlm].sort((x, y) => (hayPrecios ? y.valor - x.valor : y.unidades - x.unidades)).slice(0, 7),
       meses,
       usuarios: porUsuario.map((r) => ({ usuario: r.usuario as string, n: r._count._all })),
+      criticos: { total: criticos.length, lista: criticos.slice(0, 8) },
+      despachados,
+      categorias: [...cats.entries()].map(([nombre, c]) => ({ nombre, ...c }))
+        .sort((x, y) => (hayPrecios ? y.valor - x.valor : y.unidades - x.unidades)).slice(0, 6),
+      abc,
+      equipos: Object.fromEntries(equiposEstado.map((e) => [e.estado, e._count._all])) as Partial<Record<"DISPONIBLE" | "AVERIADO" | "EN_RETIRO" | "DESPACHADO", number>>,
     };
 
     const esContrata = (a: (typeof almacenes)[number]) => a.tipo === "CONTRATISTA" || !!a.padreId || !!a.persona;
