@@ -82,6 +82,7 @@ async function prepararDatos(input: DocumentoInput) {
     items,
   });
   exigirMismaZona(input.tipoOperacion, ctx.origen, ctx.destino);
+  await exigirAlmacenNoTecnico(input.tipo, ctx.origen, ctx.destino);
   for (const [campo, id] of [["socio", input.socioId], ["transportista", input.transportistaId]] as const) {
     if (!id) continue;
     const s = await db.socio.findUnique({ where: { id } });
@@ -89,6 +90,30 @@ async function prepararDatos(input: DocumentoInput) {
     if (campo === "transportista" && s.categoria !== "TRANSPORTISTA") throw new ErrorNegocio("El socio elegido no es un transportista");
   }
   return { ctx, items };
+}
+
+/** ¿Es el almacén de un técnico / cuadrilla? (cuelga de una zona o tiene un técnico asignado) */
+async function esAlmacenDeTecnico(a: { id: string; padreId: string | null }) {
+  if (a.padreId) return true;
+  return !!(await db.persona.findFirst({ where: { almacenId: a.id }, select: { id: true } }));
+}
+
+/**
+ * Lo que llega del operador entra SOLO por una recepción a un almacén (no al stock de un técnico), y las salidas
+ * (devolución al operador, baja) salen SOLO de un almacén. Al técnico el material le llega por transferencia
+ * —que él mismo confirma— y lo devuelve al almacén por transferencia antes de cualquier salida.
+ */
+async function exigirAlmacenNoTecnico(
+  tipo: TipoMovimiento,
+  origen?: { id: string; padreId: string | null; nombre: string },
+  destino?: { id: string; padreId: string | null; nombre: string },
+) {
+  if (tipo === "ENTRADA" && destino && (await esAlmacenDeTecnico(destino))) {
+    throw new ErrorNegocio(`«${destino.nombre}» es el stock de un técnico: la recepción entra a un almacén y luego se le entrega con una transferencia`);
+  }
+  if (tipo === "SALIDA" && origen && (await esAlmacenDeTecnico(origen))) {
+    throw new ErrorNegocio(`«${origen.nombre}» es el stock de un técnico: primero devuelve el material al almacén con una transferencia y haz la salida desde ahí`);
+  }
 }
 
 /**

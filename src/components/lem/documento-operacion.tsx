@@ -257,8 +257,12 @@ export function DocumentoOperacion({ clase, id, inicial }: {
     const orig = lado === "destino" && lados ? almacenes.find((a) => a.id === origenId) : undefined;
     const zonaOrigen = orig ? (esContrata(orig) ? orig.padreId : orig.id) : null;
     const enZona = (a: AlmacenOpt) => !zonaOrigen || (esContrata(a) ? a.padreId === zonaOrigen : a.id === zonaOrigen);
+    // Recepciones entran a un almacén y las salidas salen de un almacén: nunca el stock de un técnico
+    const deTecnico = (a: AlmacenOpt) => !!a.padreId || !!a.persona;
+    const soloAlmacenes = (clase === "recepciones" && lado === "destino") || (clase === "salidas" && lado === "origen");
     return almacenes
       .filter((a) => a.obraId === proyectoId && (a.activo || a.id === origenId || a.id === destinoId))
+      .filter((a) => !soloAlmacenes || !deTecnico(a) || a.id === (lado === "origen" ? origenId : destinoId))
       .filter((a) => !clasePedida || (clasePedida === "contrata") === esContrata(a) || a.id === (lado === "origen" ? origenId : destinoId))
       .filter((a) => lado !== "destino" || !lados || lados.origen === lados.destino && lados.origen === "almacen" || enZona(a) || a.id === destinoId)
       .map((a) => ({ value: a.id, label: nombreDe(a), sub: [a.codigo, a.padreId ? zonaPorId.get(a.padreId)?.nombre : null].filter(Boolean).join(" · ") || undefined }));

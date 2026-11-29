@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 // Fase 1 — Administración de la estructura real: Empresa → Obras → Almacenes,
 // stock por almacén, técnicos y movimientos. Todo se elige de listas; los
 // nombres se normalizan para que no existan duplicados ("Altas lima." = "ALTAS LIMA").
@@ -607,7 +608,7 @@ function ZonaDelAlmacen({ almacen, almacenes, onCambio }: { almacen: Almacen; al
   );
 }
 
-// ─────────── Panel del almacén: stock + nuevo movimiento + historial ───────────
+// ─────────── Panel del almacén: stock + historial (los movimientos se hacen con documentos) ───────────
 function PanelAlmacen({
   empresaId, almacen, obraNombre, almacenes, personas, productos, onCambio,
 }: {
@@ -748,25 +749,16 @@ function PanelAlmacen({
         getRowId={(s) => `${s.ubicacionId}|${s.productoId}`}
         defaultSort={{ id: "producto", dir: "asc" }}
         search={{ placeholder: "Buscar SKU o producto…", match: (s, q) => normalizarNombre(`${s.sku} ${s.nombre}`).includes(normalizarNombre(q)) }}
-        emptyMessage="Este almacén aún no tiene stock. Registra una entrada o una transferencia."
+        emptyMessage="Este almacén aún no tiene stock. El material entra con una recepción o una transferencia."
         dense
       />
 
-      {perm.operar(almacen.id) ? (
-        <NuevoMovimiento
-          empresaId={empresaId}
-          almacen={almacen}
-          almacenes={almacenes}
-          personas={personas}
-          productos={productos}
-          stock={(stock ?? []).filter((s) => s.ubicacionId === principal?.id)}
-          onHecho={async () => { await cargar(); await onCambio(); }}
-        />
-      ) : (
-        <div className="rounded-2xl bg-card p-4 text-[13px] text-muted-foreground shadow-sm">
-          Solo lectura: tu rol no permite registrar movimientos en este almacén.
-        </div>
-      )}
+      <p className="rounded-lg border border-border bg-card px-4 py-3 text-[12.5px] text-muted-foreground">
+        El material se mueve con documentos, que pasan por revisión y aprobación:{" "}
+        <Link href="/recepciones" className="font-medium text-primary hover:underline">Recepciones</Link> (lo que llega del operador),{" "}
+        <Link href="/transferencias" className="font-medium text-primary hover:underline">Transferencias</Link> (a técnicos y entre almacenes) y{" "}
+        <Link href="/salidas" className="font-medium text-primary hover:underline">Salidas</Link> (devoluciones al operador y bajas).
+      </p>
 
       <div className="rounded-2xl bg-card p-4 shadow-sm">
         <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Últimos movimientos</p>
@@ -802,153 +794,6 @@ function PanelAlmacen({
       </div>
       {verReservas && <DialogoReservas fila={verReservas} onCerrar={() => setVerReservas(null)} />}
     </div>
-  );
-}
-
-// ─────────── Formulario de movimiento (todo por selección) ───────────
-function NuevoMovimiento({
-  empresaId, almacen, almacenes, personas, productos, stock, onHecho,
-}: {
-  empresaId: string;
-  almacen: Almacen;
-  almacenes: (Almacen & { obra: Obra })[];
-  personas: Persona[];
-  productos: Producto[];
-  stock: FilaStock[];
-  onHecho: () => Promise<void>;
-}) {
-  const [tipo, setTipo] = useState<"ENTRADA" | "SALIDA" | "TRANSFERENCIA">("TRANSFERENCIA");
-  const [destinoId, setDestinoId] = useState("");
-  const [personaId, setPersonaId] = useState("");
-  const [productoId, setProductoId] = useState("");
-  const [cantidad, setCantidad] = useState("");
-  const [series, setSeries] = useState("");
-  const [documento, setDocumento] = useState("");
-  const [guardando, setGuardando] = useState(false);
-
-  const producto = productos.find((p) => p.id === productoId);
-  const disponible = stock.find((s) => s.productoId === productoId)?.cantidad ?? 0;
-  const listaSeries = series.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
-  const cant = producto?.requiereSerie ? listaSeries.length : Number(cantidad) || 0;
-  const otrosAlmacenes = almacenes.filter((a) => a.id !== almacen.id);
-  // En salidas/transferencias solo se ofrecen productos con stock en este almacén
-  const opcionesProducto = tipo === "ENTRADA" ? productos : productos.filter((p) => (stock.find((s) => s.productoId === p.id)?.cantidad ?? 0) > 0);
-
-  let error = "";
-  if (!almacen.activo) error = "Este almacén está desactivado";
-  else if (!productoId) error = "Elige un producto";
-  else if (cant <= 0) error = producto?.requiereSerie ? "Escanea o pega las series" : "Indica la cantidad";
-  else if (tipo !== "ENTRADA" && cant > disponible) error = `Solo hay ${disponible} en este almacén`;
-  else if (tipo === "TRANSFERENCIA" && !destinoId) error = "Elige el almacén de destino";
-  else if (tipo === "SALIDA" && !personaId) error = "Elige el técnico que recibe";
-
-  const enviar = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (error) return;
-    setGuardando(true);
-    try {
-      await api("/api/v1/movimientos", {
-        method: "POST",
-        body: JSON.stringify({
-          empresaId,
-          tipo,
-          almacenOrigenId: tipo === "ENTRADA" ? undefined : almacen.id,
-          almacenDestinoId: tipo === "ENTRADA" ? almacen.id : tipo === "TRANSFERENCIA" ? destinoId : undefined,
-          personaId: tipo === "SALIDA" ? personaId : undefined,
-          documento: documento || undefined,
-          items: [{ productoId, cantidad: cant, series: listaSeries.length ? listaSeries : undefined }],
-        }),
-      });
-      toast({ title: `${TIPO_MOV[tipo].label} registrada`, description: `${cant} × ${producto?.nombre}` });
-      setCantidad(""); setSeries(""); setDocumento(""); setProductoId("");
-      await onHecho();
-    } catch (err) {
-      avisarError(err);
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  return (
-    <form onSubmit={enviar} className="rounded-2xl bg-card p-4 shadow-sm">
-      <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Movimiento rápido · ubicación principal (STOCK). Para otras ubicaciones usa Operaciones → Transferencias</p>
-
-      <div className="mb-3 inline-flex rounded-lg bg-muted p-0.5">
-        {(["TRANSFERENCIA", "SALIDA", "ENTRADA"] as const).map((t) => {
-          const Icon = TIPO_MOV[t].icon;
-          return (
-            <button
-              key={t}
-              type="button"
-              onClick={() => { setTipo(t); setProductoId(""); }}
-              className={cn("flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors",
-                tipo === t ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
-            >
-              <Icon className="h-3.5 w-3.5" /> {TIPO_MOV[t].label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        {tipo === "TRANSFERENCIA" && (
-          <label className="space-y-1 text-[12px] text-muted-foreground">
-            Almacén de destino
-            <select className={selectCls} value={destinoId} onChange={(e) => setDestinoId(e.target.value)}>
-              <option value="">— Elegir —</option>
-              {otrosAlmacenes.map((a) => <option key={a.id} value={a.id}>{a.obra.nombre} · {a.nombre}</option>)}
-            </select>
-            {otrosAlmacenes.length === 0 && <span className="text-amber-600">Crea otro almacén para poder transferir.</span>}
-          </label>
-        )}
-        {tipo === "SALIDA" && (
-          <label className="space-y-1 text-[12px] text-muted-foreground">
-            Técnico que recibe
-            <select className={selectCls} value={personaId} onChange={(e) => setPersonaId(e.target.value)}>
-              <option value="">— Elegir —</option>
-              {personas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-            </select>
-          </label>
-        )}
-        <label className="space-y-1 text-[12px] text-muted-foreground">
-          Producto
-          <select className={selectCls} value={productoId} onChange={(e) => { setProductoId(e.target.value); setSeries(""); setCantidad(""); }}>
-            <option value="">— Elegir —</option>
-            {opcionesProducto.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.sku} · {p.nombre}{tipo !== "ENTRADA" ? ` (${stock.find((s) => s.productoId === p.id)?.cantidad ?? 0})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        {producto && !producto.requiereSerie && (
-          <label className="space-y-1 text-[12px] text-muted-foreground">
-            Cantidad {tipo !== "ENTRADA" && <span>(disponible: {disponible})</span>}
-            <Input type="number" min={1} step={1} value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
-          </label>
-        )}
-        <label className="space-y-1 text-[12px] text-muted-foreground">
-          Guía / documento (opcional)
-          <Input value={documento} onChange={(e) => setDocumento(e.target.value)} placeholder="Ej: EG07-00005170" />
-        </label>
-      </div>
-
-      {producto?.requiereSerie && (
-        <label className="mt-3 block space-y-1 text-[12px] text-muted-foreground">
-          Series ({listaSeries.length}) — este producto se controla por serie: escanea o pega una por línea
-          <Textarea rows={4} value={series} onChange={(e) => setSeries(e.target.value)} className="font-mono text-[12px]" />
-        </label>
-      )}
-
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <p className={cn("text-[12px]", error ? "text-muted-foreground" : "text-emerald-600")}>
-          {error || `Listo: ${cant} × ${producto?.nombre}`}
-        </p>
-        <Button type="submit" disabled={!!error || guardando}>
-          {guardando && <Loader2 className="h-4 w-4 animate-spin" />} Registrar
-        </Button>
-      </div>
-    </form>
   );
 }
 
