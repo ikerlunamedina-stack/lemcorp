@@ -142,7 +142,7 @@ export default function CuadrePage() {
           }
         />
         <p className="mt-2 text-[11.5px] text-muted-foreground">
-          «Debería tener» es lo que Pirwa registra en su poder al cierre del periodo. Si al contar lo que tiene no coincide, la diferencia se corrige con un ajuste.
+          «Debería tener» es lo que Pirwa registra en su poder al cierre del periodo. Si al contar lo que tiene no coincide, avisa a logística para regularizarlo.
         </p>
       </PageBody>
 
@@ -158,8 +158,8 @@ function DetalleTecnico({ id, rango, onCerrar }: { id: string | null; rango: { d
 
   const exportar = () => datos && descargarCsv(
     `cuadre-${(t?.nombre ?? "tecnico").toLowerCase().replace(/\s+/g, "-")}-${rango.desde}-a-${rango.hasta}.csv`,
-    ["SKU", "Producto", "Unidad", "Saldo al inicio", "Recibió", "Retiró a clientes", "Instaló en SOT", "Devolvió", "Ajustes", "Debería tener", "En SOT por aprobar"],
-    datos.productos.map((p) => [p.sku, p.nombre, p.udm ?? "UNIDADES", p.inicial, p.recibido, p.retirado, p.instalado, p.devuelto, p.ajuste, p.final, p.reservado]),
+    ["SKU", "Producto", "Unidad", "Saldo al inicio", "Recibió", "Retiró a clientes", "Instaló en SOT", "Devolvió", "Debería tener", "En SOT por aprobar"],
+    datos.productos.map((p) => [p.sku, p.nombre, p.udm ?? "UNIDADES", p.inicial, p.recibido, p.retirado, p.instalado, p.devuelto, p.final, p.reservado]),
   );
 
   const num = (x: number, signo = "") => (x ? <span className="tabular-nums">{signo}{n(x)}</span> : <span className="text-muted-foreground/60">—</span>);
@@ -191,7 +191,7 @@ function DetalleTecnico({ id, rango, onCerrar }: { id: string | null; rango: { d
             {/* Producto por producto */}
             <div className="px-5 py-3">
               <div className="overflow-x-auto rounded-md border border-border">
-                <table className="w-full min-w-[640px] text-[12.5px]">
+                <table className="w-full min-w-[580px] text-[12.5px]">
                   <thead className="bg-muted/40 text-[11px] text-muted-foreground">
                     <tr className="[&>th]:px-2.5 [&>th]:py-2 [&>th]:font-medium">
                       <th className="text-left">Producto</th>
@@ -200,12 +200,11 @@ function DetalleTecnico({ id, rango, onCerrar }: { id: string | null; rango: { d
                       <th className="text-right">Retiró</th>
                       <th className="text-right">Instaló</th>
                       <th className="text-right">Devolvió</th>
-                      <th className="text-right">Ajustes</th>
                       <th className="text-right text-foreground">Debería tener</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {datos.productos.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">Sin material en este periodo.</td></tr>}
+                    {datos.productos.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Sin material en este periodo.</td></tr>}
                     {datos.productos.map((p) => (
                       <tr key={p.productoId} className="[&>td]:px-2.5 [&>td]:py-2">
                         <td className="max-w-[220px]">
@@ -217,7 +216,6 @@ function DetalleTecnico({ id, rango, onCerrar }: { id: string | null; rango: { d
                         <td className="text-right">{num(p.retirado, "+")}</td>
                         <td className="text-right">{num(p.instalado, "−")}</td>
                         <td className="text-right">{num(p.devuelto, "−")}</td>
-                        <td className="text-right">{p.ajuste ? <span className="tabular-nums">{p.ajuste > 0 ? "+" : "−"}{n(Math.abs(p.ajuste))}</span> : <span className="text-muted-foreground/60">—</span>}</td>
                         <td className="text-right font-semibold tabular-nums">{n(p.final)}</td>
                       </tr>
                     ))}

@@ -66,7 +66,7 @@ const ESTADOS_EQUIPO = [
 ] as const;
 
 const CLASE_DE_TIPO: Record<TipoMov, ClaseDoc> = { ENTRADA: "recepciones", TRANSFERENCIA: "transferencias", SALIDA: "salidas", AJUSTE: "ajustes" };
-const ORDEN_CLASES: ClaseDoc[] = ["recepciones", "transferencias", "salidas", "ajustes"];
+const ORDEN_CLASES: ClaseDoc[] = ["recepciones", "transferencias", "salidas"];
 
 function saludo() {
   const h = new Date().getHours();

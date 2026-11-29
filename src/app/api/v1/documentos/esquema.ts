@@ -65,8 +65,9 @@ export function exigirPermisoDocumento(
   d: { almacenOrigenId?: string | null; almacenDestinoId?: string | null },
 ) {
   if (u.rol === "CONSULTA") throw new ErrorNegocio("Tu rol es de solo lectura", 403);
+  // Pirwa no usa ajustes de inventario (decisión del dueño): lo recibido por error se corrige con una salida y una nueva recepción
+  if (tipo === "AJUSTE") throw new ErrorNegocio("Pirwa no usa ajustes de inventario: corrige con una salida y una nueva recepción", 403);
   if (u.rol === "TECNICO") throw new ErrorNegocio("Los documentos los registra el almacén o logística", 403);
-  if (tipo === "AJUSTE" && u.rol === "ALMACENERO") throw new ErrorNegocio("Los ajustes de inventario solo los hace un supervisor o administrador", 403);
   if (u.rol === "ALMACENERO") {
     const propio = tipo === "ENTRADA" ? d.almacenDestinoId : d.almacenOrigenId;
     if (!u.almacenId || propio !== u.almacenId) {
