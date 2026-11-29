@@ -34,6 +34,7 @@ export async function GET() {
     const filtroStock = soloAlmacen ? Prisma.sql`AND (a.id = ${soloAlmacen} OR a."padreId" = ${soloAlmacen})` : Prisma.empty;
     const filtroMov = soloAlmacen ? Prisma.sql`AND ("almacenOrigenId" = ${soloAlmacen} OR "almacenDestinoId" = ${soloAlmacen})` : Prisma.empty;
     // Se lanzan a la vez que las consultas de arriba (una sola espera a la base)
+    const hace365 = new Date(); hace365.setDate(hace365.getDate() - 365); hace365.setHours(0, 0, 0, 0);
     const graficosP = Promise.all([
       db.$queryRaw<{ almacenId: string; nombre: string; unidades: number; valor: number }[]>`
         SELECT a.id AS "almacenId", a.nombre, SUM(s.cantidad)::int AS unidades,
@@ -80,6 +81,16 @@ export async function GET() {
         FROM "Stock" s JOIN "Almacen" a ON a.id = s."almacenId" JOIN "Producto" p ON p.id = s."productoId"
         WHERE a."empresaId" = ${u.empresaId} AND s.cantidad > 0 ${filtroStock}
         GROUP BY p.id, p.categoria`,
+      // Velocidad operativa: lo despachado a cuadrillas (consignación entregada validada) por día, último año
+      db.$queryRaw<{ dia: string; unidades: number; valor: number }[]>`
+        SELECT to_char((COALESCE(m."validadoEn", m.fecha) AT TIME ZONE 'UTC') AT TIME ZONE 'America/Lima', 'YYYY-MM-DD') AS dia, SUM(i.cantidad)::int AS unidades,
+               COALESCE(SUM(i.cantidad * COALESCE(i."precioUnitario", p.precio, 0)), 0)::float AS valor
+        FROM "MovimientoItem" i JOIN "Movimiento" m ON m.id = i."movimientoId" JOIN "Producto" p ON p.id = i."productoId"
+        WHERE m."empresaId" = ${u.empresaId} AND m."legacyId" IS NULL AND m.estado = 'HECHO'
+          AND m."tipoOperacion" = 'CONSIGNACION_ENTREGADA' AND COALESCE(m."validadoEn", m.fecha) >= ${hace365} ${filtroMov}
+        GROUP BY 1`,
+      db.producto.count({ where: { empresaId: u.empresaId, activo: true } }),
+      db.movimiento.count({ where: { ...docsWhere, estado: "HECHO", tipoOperacion: "CONSIGNACION_ENTREGADA" } }),
       db.equipo.groupBy({
         by: ["estado"],
         where: { empresaId: u.empresaId, ...(soloAlmacen ? { almacen: { OR: [{ id: soloAlmacen }, { padreId: soloAlmacen }] } } : {}) },
@@ -110,7 +121,7 @@ export async function GET() {
       }),
     ]);
 
-    const [stockAlm, porMes, porUsuario, criticos, despachados, porProducto, equiposEstado] = await graficosP;
+    const [stockAlm, porMes, porUsuario, criticos, despachados, porProducto, velocidad, nProductos, nDespachos, equiposEstado] = await graficosP;
 
     // Categorías (por valor si hay precios, si no por unidades)
     const cats = new Map<string, { unidades: number; valor: number }>();
@@ -148,6 +159,10 @@ export async function GET() {
       categorias: [...cats.entries()].map(([nombre, c]) => ({ nombre, ...c }))
         .sort((x, y) => (hayPrecios ? y.valor - x.valor : y.unidades - x.unidades)).slice(0, 6),
       abc,
+      velocidad: velocidad.map((v) => ({ dia: v.dia, unidades: v.unidades, valor: v.valor }))
+        .sort((x, y) => x.dia.localeCompare(y.dia)),
+      productos: nProductos,
+      despachos: nDespachos,
       equipos: Object.fromEntries(equiposEstado.map((e) => [e.estado, e._count._all])) as Partial<Record<"DISPONIBLE" | "AVERIADO" | "EN_RETIRO" | "DESPACHADO", number>>,
     };
 
