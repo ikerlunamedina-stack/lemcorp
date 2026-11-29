@@ -119,7 +119,7 @@ export const SECCIONES: SeccionNav[] = [
       {
         titulo: "Herramientas",
         items: [
-          { href: "/horario", label: "Horario", icon: Calendar, permiso: "ver_horario", heredado: true },
+          { href: "/horario", label: "Horario", icon: Calendar, permiso: "ver_horario" },
           { href: "/bloc", label: "Bloc de notas", icon: StickyNote, permiso: "ver_bloc", heredado: true },
           { href: "/ia", label: "Alana (asistente IA)", icon: Sparkles, permiso: "usar_ia" },
           { href: "/notificaciones", label: "Avisos", icon: Bell, permiso: "ver_notificaciones", heredado: true },
