@@ -14,7 +14,7 @@ import { reservasPorUbicacion } from "@/lib/server/reservas";
 
 async function almacenDelTecnico(u: UsuarioSesion) {
   if (u.rol !== "TECNICO" || !u.almacenId) throw new ErrorNegocio("Solo un técnico con almacén asignado puede pedir reabastecimiento", 403);
-  const a = await db.almacen.findUnique({ where: { id: u.almacenId }, select: { id: true, nombre: true, padreId: true, empresaId: true, padre: { select: { id: true, nombre: true, activo: true } } } });
+  const a = await db.almacen.findUnique({ where: { id: u.almacenId }, select: { id: true, nombre: true, padreId: true, empresaId: true, padre: { select: { id: true, nombre: true, activo: true, obra: { select: { nombre: true } } } } } });
   if (!a || a.empresaId !== u.empresaId) throw new ErrorNegocio("Tu almacén no existe", 404);
   return a;
 }
@@ -46,8 +46,14 @@ export async function datosReabastecimiento(u: UsuarioSesion) {
     const libre = Math.max(0, f.cantidad - (reservasZona.get(`${f.ubicacionId}|${f.productoId}`) ?? 0));
     if (libre > 0 || productos.has(f.productoId)) fila(f).enZona += libre;
   }
-  const lista = [...productos.values()].sort((x, y) => (y.tengo > 0 ? 1 : 0) - (x.tengo > 0 ? 1 : 0) || x.nombre.localeCompare(y.nombre, "es"));
-  return { almacen: { id: a.id, nombre: a.nombre }, zona: zona ? { id: zona.id, nombre: zona.nombre } : null, productos: lista, entregas };
+  // Orden alfabético (como un catálogo): el técnico busca por nombre; "ya tienes N" se ve en cada fila
+  const lista = [...productos.values()].sort((x, y) => x.nombre.localeCompare(y.nombre, "es"));
+  return {
+    almacen: { id: a.id, nombre: a.nombre },
+    zona: zona ? { id: zona.id, nombre: zona.nombre, proyecto: zona.obra.nombre } : null,
+    productos: lista,
+    entregas,
+  };
 }
 
 /** Pedidos y entregas que llegan al almacén del técnico: pendientes y los últimos cerrados. */

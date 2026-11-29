@@ -3,11 +3,13 @@
 // o vista detallada desglosando por serie y/o por obra. Físico · Reservado · En tránsito · Disponible.
 import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, PackagePlus, Search } from "lucide-react";
+import { ArrowLeft, Download, ListChecks, MoreVertical, PackagePlus, Search } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
 import { useAuth } from "@/components/lem/auth-provider";
 import { DataTable, PageBody, StatusPill, type Columna } from "@/components/lem/corp";
 import { DialogoReservas, type FilaConReserva } from "@/components/lem/dialogo-reservas";
+import { DialogoReabastecimiento } from "@/components/lem/reabastecimiento-tecnico";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { descargarCsv } from "@/lib/documentos-meta";
@@ -38,6 +40,8 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [reservasDe, setReservasDe] = useState<FilaConReserva | null>(null);
+  const [pidiendo, setPidiendo] = useState(false);
+  const [recarga, setRecarga] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -52,7 +56,7 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
       setFilas(st.stock);
     }).catch((e) => { toast({ title: "No se pudo cargar el stock", description: String(e?.message ?? e), variant: "destructive" }); setFilas([]); });
     return () => { vivo = false; };
-  }, [id]);
+  }, [id, recarga]);
 
   useEffect(() => {
     if (!porSerie || series) return;
@@ -135,7 +139,7 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
       {texto}
     </button>
   );
-  const titulo = general ? "Stock General" : almacen?.nombre ?? (filas ? "Almacén" : "…");
+  const titulo = general ? "Stock General" : almacen?.nombre ?? (esTecnico ? usuario?.almacenNombre : null) ?? (filas ? "Almacén" : "…");
 
   return (
     <AppShell>
@@ -153,9 +157,18 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
           </div>
           <div className="flex items-center gap-2">
             {esTecnico ? (
-              <Button asChild size="sm">
-                <Link href="/tecnico?pedir=1"><PackagePlus className="h-4 w-4" /> Pedir reabastecimiento</Link>
-              </Button>
+              <>
+                <Button size="sm" onClick={() => setPidiendo(true)}><PackagePlus className="h-4 w-4" /> Pedir reabastecimiento</Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Más opciones"><MoreVertical className="h-4 w-4" /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={exportar} disabled={!visibles.length}><Download className="h-4 w-4" /> Exportar</DropdownMenuItem>
+                    <DropdownMenuItem asChild><Link href="/solicitudes"><ListChecks className="h-4 w-4" /> Mis solicitudes</Link></DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
             ) : esContrata && (
               <Button asChild size="sm">
                 <Link href={`/transferencias/nuevo?tipo=CONSIGNACION_ENTREGADA&destino=${id}${almacen?.padreId ? `&origen=${almacen.padreId}` : ""}`}>
@@ -163,9 +176,11 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
                 </Link>
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={exportar} disabled={!visibles.length} aria-label="Exportar a CSV" title={sel.size ? `Exportar ${sel.size} seleccionado(s)` : "Exportar a CSV"}>
-              <Download className="h-4 w-4" />
-            </Button>
+            {!esTecnico && (
+              <Button size="sm" variant="ghost" onClick={exportar} disabled={!visibles.length} aria-label="Exportar a CSV" title={sel.size ? `Exportar ${sel.size} seleccionado(s)` : "Exportar a CSV"}>
+                <Download className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
 
@@ -201,6 +216,8 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
         />
       </PageBody>
       {reservasDe && <DialogoReservas fila={reservasDe} onCerrar={() => setReservasDe(null)} />}
+      {/* Al enviar la solicitud se recarga el stock: lo pedido aparece "En tránsito" hasta que el técnico lo confirme */}
+      {esTecnico && <DialogoReabastecimiento abierto={pidiendo} onCerrar={() => setPidiendo(false)} onEnviado={() => setRecarga((x) => x + 1)} />}
     </AppShell>
   );
 }

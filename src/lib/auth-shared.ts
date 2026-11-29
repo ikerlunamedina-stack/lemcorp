@@ -55,7 +55,7 @@ export const esLogistica = (rol?: RolUsuario | null) => !!rol && ROLES_LOGISTICA
  * Además, cada API comprueba que solo vea y toque lo de SU almacén.
  */
 export function rutaPermitidaTecnico(pathname: string, metodo: string, almacenId: string | null): boolean {
-  if (pathname === "/tecnico" || pathname === "/cambiar-password" || pathname.startsWith("/api/auth/")) return true;
+  if (pathname === "/tecnico" || pathname === "/solicitudes" || pathname === "/cambiar-password" || pathname.startsWith("/api/auth/")) return true;
   if (/^\/liquidaciones\/[^/]+$/.test(pathname) && pathname !== "/liquidaciones/cargar" && pathname !== "/liquidaciones/servicios") return true;
   if (almacenId && pathname === `/stock/${almacenId}`) return true;
   // Pedir reabastecimiento y confirmar lo que recibe (la API comprueba que sea de SU almacén)

@@ -51,12 +51,6 @@ export default function VistaTecnicoPage() {
   const almacenId = esTecnico ? usuario?.almacenId ?? "" : elegido;
   const [ordenes, setOrdenes] = useState<OTFila[] | null>(null);
   const [verLiquidadas, setVerLiquidadas] = useState(false);
-  // "Pedir reabastecimiento" desde Mi stock llega con ?pedir=1 y abre la lista directamente
-  const [pedirAlEntrar, setPedirAlEntrar] = useState(false);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee la dirección solo en el navegador
-    setPedirAlEntrar(new URLSearchParams(window.location.search).get("pedir") === "1");
-  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- técnico recordado en este dispositivo
@@ -111,7 +105,7 @@ export default function VistaTecnicoPage() {
           )}
         </div>
 
-        {esTecnico && almacenId && <PanelReabastecimiento abrirAlCargar={pedirAlEntrar} />}
+        {esTecnico && almacenId && <PanelReabastecimiento />}
 
         {!almacenId ? (
           <p className="py-10 text-center text-[13px] text-muted-foreground">{esTecnico ? "Tu usuario no tiene un almacén asignado. Pide a tu administrador que te lo asigne." : "Elige un técnico para ver sus SOT."}</p>

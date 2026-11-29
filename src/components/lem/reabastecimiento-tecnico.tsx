@@ -1,14 +1,16 @@
 "use client";
-// Reabastecimiento desde el celular del técnico:
-//  - "Pedir reabastecimiento": lista de sus productos (y lo que hay en su zona) → elige cantidades → se crea el pedido.
-//  - "Por recibir": lo que el almacén ya despachó → el técnico confirma que lo recibió (recién ahí entra a su stock)
-//    o reporta un problema.
-//  - "Pedidos enviados": esperando que el almacén los despache (los puede cancelar).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Loader2, Minus, PackageCheck, PackagePlus, Plus, Search, Send, TriangleAlert, X } from "lucide-react";
+// Reabastecimiento pedido por el técnico (mismo recorrido que la referencia, con la marca y colores de Pirwa):
+//  - DialogoReabastecimiento: "Pedir reabastecimiento" → almacén que surte → material disponible (con "ya tienes N")
+//    → Revisar → "Revisa tu solicitud" → Confirmar y enviar. Nace en revisión del almacén.
+//  - ListaSolicitudes ("Mis solicitudes"): por recibir (el técnico confirma que lo recibió: recién ahí entra a su stock),
+//    en revisión del almacén (las puede cancelar) e historial.
+//  - PanelReabastecimiento: bloque para la vista /tecnico (botón + lo que hay por recibir + enlace a Mis solicitudes).
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Check, ChevronRight, Loader2, Minus, Package, PackageCheck, PackagePlus, Plus, Search, Send, TriangleAlert, X } from "lucide-react";
 import { StatusPill } from "@/components/lem/corp";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
@@ -17,15 +19,21 @@ import { normalizarNombre } from "@/lib/normalizar";
 import { cn } from "@/lib/utils";
 
 interface ProductoPedido { productoId: string; sku: string; nombre: string; udm: string | null; requiereSerie: boolean; tengo: number; enZona: number }
-interface Entrega {
+export interface Entrega {
   id: string; referencia: string | null; estado: "BORRADOR" | "EN_REVISION" | "LISTO" | "HECHO" | "CANCELADO"; pedido: boolean;
   instrucciones: string | null; observacion: string | null; usuario: string | null; createdAt: string; validadoEn: string | null;
   almacenOrigen: { nombre: string } | null;
   items: { cantidad: number; series: string[]; producto: { sku: string; nombre: string; udm: string | null } }[];
 }
-interface Datos { almacen: { id: string; nombre: string }; zona: { id: string; nombre: string } | null; productos: ProductoPedido[]; entregas: Entrega[] }
+export interface DatosReabastecimiento {
+  almacen: { id: string; nombre: string };
+  zona: { id: string; nombre: string; proyecto: string } | null;
+  productos: ProductoPedido[];
+  entregas: Entrega[];
+}
 
 const n = (x: number) => x.toLocaleString("es-PE");
+const und = (u: string | null) => (u ?? "UNIDADES").toUpperCase();
 
 async function enviar(url: string, cuerpo: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
@@ -34,59 +42,225 @@ async function enviar(url: string, cuerpo: unknown) {
   return j;
 }
 
-/** Bloque completo para la vista del técnico: botón de pedir + por recibir + pedidos enviados + historial. */
-export function PanelReabastecimiento({ abrirAlCargar = false }: { abrirAlCargar?: boolean }) {
-  const [datos, setDatos] = useState<Datos | null>(null);
-  const [abierto, setAbierto] = useState(false);
-  const [verHistorial, setVerHistorial] = useState(false);
-
-  const yaAbrio = useRef(false);
-  const cargar = useCallback(() => {
+/** Datos del técnico: productos para pedir y sus solicitudes. */
+export function useReabastecimiento() {
+  const [datos, setDatos] = useState<DatosReabastecimiento | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const pedir = useCallback(() =>
     fetch("/api/v1/reabastecimiento", { cache: "no-store" }).then((r) => r.json())
-      .then((j) => {
-        if (!j.ok) throw new Error(j.error);
-        setDatos(j);
-        // Viene de "Pedir reabastecimiento" en Mi stock: se abre la lista una sola vez
-        if (abrirAlCargar && !yaAbrio.current) { yaAbrio.current = true; setAbierto(true); }
-      })
-      .catch((e) => toast({ title: "No se pudo cargar tu material", description: String(e?.message ?? e), variant: "destructive" }));
-  }, [abrirAlCargar]);
-  useEffect(() => { cargar(); }, [cargar]);
+      .then((j) => { if (!j.ok) throw new Error(j.error); setDatos(j); })
+      .catch((e) => toast({ title: "No se pudo cargar tu material", description: String(e?.message ?? e), variant: "destructive" }))
+      .finally(() => setCargando(false)), []);
+  const cargar = useCallback(() => { setCargando(true); return pedir(); }, [pedir]);
+  useEffect(() => { pedir(); }, [pedir]);
+  return { datos, cargar, cargando };
+}
 
-  const porRecibir = (datos?.entregas ?? []).filter((e) => e.estado === "LISTO");
-  const enviados = (datos?.entregas ?? []).filter((e) => e.estado === "EN_REVISION" || e.estado === "BORRADOR");
-  const historial = (datos?.entregas ?? []).filter((e) => e.estado === "HECHO" || e.estado === "CANCELADO");
+// ─────────── Ventana "Pedir reabastecimiento" ───────────
+export function DialogoReabastecimiento({ abierto, onCerrar, onEnviado }: { abierto: boolean; onCerrar: () => void; onEnviado?: () => void }) {
+  const [datos, setDatos] = useState<DatosReabastecimiento | null>(null);
+  const [cant, setCant] = useState<Record<string, number>>({});
+  const [q, setQ] = useState("");
+  const [nota, setNota] = useState("");
+  const [paso, setPaso] = useState<"elegir" | "revisar">("elegir");
+  const [enviando, setEnviando] = useState(false);
+
+  // Cada vez que se abre: lista fresca (el disponible cambia con los pedidos de otros técnicos) y formulario limpio
+  useEffect(() => {
+    if (!abierto) return;
+    let vivo = true;
+    fetch("/api/v1/reabastecimiento", { cache: "no-store" }).then((r) => r.json())
+      .then((j) => { if (!vivo) return; if (!j.ok) throw new Error(j.error); setDatos(j); })
+      .catch((e) => { if (vivo) toast({ title: "No se pudo cargar el material", description: String(e?.message ?? e), variant: "destructive" }); });
+    return () => { vivo = false; setCant({}); setQ(""); setNota(""); setPaso("elegir"); setDatos(null); };
+  }, [abierto]);
+
+  const productos = useMemo(() => datos?.productos ?? [], [datos]);
+  const lista = useMemo(() => {
+    const t = normalizarNombre(q);
+    return productos.filter((p) => !t || normalizarNombre(`${p.nombre} ${p.sku}`).includes(t));
+  }, [productos, q]);
+  const elegidos = productos.filter((p) => (cant[p.productoId] ?? 0) > 0);
+  const totalUnd = elegidos.reduce((s, p) => s + (cant[p.productoId] ?? 0), 0);
+  const poner = (p: ProductoPedido, v: number) => setCant((c) => ({ ...c, [p.productoId]: Math.max(0, Math.min(p.enZona, Math.floor(v || 0))) }));
+
+  const confirmar = async () => {
+    setEnviando(true);
+    try {
+      const j = await enviar("/api/v1/reabastecimiento", { items: elegidos.map((p) => ({ productoId: p.productoId, cantidad: cant[p.productoId] })), nota: nota.trim() || undefined });
+      toast({ title: "Solicitud enviada · en revisión del almacén", description: `${j.documento.referencia}. Entra a tu stock cuando confirmes que lo recibiste.` });
+      onEnviado?.();
+      onCerrar();
+    } catch (e) {
+      toast({ title: "No se pudo enviar la solicitud", description: String((e as Error)?.message ?? e), variant: "destructive" });
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const resumen = (
+    <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+      <Package className="h-3.5 w-3.5" /> {elegidos.length} producto{elegidos.length === 1 ? "" : "s"} · {n(totalUnd)} unidades
+    </span>
+  );
 
   return (
-    <section className="mb-5">
-      <Button className="h-11 w-full text-[14px]" onClick={() => setAbierto(true)} disabled={!datos}>
-        {datos ? <PackagePlus className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />} Pedir reabastecimiento
-      </Button>
+    <Dialog open={abierto} onOpenChange={(v) => !v && !enviando && onCerrar()}>
+      <DialogContent className="flex max-h-[92dvh] max-w-[440px] flex-col gap-0 p-0">
+        <DialogHeader className="space-y-0.5 border-b border-border px-5 pb-3 pt-4 text-left">
+          <DialogTitle className="text-[16px]">Pedir reabastecimiento</DialogTitle>
+          <DialogDescription className="truncate text-[12px] uppercase">{datos?.almacen.nombre ?? "…"}</DialogDescription>
+        </DialogHeader>
 
+        {!datos ? (
+          <div className="flex items-center justify-center gap-2 py-12 text-[13px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Cargando…</div>
+        ) : !datos.zona ? (
+          <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">Tu almacén no tiene un almacén de zona asignado. Pide a logística que lo asigne.</p>
+        ) : paso === "elegir" ? (
+          <div className="flex min-h-0 flex-1 flex-col px-5 pt-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Almacén de origen</p>
+            <div className="mt-1 flex h-9 items-center rounded-md border border-border bg-muted/40 px-3 text-[13px] font-medium">{datos.zona.nombre}</div>
+            <p className="mt-1 text-[11px] text-muted-foreground">Tu almacén de zona · proyecto {datos.zona.proyecto}</p>
+
+            <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Material disponible en el almacén</p>
+            <div className="relative mt-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto o SKU…" className="h-9 pl-8 text-[13px]" />
+            </div>
+            <ul className="-mx-1 mt-2 min-h-[180px] flex-1 space-y-1.5 overflow-y-auto px-1 pb-3">
+              {lista.length === 0 && <li className="py-8 text-center text-[13px] text-muted-foreground">{productos.length ? "Nada coincide con la búsqueda" : "El almacén no tiene material disponible"}</li>}
+              {lista.map((p) => {
+                const v = cant[p.productoId] ?? 0;
+                const sinStock = p.enZona <= 0;
+                return (
+                  <li key={p.productoId} className={cn("flex items-center gap-2 rounded-md border px-3 py-2 transition-colors", v > 0 ? "border-primary/50 bg-primary/5" : "border-border bg-card")}>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12.5px] font-semibold uppercase">{p.nombre}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        <span className="font-mono">{p.sku}</span> · {und(p.udm)} · {sinStock ? <span className="text-danger">sin disponible</span> : <>disp. {n(p.enZona)}</>}
+                        {p.tengo > 0 && <> · <span className="font-medium text-warn">ya tienes {n(p.tengo)}</span></>}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-border">
+                      <button type="button" aria-label={`Quitar uno de ${p.nombre}`} disabled={v <= 0} onClick={() => poner(p, v - 1)}
+                        className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-30">
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        inputMode="numeric" aria-label={`Cantidad de ${p.nombre}`} disabled={sinStock}
+                        value={v} onFocus={(e) => e.target.select()} onChange={(e) => poner(p, Number(e.target.value.replace(/\D/g, "")))}
+                        className="h-8 w-11 border-x border-border bg-background text-center text-[13px] tabular-nums outline-none disabled:opacity-40"
+                      />
+                      <button type="button" aria-label={`Añadir uno de ${p.nombre}`} disabled={sinStock || v >= p.enZona} onClick={() => poner(p, v + 1)}
+                        className="flex h-8 w-8 items-center justify-center text-muted-foreground hover:bg-accent disabled:opacity-30">
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col px-5 pt-3">
+            <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12.5px]">
+              Te surte: <b>{datos.zona.nombre}</b> · proyecto {datos.zona.proyecto}
+            </div>
+            <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Revisa tu solicitud</p>
+            <ul className="mt-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+              {elegidos.map((p) => (
+                <li key={p.productoId} className="flex items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[12.5px] font-semibold uppercase">{p.nombre}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground"><span className="font-mono">{p.sku}</span>{p.tengo > 0 && <> · <span className="text-warn">ya tienes {n(p.tengo)}</span></>}</span>
+                  </span>
+                  <span className="shrink-0 text-[13px] font-semibold tabular-nums">pides {n(cant[p.productoId])}</span>
+                </li>
+              ))}
+            </ul>
+            <Textarea value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} rows={2} placeholder="Nota para el almacén (opcional)" className="mt-2 text-[13px]" />
+            <p className="mt-2 pb-3 text-[11px] leading-snug text-muted-foreground">
+              Nace en revisión del almacén. El almacén asigna las series de los equipos que las llevan. Entra a tu stock solo cuando tú confirmes que lo recibiste.
+            </p>
+          </div>
+        )}
+
+        {datos?.zona && (
+          <div className="flex items-center justify-between gap-2 border-t border-border px-5 py-3">
+            {resumen}
+            {paso === "elegir" ? (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={onCerrar}>Cancelar</Button>
+                <Button size="sm" disabled={!elegidos.length} onClick={() => setPaso("revisar")}>Revisar <ArrowRight className="h-3.5 w-3.5" /></Button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={enviando} onClick={() => setPaso("elegir")}>Volver</Button>
+                <Button size="sm" disabled={enviando} onClick={confirmar}>
+                  {enviando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} Confirmar y enviar <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─────────── Mis solicitudes ───────────
+export function ListaSolicitudes({ entregas, onCambio }: { entregas: Entrega[]; onCambio: () => void }) {
+  const [verHistorial, setVerHistorial] = useState(false);
+  const porRecibir = entregas.filter((e) => e.estado === "LISTO");
+  const enviados = entregas.filter((e) => e.estado === "EN_REVISION" || e.estado === "BORRADOR");
+  const historial = entregas.filter((e) => e.estado === "HECHO" || e.estado === "CANCELADO");
+  if (!entregas.length) return <p className="rounded-lg border border-dashed border-border px-3 py-8 text-center text-[13px] text-muted-foreground">Todavía no enviaste solicitudes al almacén.</p>;
+  return (
+    <div className="space-y-5">
+      {porRecibir.length > 0 && (
+        <section>
+          <h2 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground"><PackageCheck className="h-3.5 w-3.5" /> Por recibir · {porRecibir.length}</h2>
+          <div className="space-y-2">{porRecibir.map((e) => <TarjetaEntrega key={e.id} e={e} onCambio={onCambio} />)}</div>
+        </section>
+      )}
+      {enviados.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">En revisión del almacén · {enviados.length}</h2>
+          <div className="space-y-2">{enviados.map((e) => <TarjetaEntrega key={e.id} e={e} onCambio={onCambio} />)}</div>
+        </section>
+      )}
+      {historial.length > 0 && (
+        <section>
+          <button type="button" onClick={() => setVerHistorial((v) => !v)} className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
+            Historial · {historial.length} {verHistorial ? "▾" : "▸"}
+          </button>
+          {verHistorial && <div className="space-y-2">{historial.map((e) => <TarjetaEntrega key={e.id} e={e} onCambio={onCambio} />)}</div>}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Bloque para /tecnico: botón de pedir, lo que hay por recibir y enlace a Mis solicitudes. */
+export function PanelReabastecimiento() {
+  const { datos, cargar } = useReabastecimiento();
+  const [abierto, setAbierto] = useState(false);
+  const porRecibir = (datos?.entregas ?? []).filter((e) => e.estado === "LISTO");
+  const enRevision = (datos?.entregas ?? []).filter((e) => e.estado === "EN_REVISION" || e.estado === "BORRADOR").length;
+  return (
+    <section className="mb-5">
+      <Button className="h-11 w-full text-[14px]" onClick={() => setAbierto(true)}><PackagePlus className="h-4 w-4" /> Pedir reabastecimiento</Button>
+      <Link href="/solicitudes" className="mt-2 flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-[13px] font-medium hover:bg-muted">
+        <span>Mis solicitudes{enRevision ? <span className="ml-1.5 text-[12px] font-normal text-muted-foreground">· {enRevision} en revisión</span> : null}</span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+      </Link>
       {porRecibir.length > 0 && (
         <div className="mt-4">
-          <h2 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <PackageCheck className="h-3.5 w-3.5" /> Por recibir · {porRecibir.length}
-          </h2>
+          <h2 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground"><PackageCheck className="h-3.5 w-3.5" /> Por recibir · {porRecibir.length}</h2>
           <div className="space-y-2">{porRecibir.map((e) => <TarjetaEntrega key={e.id} e={e} onCambio={cargar} />)}</div>
         </div>
       )}
-      {enviados.length > 0 && (
-        <div className="mt-4">
-          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Pedidos enviados · {enviados.length}</h2>
-          <div className="space-y-2">{enviados.map((e) => <TarjetaEntrega key={e.id} e={e} onCambio={cargar} />)}</div>
-        </div>
-      )}
-      {historial.length > 0 && (
-        <div className="mt-4">
-          <button type="button" onClick={() => setVerHistorial((v) => !v)} className="mb-2 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground">
-            Material recibido · {historial.length} {verHistorial ? "▾" : "▸"}
-          </button>
-          {verHistorial && <div className="space-y-2">{historial.map((e) => <TarjetaEntrega key={e.id} e={e} onCambio={cargar} />)}</div>}
-        </div>
-      )}
-
-      {datos && <DialogoPedido abierto={abierto} onCerrar={() => setAbierto(false)} datos={datos} onCreado={() => { setAbierto(false); cargar(); }} />}
+      <DialogoReabastecimiento abierto={abierto} onCerrar={() => setAbierto(false)} onEnviado={cargar} />
     </section>
   );
 }
@@ -101,7 +275,7 @@ function TarjetaEntrega({ e, onCambio }: { e: Entrega; onCambio: () => void }) {
     setTrabajando(accion);
     try {
       await enviar(`/api/v1/reabastecimiento/${e.id}`, { accion, nota: accion === "reportar" ? nota : undefined });
-      toast({ title: accion === "confirmar" ? "Recibido: ya está en tu stock" : accion === "cancelar" ? "Pedido cancelado" : "Reporte enviado al almacén" });
+      toast({ title: accion === "confirmar" ? "Recibido: ya está en tu stock" : accion === "cancelar" ? "Solicitud cancelada" : "Reporte enviado al almacén" });
       setReportando(false);
       onCambio();
     } catch (err) {
@@ -113,7 +287,7 @@ function TarjetaEntrega({ e, onCambio }: { e: Entrega; onCambio: () => void }) {
 
   const estado = {
     BORRADOR: { texto: "El almacén lo está corrigiendo", tone: "neutral" as const },
-    EN_REVISION: { texto: "Esperando despacho", tone: "warn" as const },
+    EN_REVISION: { texto: "En revisión del almacén", tone: "warn" as const },
     LISTO: { texto: "Despachado: confirma al recibir", tone: "info" as const },
     HECHO: { texto: "Recibido", tone: "ok" as const },
     CANCELADO: { texto: "Cancelado", tone: "danger" as const },
@@ -126,7 +300,7 @@ function TarjetaEntrega({ e, onCambio }: { e: Entrega; onCambio: () => void }) {
         <StatusPill tone={estado.tone}>{estado.texto}</StatusPill>
       </div>
       <p className="mt-0.5 text-[11.5px] text-muted-foreground">
-        {e.pedido ? "Tu pedido" : `Entrega de ${e.almacenOrigen?.nombre ?? "almacén"}`} · {fechaDoc(e.estado === "HECHO" ? e.validadoEn : e.createdAt)} · {n(total)} und
+        {e.pedido ? "Tu solicitud" : `Entrega de ${e.almacenOrigen?.nombre ?? "almacén"}`} · {fechaDoc(e.estado === "HECHO" ? e.validadoEn : e.createdAt)} · {n(total)} und
       </p>
       <ul className="mt-2 divide-y divide-border rounded-md border border-border text-[12.5px]">
         {e.items.map((i, k) => (
@@ -146,7 +320,7 @@ function TarjetaEntrega({ e, onCambio }: { e: Entrega; onCambio: () => void }) {
           <Button className="h-10" disabled={!!trabajando} onClick={() => accion("confirmar")}>
             {trabajando === "confirmar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Recibí todo, confirmar
           </Button>
-          <Button variant="outline" className="h-10" disabled={!!trabajando} onClick={() => setReportando(true)} aria-label="Reportar un problema">
+          <Button variant="outline" className="h-10" disabled={!!trabajando} onClick={() => setReportando(true)} aria-label="Reportar un problema" title="Reportar un problema">
             <TriangleAlert className="h-4 w-4" />
           </Button>
         </div>
@@ -164,118 +338,9 @@ function TarjetaEntrega({ e, onCambio }: { e: Entrega; onCambio: () => void }) {
       )}
       {e.pedido && e.estado === "EN_REVISION" && (
         <Button variant="ghost" size="sm" className="mt-2 text-destructive" disabled={!!trabajando} onClick={() => accion("cancelar")}>
-          {trabajando === "cancelar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Cancelar pedido
+          {trabajando === "cancelar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Cancelar solicitud
         </Button>
       )}
     </div>
-  );
-}
-
-function DialogoPedido({ abierto, onCerrar, datos, onCreado }: { abierto: boolean; onCerrar: () => void; datos: Datos; onCreado: () => void }) {
-  const [cant, setCant] = useState<Record<string, number>>({});
-  const [q, setQ] = useState("");
-  const [nota, setNota] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  const [revisar, setRevisar] = useState(false);
-
-  useEffect(() => { if (abierto) { setCant({}); setQ(""); setNota(""); setRevisar(false); } }, [abierto]);
-
-  const lista = useMemo(() => {
-    const t = normalizarNombre(q);
-    return datos.productos.filter((p) => !t || normalizarNombre(`${p.nombre} ${p.sku}`).includes(t));
-  }, [datos.productos, q]);
-  const elegidos = datos.productos.filter((p) => (cant[p.productoId] ?? 0) > 0);
-  const totalUnd = elegidos.reduce((s, p) => s + (cant[p.productoId] ?? 0), 0);
-
-  const poner = (p: ProductoPedido, v: number) => setCant((c) => ({ ...c, [p.productoId]: Math.max(0, Math.min(p.enZona, Math.floor(v || 0))) }));
-
-  const crear = async () => {
-    setEnviando(true);
-    try {
-      const j = await enviar("/api/v1/reabastecimiento", { items: elegidos.map((p) => ({ productoId: p.productoId, cantidad: cant[p.productoId] })), nota: nota.trim() || undefined });
-      toast({ title: `Pedido ${j.documento.referencia} enviado`, description: `${datos.zona?.nombre ?? "El almacén"} lo verá para despacharlo.` });
-      onCreado();
-    } catch (e) {
-      toast({ title: "No se pudo enviar el pedido", description: String((e as Error)?.message ?? e), variant: "destructive" });
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  return (
-    <Dialog open={abierto} onOpenChange={(v) => !v && !enviando && onCerrar()}>
-      <DialogContent className="flex max-h-[92dvh] max-w-md flex-col gap-3 p-4 sm:p-5">
-        <DialogHeader>
-          <DialogTitle>{revisar ? "Revisa tu pedido" : "Pedir reabastecimiento"}</DialogTitle>
-          <DialogDescription>
-            {datos.zona ? <>Se lo pides a <b className="text-foreground">{datos.zona.nombre}</b>. Entra a tu stock solo cuando tú confirmes que lo recibiste.</> : "Tu almacén no tiene un almacén de zona asignado. Pide a logística que lo asigne."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {!revisar ? (
-          <>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar producto o SKU" className="h-10 pl-8 text-[14px]" />
-            </div>
-            <ul className="-mx-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1">
-              {lista.length === 0 && <li className="py-8 text-center text-[13px] text-muted-foreground">{datos.productos.length ? "Nada coincide con la búsqueda" : "No hay productos en tu stock ni en tu zona"}</li>}
-              {lista.map((p) => {
-                const v = cant[p.productoId] ?? 0;
-                const sinZona = p.enZona <= 0;
-                return (
-                  <li key={p.productoId} className={cn("flex items-center gap-2 rounded-lg border px-2.5 py-2", v > 0 ? "border-primary/50 bg-primary/5" : "border-border")}>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium">{p.nombre}</p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        Tienes <b className="font-semibold text-foreground">{n(p.tengo)}</b> · {sinZona ? <span className="text-danger">sin stock en almacén</span> : <>almacén {n(p.enZona)}</>}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button type="button" aria-label={`Quitar uno de ${p.nombre}`} disabled={v <= 0} onClick={() => poner(p, v - 1)}
-                        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground disabled:opacity-30">
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <input
-                        inputMode="numeric" aria-label={`Cantidad de ${p.nombre}`} disabled={sinZona}
-                        value={v || ""} placeholder="0" onChange={(e) => poner(p, Number(e.target.value.replace(/\D/g, "")))}
-                        className="h-8 w-12 rounded-md border border-input bg-background text-center text-[13px] tabular-nums disabled:opacity-40"
-                      />
-                      <button type="button" aria-label={`Añadir uno de ${p.nombre}`} disabled={sinZona || v >= p.enZona} onClick={() => poner(p, v + 1)}
-                        className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground disabled:opacity-30">
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            <DialogFooter className="gap-2 sm:gap-2">
-              <Button className="h-11 w-full" disabled={!elegidos.length || !datos.zona} onClick={() => setRevisar(true)}>
-                {elegidos.length ? `Continuar · ${elegidos.length} producto${elegidos.length > 1 ? "s" : ""}, ${n(totalUnd)} und` : "Elige lo que necesitas"}
-              </Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <>
-            <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto rounded-md border border-border text-[13px]">
-              {elegidos.map((p) => (
-                <li key={p.productoId} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span className="min-w-0 truncate">{p.nombre}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">{n(cant[p.productoId])}</span>
-                </li>
-              ))}
-            </ul>
-            <Textarea value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} rows={2} placeholder="Nota para el almacén (opcional)" className="text-[13px]" />
-            <DialogFooter className="grid grid-cols-2 gap-2 sm:gap-2">
-              <Button variant="outline" className="h-11" disabled={enviando} onClick={() => setRevisar(false)}>Cambiar</Button>
-              <Button className="h-11" disabled={enviando} onClick={crear}>
-                {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Enviar pedido
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
