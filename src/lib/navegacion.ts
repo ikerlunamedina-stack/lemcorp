@@ -1,7 +1,7 @@
 // Estructura de navegación única: la usan la barra superior, el menú móvil y las migas de pan.
 import {
   ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Cpu,
-  FileText, Gauge, Handshake, Hash, History, LayoutDashboard, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
+  FileText, Gauge, Handshake, Scale, Hash, History, LayoutDashboard, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
   SlidersHorizontal, Smartphone, StickyNote, Tags, TrendingDown, Truck, Upload, UserCog, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Permiso } from "@/lib/types";
@@ -96,6 +96,7 @@ export const SECCIONES: SeccionNav[] = [
         items: [
           { href: "/stock", label: "Stock", icon: Warehouse, permiso: "ver_inventario", desc: "Centros de distribución y cuadrillas" },
           { href: "/kardex", label: "Kardex", icon: History, permiso: "ver_inventario", desc: "Entradas, salidas y saldo por producto" },
+          { href: "/cuadre", label: "Cuadre por técnico", icon: Scale, permiso: "ver_despachos", desc: "Recibido, instalado y en poder de cada técnico" },
           { href: "/reportes", label: "Reportes", icon: BarChart3, permiso: "ver_dashboard", heredado: true },
           { href: "/kpis", label: "KPIs", icon: Gauge, permiso: "ver_dashboard", heredado: true },
           { href: "/reporte-semanal", label: "Reporte semanal", icon: ClipboardList, permiso: "ver_dashboard", heredado: true },

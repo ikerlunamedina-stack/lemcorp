@@ -154,6 +154,7 @@ function Marco({ children, isChat = false }: AppShellProps) {
       "/": "Dashboard",
       "/inventario": "Inventario",
       "/equipos": "Equipos y series",
+      "/cuadre": "Cuadre por técnico",
       "/equipos-anterior": "Equipos (sistema anterior)",
       "/series": "Series",
       "/despachos": "Despachos",
