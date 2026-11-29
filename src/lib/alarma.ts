@@ -98,8 +98,8 @@ export function unlockAudioManually(): void {
   if ("mediaSession" in navigator) {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: "Alarma de Horario — LEMCORP",
-        artist: "LEMCORP WMS",
+        title: "Alarma de horario — Pirwa",
+        artist: "Pirwa",
         album: "Horario del almacén",
       });
     } catch {}
@@ -119,6 +119,33 @@ if (typeof window !== "undefined") {
   window.addEventListener("touchstart", autoUnlock, opts);
   window.addEventListener("keydown", autoUnlock, opts);
   window.addEventListener("pointerdown", autoUnlock, opts);
+}
+
+/**
+ * Intenta sonar la alarma UNA vez, sin reintentos. true si sonó, false si el navegador lo bloqueó
+ * (pasa cuando nadie hizo clic en la página desde que se abrió). Así el aviso en pantalla no espera al sonido.
+ */
+export function sonarAlarmaUnaVez(): Promise<boolean> {
+  const a = getAudio();
+  if (!a) return Promise.resolve(false);
+  const ctx = getAudioCtx();
+  if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+  try {
+    a.currentTime = 0;
+    a.muted = false;
+    const p = a.play();
+    if (!p || typeof p.then !== "function") { notifyUnlocked(); return Promise.resolve(true); }
+    return p.then(() => { notifyUnlocked(); return true; }).catch(() => false);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+/** Detiene la alarma si está sonando (al cerrar el aviso). */
+export function detenerAlarma(): void {
+  const a = audioCache;
+  if (!a) return;
+  try { a.pause(); a.currentTime = 0; } catch { /* nada que detener */ }
 }
 
 /**

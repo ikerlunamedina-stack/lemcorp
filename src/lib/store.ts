@@ -1,6 +1,7 @@
 // Store global LEMCORP WMS — Zustand + persist (localStorage)
 // Premium build — REBUILD-1
 
+import { marcarSonadoHoy, yaSonoHoy } from "@/lib/horario-disparos";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
@@ -1708,12 +1709,9 @@ export const useStore = create<StoreState>()(
         }
         set({ horario: get().horario.filter((x) => x.id !== id) });
       },
-      marcarHorarioDisparado: (id, fechaISO) =>
-        set({
-          horario: get().horario.map((h) =>
-            h.id === id ? { ...h, ultimoDisparo: fechaISO } : h
-          ),
-        }),
+      // Se guarda solo en este equipo (horario-disparos.ts): el horario se sincroniza entre equipos y,
+      // si la marca viajara con él, la alarma que suena en una computadora apagaría la de las demás.
+      marcarHorarioDisparado: (id, fechaISO) => marcarSonadoHoy(id, fechaISO),
       checkHorario: () => {
         const ahora = new Date();
         const dias = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
@@ -1726,13 +1724,13 @@ export const useStore = create<StoreState>()(
           .toString()
           .padStart(2, "0")}-${ahora.getDate().toString().padStart(2, "0")}`;
         // Disparamos si la hora actual está dentro del rango [horaInicio, horaFin)
-        // y no se disparó hoy todavía. Así no dependemos de coincidencia exacta de minuto.
+        // y todavía no sonó hoy EN ESTE EQUIPO. Así no dependemos de coincidencia exacta de minuto.
         return get().horario.filter(
           (h) =>
             h.dia === diaHoy &&
             h.horaInicio <= ahoraStr &&
             ahoraStr < h.horaFin &&
-            h.ultimoDisparo !== fechaISO
+            !yaSonoHoy(h.id, fechaISO)
         );
       },
 

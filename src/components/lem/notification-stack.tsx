@@ -13,7 +13,10 @@ import {
   Eye,
 } from "lucide-react";
 import { speak } from "@/lib/tts";
-import { playAlarmaHorario } from "@/lib/alarma";
+import { detenerAlarma, sonarAlarmaUnaVez, unlockAudioManually } from "@/lib/alarma";
+import { fechaLocalISO, minutosDesde } from "@/lib/horario-disparos";
+import { PirwaIcono } from "@/components/lem/pirwa-logo";
+import { Volume2 } from "lucide-react";
 
 interface FullScreenNotif {
   id: string;
@@ -27,9 +30,13 @@ interface FullScreenNotif {
   internalKey: string;
   // si true, NO se llama a speak() (la alarma MP3 es el sonido principal)
   silent?: boolean;
+  // el navegador bloqueó el sonido (nadie hizo clic en la página todavía): se muestra "Activar sonido"
+  sinSonido?: boolean;
 }
 
 const AUTO_DISMISS_MS = 15_000;
+/** Si Pirwa se abre más tarde que esto después de la hora de inicio, la actividad no suena (solo queda en el historial). */
+const TOLERANCIA_MIN = 10;
 
 function a12h(hora24: string): string {
   if (!hora24) return "";
@@ -68,13 +75,23 @@ export function NotificationStack() {
     [vozEnabled]
   );
 
-  // Cerrar la notificación full-screen
+  // Cerrar la notificación full-screen (y callar la alarma si sigue sonando)
   const cerrarFull = useCallback(() => {
+    detenerAlarma();
     setFullNotif(null);
+  }, []);
+
+  // "Activar sonido": el clic desbloquea el audio del navegador y suena en ese momento
+  const activarSonido = useCallback(() => {
+    unlockAudioManually();
+    setTimeout(() => {
+      void sonarAlarmaUnaVez().then((ok) => { if (ok) setFullNotif((n) => (n ? { ...n, sinSonido: false } : n)); });
+    }, 150);
   }, []);
 
   // Botón "Ver": navega al destino y cierra
   const verFull = useCallback(() => {
+    detenerAlarma();
     if (fullNotif?.viewDestino) {
       router.push(fullNotif.viewDestino === "ia" ? "/ia" : "/horario");
     }
@@ -115,39 +132,34 @@ export function NotificationStack() {
       try {
         const matches = checkHorario();
         if (matches.length === 0) return;
+        const fechaISO = fechaLocalISO();
+        // Se marca enseguida (solo en este equipo): cada actividad avisa una vez por día y por equipo
+        for (const h of matches) marcarHorarioDisparado(h.id, fechaISO);
 
-        // Reproduce el ringtone MP3 — si el navegador bloquea el autoplay,
-        // playAlarmaHorario reintenta por hasta 20s hasta que el usuario interactúe.
-        // Devuelve false si fue bloqueado definitivamente.
-        let alarmPlayed = true;
-        if (alarmaHorarioEnabled) {
-          alarmPlayed = await playAlarmaHorario();
+        // Pirwa se abrió mucho después de la hora: no suena a destiempo, solo queda en el historial
+        const aTiempo = matches.filter((h) => minutosDesde(h.horaInicio) <= TOLERANCIA_MIN);
+        for (const h of matches.filter((x) => !aTiempo.includes(x))) {
+          addNotificacion("Horario", `${a12h(h.horaInicio)} · ${h.actividad} (ya había empezado)`, "horario");
         }
+        if (aTiempo.length === 0) return;
 
-        // Si la alarma estaba activada pero NO sonó (autoplay bloqueado),
-        // NO marcar ultimoDisparo → el próximo tick del worker reintentará.
-        // Esto evita que el horario se marque como "disparado" sin que el usuario haya escuchado el ringtone.
-        if (alarmaHorarioEnabled && !alarmPlayed) return;
-
-        for (const h of matches) {
-          const ahora = new Date();
-          const fechaISO = `${ahora.getFullYear()}-${(ahora.getMonth() + 1)
-            .toString()
-            .padStart(2, "0")}-${ahora.getDate().toString().padStart(2, "0")}`;
-          marcarHorarioDisparado(h.id, fechaISO);
-          addNotificacion("Horario", `${a12h(h.horaInicio)} · ${h.actividad}`, "horario");
-          // Disparar notificación full-screen
-          // Si la alarma MP3 sonó, saltar TTS (silent=true) para que el ringtone sea el sonido principal
-          dispararFull({
-            id: h.id,
-            internalKey: `hor-${h.id}-${fechaISO}`,
-            titulo: "Horario del almacén",
-            cuerpo: `${a12h(h.horaInicio)} – ${a12h(h.horaFin)} · ${h.actividad}`,
-            tipo: "horario",
-            textoVoz: `Es hora de ${h.actividad}`,
-            viewDestino: "horario",
-            silent: alarmaHorarioEnabled,
-          });
+        for (const h of aTiempo) addNotificacion("Horario", `${a12h(h.horaInicio)} · ${h.actividad}`, "horario");
+        const h = aTiempo[0];
+        // 1) El aviso en pantalla sale SIEMPRE, aunque el navegador no deje sonar
+        dispararFull({
+          id: h.id,
+          internalKey: `hor-${h.id}-${fechaISO}`,
+          titulo: "Horario del almacén",
+          cuerpo: `${a12h(h.horaInicio)} – ${a12h(h.horaFin)} · ${aTiempo.map((x) => x.actividad).join(" · ")}`,
+          tipo: "horario",
+          textoVoz: `Es hora de ${h.actividad}`,
+          viewDestino: "horario",
+          silent: alarmaHorarioEnabled,
+        });
+        // 2) Luego el sonido; si está bloqueado, el aviso muestra "Activar sonido"
+        if (alarmaHorarioEnabled) {
+          const sono = await sonarAlarmaUnaVez();
+          if (!sono) setFullNotif((n) => (n && n.tipo === "horario" ? { ...n, sinSonido: true } : n));
         }
       } finally {
         running = false;
@@ -200,13 +212,14 @@ export function NotificationStack() {
   }, [checkHorario, marcarHorarioDisparado, addNotificacion, dispararFull, alarmaHorarioEnabled]);
 
   // Auto-dismiss después de 15 segundos
+  const autoCierra = !!fullNotif && fullNotif.tipo !== "horario";
   useEffect(() => {
-    if (!fullNotif) return;
+    if (!autoCierra) return;
     const id = setTimeout(() => {
       setFullNotif(null);
     }, AUTO_DISMISS_MS);
     return () => clearTimeout(id);
-  }, [fullNotif]);
+  }, [autoCierra, fullNotif?.internalKey]);
 
   // Auto-dismiss después de 8 segundos (solo para toasts pequeños)
   useEffect(() => {
@@ -294,17 +307,9 @@ export function NotificationStack() {
             <div className="overflow-hidden rounded-3xl border border-border bg-card/95 shadow-2xl backdrop-blur-2xl">
               {/* Header: app icono + nombre + hora */}
               <div className="flex items-center gap-3 px-4 pt-4 pb-2">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
-                  {/* Logo del cubo */}
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 2 L22 8.5 L22 15.5 L12 22 L2 15.5 L2 8.5 Z" />
-                    <path d="M12 2 L12 9" />
-                    <path d="M22 8.5 L12 9 L2 8.5" />
-                    <path d="M12 9 L12 22" />
-                  </svg>
-                </div>
+                <PirwaIcono className="h-11 w-11 rounded-2xl shadow-md" />
                 <div className="flex flex-col leading-tight">
-                  <span className="text-[13px] font-bold text-foreground">Alana</span>
+                  <span className="text-[13px] font-bold text-foreground">{fullNotif.tipo === "horario" ? "Pirwa" : "Alana"}</span>
                   <span className="text-[10px] text-muted-foreground">ahora</span>
                 </div>
                 <div className="ml-auto flex items-center gap-1">
@@ -329,6 +334,15 @@ export function NotificationStack() {
                 <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">
                   {fullNotif.cuerpo}
                 </p>
+                {fullNotif.sinSonido && (
+                  <button
+                    type="button"
+                    onClick={activarSonido}
+                    className="press mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-primary/40 bg-primary/10 text-[13px] font-semibold text-primary transition-colors hover:bg-primary/15"
+                  >
+                    <Volume2 className="h-4 w-4" /> Activar sonido
+                  </button>
+                )}
               </div>
 
               {/* Botones */}
@@ -350,14 +364,14 @@ export function NotificationStack() {
             </div>
 
             {/* Indicador de auto-cierre (barra de progreso) */}
-            <div className="mx-auto mt-2 h-0.5 w-24 overflow-hidden rounded-full bg-border/40">
+            {autoCierra && <div className="mx-auto mt-2 h-0.5 w-24 overflow-hidden rounded-full bg-border/40">
               <div
                 className="h-full bg-primary/60"
                 style={{
                   animation: `lem-progress-shrink ${AUTO_DISMISS_MS}ms linear forwards`,
                 }}
               />
-            </div>
+            </div>}
           </div>
         </div>
       )}
