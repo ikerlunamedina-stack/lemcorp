@@ -4,6 +4,7 @@
 //   liquidar → LIQUIDADA: sale lo instalado de su almacén y entra lo retirado (ubicación RETIRO)
 //   PENDIENTE / LISTA → CANCELADA · LIQUIDADA → LISTA (reabrir, con movimientos inversos)
 // Los movimientos que genera una liquidación solo se corrigen desde la liquidación.
+import { limpiarDni } from "@/lib/dni";
 import { Prisma, type EstadoOT } from "@prisma/client";
 import { db } from "@/lib/db";
 import { limpiarNombre, normalizarNombre } from "@/lib/normalizar";
@@ -226,7 +227,7 @@ export async function crearOT(input: OTInput) {
 
 export interface FilaCargaSOT {
   sot: string;
-  /** Código del almacén del técnico o nombre del técnico */
+  /** DNI del técnico, código de su almacén o su nombre */
   tecnico: string;
   cliente?: string;
   documento?: string;
@@ -240,9 +241,10 @@ export interface FilaCargaSOT {
 export async function crearOTsMasivo(empresaId: string, filas: FilaCargaSOT[], usuario?: string) {
   const almacenes = await db.almacen.findMany({
     where: { empresaId, activo: true, obra: { activo: true } },
-    include: { persona: { select: { nombre: true, nombreNorm: true } }, ubicaciones: { where: { principal: true }, select: { id: true } } },
+    include: { persona: { select: { nombre: true, nombreNorm: true, documento: true } }, ubicaciones: { where: { principal: true }, select: { id: true } } },
   });
   const porCodigo = new Map(almacenes.filter((a) => a.codigo).map((a) => [a.codigo!.toUpperCase(), a]));
+  const porDni = new Map(almacenes.filter((a) => a.persona?.documento).map((a) => [limpiarDni(a.persona!.documento), a]));
   const porNombre = new Map<string, (typeof almacenes)[number]>();
   for (const a of almacenes) {
     if (a.persona) porNombre.set(a.persona.nombreNorm, a);
@@ -259,8 +261,8 @@ export async function crearOTsMasivo(empresaId: string, filas: FilaCargaSOT[], u
     if (vistas.has(sot)) return void errores.push({ fila, sot, error: "SOT repetida en la carga" });
     if (existentes.has(sot)) return void errores.push({ fila, sot, error: "La SOT ya existe" });
     const t = (f.tecnico ?? "").trim();
-    const alm = porCodigo.get(t.toUpperCase()) ?? porNombre.get(normalizarNombre(t));
-    if (!alm) return void errores.push({ fila, sot, error: `Técnico o almacén «${t || "—"}» no encontrado` });
+    const alm = porCodigo.get(t.toUpperCase()) ?? porDni.get(limpiarDni(t)) ?? porNombre.get(normalizarNombre(t));
+    if (!alm) return void errores.push({ fila, sot, error: /^\d{8}$/.test(limpiarDni(t)) ? `Ningún técnico tiene el DNI ${limpiarDni(t)}` : `Técnico o almacén «${t || "—"}» no encontrado` });
     vistas.add(sot);
     crear.push({
       empresaId, obraId: alm.obraId, numero: sot, almacenId: alm.id, ubicacionId: alm.ubicaciones[0]?.id ?? null,

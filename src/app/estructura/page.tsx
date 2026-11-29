@@ -168,6 +168,44 @@ function NombreEditable({
   );
 }
 
+/** DNI del técnico: se ve en la lista y se agrega o corrige ahí mismo (sirve para cargar SOT con solo el DNI). */
+function DniEditable({ dni, onGuardar }: { dni: string | null; onGuardar: (d: string) => Promise<void> }) {
+  const perm = useContext(PermCtx);
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState(dni ?? "");
+  if (!editando) {
+    if (!perm.tecnicos) return <span className="font-mono text-[12px] text-muted-foreground">{dni ?? "—"}</span>;
+    return dni ? (
+      <span className="group inline-flex items-center gap-1.5">
+        <span className="font-mono text-[12px]">{dni}</span>
+        <button
+          type="button" onClick={(e) => { e.stopPropagation(); setValor(dni); setEditando(true); }}
+          className="text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 focus:opacity-100" aria-label={`Corregir DNI ${dni}`}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      </span>
+    ) : (
+      <button type="button" onClick={(e) => { e.stopPropagation(); setValor(""); setEditando(true); }} className="text-[12px] font-medium text-primary hover:underline">
+        Agregar DNI
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        try { await onGuardar(valor); setEditando(false); } catch (err) { avisarError(err); }
+      }}
+    >
+      <Input autoFocus value={valor} onChange={(e) => setValor(e.target.value)} inputMode="numeric" maxLength={12} placeholder="8 dígitos" className="h-7 w-28 font-mono text-[12.5px]" aria-label="DNI del técnico" />
+      <Button type="submit" size="icon" variant="ghost" className="h-7 w-7" aria-label="Guardar DNI"><Check className="h-4 w-4" /></Button>
+      <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditando(false)} aria-label="Cancelar"><X className="h-4 w-4" /></Button>
+    </form>
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════════════
 export default function EstructuraPage() {
   const { usuario } = useAuth();
@@ -929,10 +967,11 @@ function PanelPersonas({
   const [obraId, setObraId] = useState(obrasActivas[0]?.id ?? "");
   const [padreId, setPadreId] = useState("");
   const [trabajando, setTrabajando] = useState<string | null>(null);
+  const [dniNuevo, setDniNuevo] = useState("");
   const almacenesObra = obras.find((o) => o.id === obraId)?.almacenes ?? [];
   const zonas = almacenesObra.filter((a) => a.activo && esZona(a, almacenesObra));
   const q = normalizarNombre(filtro);
-  const visibles = personas.filter((p) => !q || normalizarNombre(`${p.nombre} ${p.almacen?.codigo ?? ""}`).includes(q));
+  const visibles = personas.filter((p) => !q || normalizarNombre(`${p.nombre} ${p.almacen?.codigo ?? ""} ${p.documento ?? ""}`).includes(q));
   const sinAlmacen = personas.filter((p) => p.activo && !p.almacen);
 
   const crearAlmacen = async (body: object, clave: string) => {
@@ -967,7 +1006,18 @@ function PanelPersonas({
         />
       ),
     },
-    { id: "doc", header: "RUC / DNI", sortValue: (p) => p.documento ?? "", cell: (p) => <span className="font-mono text-[12px] text-muted-foreground">{p.documento ?? "—"}</span> },
+    {
+      id: "doc", header: "DNI", sortValue: (p) => p.documento ?? "",
+      cell: (p) => (
+        <DniEditable
+          dni={p.documento}
+          onGuardar={async (documento) => {
+            await api("/api/v1/estructura", { method: "PATCH", body: JSON.stringify({ tipo: "persona", id: p.id, documento }) });
+            await onCambio();
+          }}
+        />
+      ),
+    },
     {
       id: "almacen", header: "Almacén móvil", sortValue: (p) => p.almacen?.codigo ?? "",
       cell: (p) => p.almacen ? (
@@ -1017,12 +1067,20 @@ function PanelPersonas({
             <CrearInline
               placeholder="Apellidos y nombres"
               existentes={personas}
+              extra={
+                <Input
+                  value={dniNuevo} onChange={(e) => setDniNuevo(e.target.value)} inputMode="numeric" maxLength={12}
+                  placeholder="DNI" className="w-32 font-mono" aria-label="DNI del técnico"
+                />
+              }
               onCrear={async (nombre) => {
-                await api("/api/v1/personas", { method: "POST", body: JSON.stringify({ nombre }) });
+                await api("/api/v1/personas", { method: "POST", body: JSON.stringify({ nombre, documento: dniNuevo.trim() || undefined }) });
                 toast({ title: "Técnico creado" });
+                setDniNuevo("");
                 await onCambio();
               }}
             />
+            <p className="mt-1.5 text-[11.5px] text-muted-foreground">Con el DNI, al cargar SOT basta escribir el DNI del técnico y Pirwa pone su nombre.</p>
           </div>
         )}
         {perm.admin && (
@@ -1052,7 +1110,7 @@ function PanelPersonas({
         rows={visibles}
         getRowId={(p) => p.id}
         defaultSort={{ id: "nombre", dir: "asc" }}
-        toolbar={<Input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar técnico o código…" className="h-8 w-full text-[13px] sm:w-72" />}
+        toolbar={<Input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar técnico, código o DNI…" className="h-8 w-full text-[13px] sm:w-72" />}
         emptyMessage="Aún no hay técnicos"
         dense
       />

@@ -2,6 +2,7 @@
 // Todas las escrituras de stock pasan por `registrarMovimiento`, dentro de una
 // transacción: el stock nunca queda negativo y las transferencias siempre
 // restan en el origen y suman en el destino.
+import { dniValido, limpiarDni } from "@/lib/dni";
 import { Prisma, type TipoAlmacen, type TipoMovimiento, type TipoPersona } from "@prisma/client";
 import { db } from "@/lib/db";
 import { limpiarNombre, normalizarNombre } from "@/lib/normalizar";
@@ -191,8 +192,22 @@ type Entidad = "empresa" | "obra" | "almacen" | "persona" | "ubicacion";
  * Renombrar y/o activar/desactivar. Nunca se borra: el historial depende de estos registros.
  * Siempre limitado a la empresa del usuario (un registro de otra empresa da 404).
  */
-export async function actualizarEntidad(input: { empresaId: string; tipo: Entidad; id: string; nombre?: string; activo?: boolean }) {
-  const data: { nombre?: string; nombreNorm?: string; activo?: boolean } = {};
+/** Valida el DNI de un técnico y que no lo tenga otro técnico de la empresa. Devuelve el DNI limpio o null. */
+async function exigirDniLibre(empresaId: string, documento: string | null | undefined, personaId?: string) {
+  const dni = limpiarDni(documento);
+  if (!dni) return null;
+  if (!dniValido(dni)) throw new ErrorNegocio("El DNI debe tener 8 dígitos (o 9 a 12 caracteres si es carné de extranjería)");
+  const otro = await db.persona.findFirst({ where: { empresaId, documento: dni, ...(personaId ? { id: { not: personaId } } : {}) }, select: { nombre: true } });
+  if (otro) throw new ErrorNegocio(`El DNI ${dni} ya está registrado para ${otro.nombre}`, 409);
+  return dni;
+}
+
+export async function actualizarEntidad(input: { empresaId: string; tipo: Entidad; id: string; nombre?: string; activo?: boolean; documento?: string | null }) {
+  const data: { nombre?: string; nombreNorm?: string; activo?: boolean; documento?: string | null } = {};
+  if (input.documento !== undefined) {
+    if (input.tipo !== "persona") throw new ErrorNegocio("Solo un técnico tiene DNI");
+    data.documento = await exigirDniLibre(input.empresaId, input.documento, input.id);
+  }
   if (input.nombre !== undefined) Object.assign(data, exigirNombre(input.nombre, input.tipo));
   if (input.activo !== undefined) data.activo = input.activo;
   const msg = `Ya existe otro registro llamado "${data.nombre}"`;
@@ -288,10 +303,11 @@ export async function crearPersona(input: { empresaId: string; nombre: string; d
     where: { empresaId_nombreNorm: { empresaId: input.empresaId, nombreNorm: n.nombreNorm } },
   });
   if (existente) throw new ErrorNegocio(`Ya existe "${existente.nombre}"`, 409);
+  const documento = await exigirDniLibre(input.empresaId, input.documento);
   return conDuplicado(
     () =>
       db.persona.create({
-        data: { ...n, empresaId: input.empresaId, documento: input.documento?.trim() || null, tipo: input.tipo ?? "TECNICO" },
+        data: { ...n, empresaId: input.empresaId, documento, tipo: input.tipo ?? "TECNICO" },
       }),
     `Ya existe "${n.nombre}"`,
   );

@@ -3,7 +3,7 @@
 //  POST  { tipo: "obra", nombre, codigo? }                          (ADMIN)
 //        { tipo: "almacen", obraId, nombre, tipoAlmacen?, codigo?, ruc?, razonSocial? }  (ADMIN)
 //        { tipo: "ubicacion", almacenId, codigo, liquidable? }      (ADMIN)
-//  PATCH { tipo, id, nombre?, activo?, padreId? }   → renombrar / activar / desactivar / cambiar zona
+//  PATCH { tipo, id, nombre?, activo?, padreId?, documento? }   → renombrar / activar / desactivar / cambiar zona / DNI del técnico
 //        obra/almacén/empresa: ADMIN · persona (técnico): ADMIN o SUPERVISOR
 // La empresa SIEMPRE se toma de la sesión, nunca del cliente.
 import { z } from "zod";
@@ -34,6 +34,8 @@ const actualizarSchema = z.object({
   id: z.string().min(1),
   nombre: z.string().max(120).optional(),
   activo: z.boolean().optional(),
+  /** Solo técnicos: DNI ("" o null lo borra) */
+  documento: z.string().max(20).nullable().optional(),
   /** Solo almacenes: almacén de zona del que depende (null = ninguno) */
   padreId: z.string().nullable().optional(),
 });
@@ -74,7 +76,7 @@ export async function PATCH(req: Request) {
       if (d.tipo !== "almacen") throw new ErrorNegocio("Solo un almacén puede depender de un almacén de zona");
       await asignarZona({ empresaId: u.empresaId, almacenId: d.id, padreId: d.padreId });
     }
-    if (d.nombre === undefined && d.activo === undefined) return Response.json({ ok: true });
+    if (d.nombre === undefined && d.activo === undefined && d.documento === undefined) return Response.json({ ok: true });
     return Response.json({ ok: true, actualizado: await actualizarEntidad({ ...d, empresaId: u.empresaId }) });
   } catch (e) {
     return respuestaError(e);

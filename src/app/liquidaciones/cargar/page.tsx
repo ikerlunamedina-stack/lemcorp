@@ -1,6 +1,7 @@
 "use client";
 // Carga masiva de SOT (logística): se pegan desde Excel o se sube un CSV. Cada fila crea una liquidación
 // "Por llenar" asignada a su técnico, para que él solo la rellene desde su celular (la SOT no la escribe el técnico).
+// El técnico se indica con su DNI (lo más cómodo), el código de su almacén o su nombre: Pirwa pone el nombre solo.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Download, FileUp, Loader2, Upload } from "lucide-react";
@@ -10,10 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { descargarCsv } from "@/lib/documentos-meta";
+import { limpiarDni } from "@/lib/dni";
 import { normalizarNombre } from "@/lib/normalizar";
 
 interface AlmacenOpt { id: string; nombre: string; codigo: string | null; activo: boolean; persona: { nombre: string } | null }
-interface Fila { n: number; sot: string; tecnico: string; cliente: string; documento: string; direccion: string; tecnicoNombre?: string; error?: string }
+interface PersonaDni { documento: string | null; activo: boolean; almacen: { id: string } | null }
+interface Fila { n: number; sot: string; tecnico: string; cliente: string; documento: string; direccion: string; tecnicoNombre?: string; tecnicoDni?: string; error?: string }
 interface Resultado { creadas: number; errores: { fila: number; sot: string; error: string }[] }
 
 const normSot = (s: string) => s.trim().toUpperCase().replace(/\s+/g, "");
@@ -29,6 +32,7 @@ function parsear(texto: string): string[][] {
 
 export default function CargarSotPage() {
   const [almacenes, setAlmacenes] = useState<AlmacenOpt[]>([]);
+  const [personas, setPersonas] = useState<PersonaDni[]>([]);
   const [existentes, setExistentes] = useState<Set<string>>(new Set());
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -38,29 +42,48 @@ export default function CargarSotPage() {
     Promise.all([
       fetch("/api/v1/estructura", { cache: "no-store" }).then((r) => r.json()),
       fetch("/api/v1/ordenes", { cache: "no-store" }).then((r) => r.json()),
-    ]).then(([e, o]) => {
+      fetch("/api/v1/personas", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ personas: [] })),
+    ]).then(([e, o, p]) => {
+      setPersonas(p.personas ?? []);
       setAlmacenes((e.empresas?.[0]?.obras ?? []).flatMap((ob: { activo: boolean; almacenes: AlmacenOpt[] }) => ob.activo ? ob.almacenes.filter((a) => a.activo) : []));
       setExistentes(new Set((o.ordenes ?? []).map((x: { numero: string }) => x.numero)));
     }).catch((err) => toast({ title: "No se pudo cargar", description: String(err?.message ?? err), variant: "destructive" }));
   }, []);
 
+  // Mismo orden que el servidor: código del almacén → DNI del técnico → nombre
   const buscarTecnico = useMemo(() => {
+    const porId = new Map(almacenes.map((a) => [a.id, a]));
     const porCodigo = new Map(almacenes.filter((a) => a.codigo).map((a) => [a.codigo!.toUpperCase(), a]));
+    const porDni = new Map<string, AlmacenOpt>();
+    for (const p of personas) {
+      const a = p.almacen && porId.get(p.almacen.id);
+      if (p.documento && a) porDni.set(limpiarDni(p.documento), a);
+    }
     const porNombre = new Map<string, AlmacenOpt>();
     for (const a of almacenes) { porNombre.set(normalizarNombre(a.nombre), a); if (a.persona) porNombre.set(normalizarNombre(a.persona.nombre), a); }
-    return (t: string) => porCodigo.get(t.trim().toUpperCase()) ?? porNombre.get(normalizarNombre(t));
-  }, [almacenes]);
+    return (t: string) => {
+      const porCod = porCodigo.get(t.trim().toUpperCase());
+      if (porCod) return { a: porCod };
+      const dni = limpiarDni(t);
+      const porD = dni ? porDni.get(dni) : undefined;
+      if (porD) return { a: porD, dni };
+      const porN = porNombre.get(normalizarNombre(t));
+      return porN ? { a: porN } : null;
+    };
+  }, [almacenes, personas]);
 
   const filas = useMemo<Fila[]>(() => {
     const vistas = new Set<string>();
     return parsear(texto).map((c, i) => {
       const f: Fila = { n: i + 1, sot: normSot(c[0] ?? ""), tecnico: c[1] ?? "", cliente: c[2] ?? "", documento: c[3] ?? "", direccion: c[4] ?? "" };
-      const a = buscarTecnico(f.tecnico);
+      const r = buscarTecnico(f.tecnico);
+      const a = r?.a;
       f.tecnicoNombre = a ? (a.persona?.nombre ?? a.nombre) : undefined;
+      f.tecnicoDni = r?.dni;
       if (!f.sot) f.error = "Falta la SOT";
       else if (vistas.has(f.sot)) f.error = "SOT repetida en la carga";
       else if (existentes.has(f.sot)) f.error = "La SOT ya existe";
-      else if (!a) f.error = `Técnico «${f.tecnico || "—"}» no encontrado`;
+      else if (!a) f.error = /^\d{8}$/.test(limpiarDni(f.tecnico)) ? `Ningún técnico tiene el DNI ${limpiarDni(f.tecnico)}` : `Técnico «${f.tecnico || "—"}» no encontrado`;
       if (f.sot) vistas.add(f.sot);
       return f;
     });
@@ -68,8 +91,8 @@ export default function CargarSotPage() {
   const validas = filas.filter((f) => !f.error);
 
   const subirArchivo = async (file: File) => setTexto(await file.text());
-  const plantilla = () => descargarCsv("plantilla-sot.csv", ["SOT", "Técnico (código o nombre)", "Cliente", "DNI/RUC", "Dirección"],
-    [["12345678", almacenes.find((a) => a.persona)?.codigo ?? "CODIGO", "Nombre del cliente", "10000001", "Av. Ejemplo 123"]]);
+  const plantilla = () => descargarCsv("plantilla-sot.csv", ["SOT", "DNI del técnico (o código / nombre)", "Cliente", "DNI/RUC del cliente", "Dirección"],
+    [["12345678", "DNI del técnico", "Nombre del cliente", "10000001", "Av. Ejemplo 123"]]);
 
   const crear = async () => {
     setEnviando(true);
@@ -122,9 +145,9 @@ export default function CargarSotPage() {
             </label>
           </div>
           <p className="mb-2 text-[12px] text-muted-foreground">
-            Columnas en este orden: <strong className="text-foreground">SOT</strong> · <strong className="text-foreground">Técnico</strong> (código del almacén o nombre) · Cliente · DNI/RUC · Dirección. La fila de títulos se ignora.
+            Columnas en este orden: <strong className="text-foreground">SOT</strong> · <strong className="text-foreground">DNI del técnico</strong> (también vale el código de su almacén o su nombre; Pirwa pone el nombre solo) · Cliente · DNI/RUC del cliente · Dirección. La fila de títulos se ignora.
           </p>
-          <Textarea rows={8} value={texto} onChange={(e) => { setTexto(e.target.value); setResultado(null); }} placeholder={"SOT\tTécnico\tCliente\tDNI\tDirección\n12345678\tYPONCE\tJuan Pérez\t10000001\tAv. Ejemplo 123"} className="font-mono text-[12px]" aria-label="Filas de SOT" />
+          <Textarea rows={8} value={texto} onChange={(e) => { setTexto(e.target.value); setResultado(null); }} placeholder={"SOT\tDNI técnico\tCliente\tDNI cliente\tDirección\n12345678\t40000001\tJuan Pérez\t10000001\tAv. Ejemplo 123"} className="font-mono text-[12px]" aria-label="Filas de SOT" />
         </section>
 
         {filas.length > 0 && (
@@ -141,14 +164,18 @@ export default function CargarSotPage() {
             <div className="max-h-[420px] overflow-auto">
               <table className="w-full text-[12.5px]">
                 <thead className="sticky top-0 bg-surface text-left text-[11.5px] text-muted-foreground">
-                  <tr><th className="h-8 px-3">#</th><th className="px-3">SOT</th><th className="px-3">Técnico</th><th className="px-3">Cliente</th><th className="px-3">DNI/RUC</th><th className="px-3">Dirección</th><th className="px-3">Estado</th></tr>
+                  <tr><th className="h-8 px-3">#</th><th className="px-3">SOT</th><th className="px-3">Técnico</th><th className="px-3">Cliente</th><th className="px-3">DNI/RUC cliente</th><th className="px-3">Dirección</th><th className="px-3">Estado</th></tr>
                 </thead>
                 <tbody>
                   {filas.map((f) => (
                     <tr key={f.n} className="border-t border-border/70">
                       <td className="px-3 py-1.5 text-muted-foreground tabular-nums">{f.n}</td>
                       <td className="px-3 py-1.5 font-mono font-semibold">{f.sot || "—"}</td>
-                      <td className="px-3 py-1.5">{f.tecnicoNombre ?? <span className="text-muted-foreground">{f.tecnico || "—"}</span>}</td>
+                      <td className="px-3 py-1.5">
+                        {f.tecnicoNombre
+                          ? <span className="block leading-tight">{f.tecnicoNombre}{f.tecnicoDni && <span className="block font-mono text-[11px] text-muted-foreground">DNI {f.tecnicoDni}</span>}</span>
+                          : <span className="text-muted-foreground">{f.tecnico || "—"}</span>}
+                      </td>
                       <td className="max-w-[200px] truncate px-3 py-1.5">{f.cliente || "—"}</td>
                       <td className="px-3 py-1.5 font-mono">{f.documento || "—"}</td>
                       <td className="max-w-[240px] truncate px-3 py-1.5 text-muted-foreground">{f.direccion || "—"}</td>
