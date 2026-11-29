@@ -122,22 +122,20 @@ export function KpiCard({
   icon?: React.ComponentType<{ className?: string }>;
   className?: string;
 }) {
-  const barra = { primary: "before:bg-primary", ok: "before:bg-ok", warn: "before:bg-warn", danger: "before:bg-danger" }[accent ?? "primary"];
+  // Sobrio: sin barras de color; el acento solo tiñe el ícono
+  const tinte = { primary: "text-primary", ok: "text-ok", warn: "text-warn", danger: "text-danger" }[accent ?? "primary"];
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-lg border border-border bg-card p-4",
-        accent && "before:absolute before:inset-y-0 before:left-0 before:w-[3px]",
-        accent && barra,
-        className,
-      )}
-    >
+    <div className={cn("relative overflow-hidden rounded-lg border border-border bg-card p-4", className)}>
       <div className="flex items-start justify-between gap-2">
         <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {label}
           {info && <span title={info} className="cursor-help"><Info className="h-3.5 w-3.5 opacity-70" /></span>}
         </p>
-        {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
+        {Icon && (
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-accent">
+            <Icon className={cn("h-4 w-4", accent ? tinte : "text-muted-foreground")} />
+          </span>
+        )}
       </div>
       <p className="mt-2 text-[22px] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
       {sub && <div className="mt-1.5 text-[11.5px] text-muted-foreground">{sub}</div>}

@@ -1,9 +1,10 @@
 "use client";
-// Página de inicio del sistema: qué hay pendiente (documentos y SOT), accesos rápidos y últimos documentos.
+// Página de inicio del sistema (tablero): indicadores, gráficos (documentos por mes, stock por almacén,
+// operaciones por usuario), pendientes, últimos documentos y accesos rápidos.
 // Solo usa datos del sistema nuevo (/api/v1/panel).
 import Link from "next/link";
 import {
-  ArrowRight, ClipboardCheck, History, LayoutDashboard, Network, Package, Plus, Smartphone, Upload, Warehouse,
+  ArrowRight, ClipboardCheck, Coins, History, LayoutDashboard, Network, Package, Plus, Smartphone, Upload, Warehouse,
 } from "lucide-react";
 import { KpiCard, PageBody, PageHeader, Panel, StatusPill } from "@/components/lem/corp";
 import { useAuth } from "@/components/lem/auth-provider";
@@ -14,7 +15,8 @@ import {
 } from "@/lib/documentos-meta";
 import { cn } from "@/lib/utils";
 import { useDatos } from "@/lib/hooks/use-datos";
-import { Esqueleto, EsqueletoFilas } from "@/components/lem/esqueleto";
+import { Esqueleto, EsqueletoFilas, EsqueletoLista } from "@/components/lem/esqueleto";
+import { BarrasPorMes, Ranking, type FilaMes } from "@/components/lem/graficos-inicio";
 
 interface DatosPanel {
   documentos: { tipo: TipoMov; estado: EstadoDoc; cantidad: number }[];
@@ -24,7 +26,15 @@ interface DatosPanel {
     id: string; tipo: TipoMov; estado: EstadoDoc; referencia: string | null; tipoOperacion: TipoOperacionDoc | null; createdAt: string;
     almacenOrigen: { nombre: string } | null; almacenDestino: { nombre: string } | null;
   }[];
+  graficos: {
+    valorStock: number; unidades: number; hayPrecios: boolean;
+    almacenes: { almacenId: string; nombre: string; unidades: number; valor: number }[];
+    meses: FilaMes[];
+    usuarios: { usuario: string; n: number }[];
+  };
 }
+
+const soles = (n: number) => `S/ ${Math.round(n).toLocaleString("es-PE")}`;
 
 const CLASE_DE_TIPO: Record<TipoMov, ClaseDoc> = { ENTRADA: "recepciones", TRANSFERENCIA: "transferencias", SALIDA: "salidas", AJUSTE: "ajustes" };
 const ORDEN_CLASES: ClaseDoc[] = ["recepciones", "transferencias", "salidas", "ajustes"];
@@ -50,6 +60,7 @@ export function PanelInicio() {
   const num = (n: number) => (datos ? n.toLocaleString("es-PE") : cargando ? <Esqueleto className="inline-block h-[0.9em] w-10 align-middle" /> : "—");
 
   const nombre = auth.usuario?.nombre?.split(/\s+/)[0] ?? "";
+  const g = datos?.graficos;
 
   return (
     <PageBody>
@@ -76,28 +87,47 @@ export function PanelInicio() {
       {/* Indicadores */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Por aprobar" accent="warn" icon={ClipboardCheck}
+          label={g?.hayPrecios === false ? "Unidades en stock" : "Valor del stock"} accent="primary" icon={Coins}
+          value={g ? (g.hayPrecios ? soles(g.valorStock) : g.unidades.toLocaleString("es-PE")) : num(0)}
+          info="Suma del stock físico de todos los almacenes por el precio de cada producto"
+          sub={g ? <>{g.unidades.toLocaleString("es-PE")} unidades físicas</> : "—"}
+        />
+        <KpiCard
+          label="Por aprobar" icon={ClipboardCheck}
           value={num(totalEstado("EN_REVISION"))}
           info="Documentos enviados a revisión que esperan aprobación"
-          sub="Documentos en revisión"
+          sub={<>{num(totalEstado("LISTO"))} aprobados, falta validar</>}
         />
         <KpiCard
-          label="Por validar" accent="primary" icon={ClipboardCheck}
-          value={num(totalEstado("LISTO"))}
-          info="Documentos aprobados: al validarlos se mueve el stock"
-          sub="Aprobados, falta validar"
-        />
-        <KpiCard
-          label="SOT en aprobación" accent="danger" icon={Smartphone}
+          label="SOT en aprobación" icon={Smartphone}
           value={num(datos?.ordenes.LISTA ?? 0)}
           info="Liquidaciones enviadas por los técnicos que logística debe revisar contra el acta"
           sub={<>{num(datos?.ordenes.PENDIENTE ?? 0)} por llenar por los técnicos</>}
         />
         <KpiCard
-          label="Almacenes" accent="ok" icon={Warehouse}
+          label="Almacenes" icon={Warehouse}
           value={num(datos?.almacenes.principales ?? 0)}
           sub={<>{num(datos?.almacenes.contratas ?? 0)} cuadrillas / contratas</>}
         />
+      </div>
+
+      {/* Gráficos */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <Panel title="Documentos validados por mes" className="lg:col-span-2">
+          {g ? <BarrasPorMes meses={g.meses} /> : <Esqueleto className="h-[256px] w-full rounded-md" />}
+        </Panel>
+        <Panel title={g?.hayPrecios === false ? "Stock por almacén (unidades)" : "Stock por almacén (valor)"}>
+          {g ? (
+            <Ranking
+              vacio="Todavía no hay stock registrado"
+              filas={g.almacenes.map((a) => ({
+                nombre: a.nombre,
+                valor: g.hayPrecios ? a.valor : a.unidades,
+                texto: g.hayPrecios ? soles(a.valor) : a.unidades.toLocaleString("es-PE"),
+              }))}
+            />
+          ) : <EsqueletoLista filas={6} alto="h-7" />}
+        </Panel>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
@@ -134,30 +164,20 @@ export function PanelInicio() {
           </div>
         </Panel>
 
-        {/* Accesos rápidos */}
-        <Panel title="Accesos rápidos" bodyClassName="grid gap-1.5 p-2">
-          {[
-            { href: "/stock", label: "Stock por almacén", desc: "Centros de distribución y cuadrillas", icon: Warehouse, ver: true },
-            { href: "/liquidaciones", label: "Liquidaciones", desc: "SOT por llenar, en aprobación y liquidadas", icon: ClipboardCheck, ver: true },
-            { href: "/productos", label: "Productos", desc: "Catálogo de materiales y equipos", icon: Package, ver: true },
-            { href: "/kardex", label: "Kardex", desc: "Entradas, salidas y saldo por producto", icon: History, ver: true },
-            { href: "/liquidaciones/cargar", label: "Cargar SOT", desc: "Carga masiva desde Excel", icon: Upload, ver: logistica },
-            { href: "/estructura", label: "Proyectos y almacenes", desc: "Zonas, técnicos y ubicaciones", icon: Network, ver: auth.usuario?.rol === "ADMIN" },
-          ].filter((a) => a.ver).map((a) => (
-            <Link key={a.label} href={a.href} className="group flex items-center gap-2.5 rounded-md px-2 py-2 transition-colors hover:bg-accent">
-              <a.icon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium leading-5">{a.label}</span>
-                <span className="block truncate text-[11.5px] text-muted-foreground">{a.desc}</span>
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-            </Link>
-          ))}
+        {/* Quién registra más */}
+        <Panel title="Operaciones por usuario · 90 días">
+          {g ? (
+            <Ranking
+              vacio="Sin documentos en los últimos 90 días"
+              filas={g.usuarios.map((x) => ({ nombre: x.usuario, valor: x.n, texto: x.n.toLocaleString("es-PE") }))}
+            />
+          ) : <EsqueletoLista filas={5} alto="h-7" />}
         </Panel>
       </div>
 
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
       {/* Últimos documentos */}
-      <Panel title="Últimos documentos" className="mt-4" flush>
+      <Panel title="Últimos documentos" className="lg:col-span-2" flush>
         {cargando ? (
           <table className="w-full"><tbody><EsqueletoFilas columnas={5} filas={6} /></tbody></table>
         ) : !datos ? (
@@ -195,6 +215,28 @@ export function PanelInicio() {
           </div>
         )}
       </Panel>
+
+        {/* Accesos rápidos */}
+        <Panel title="Accesos rápidos" bodyClassName="grid gap-1.5 p-2">
+          {[
+            { href: "/stock", label: "Stock por almacén", desc: "Centros de distribución y cuadrillas", icon: Warehouse, ver: true },
+            { href: "/liquidaciones", label: "Liquidaciones", desc: "SOT por llenar, en aprobación y liquidadas", icon: ClipboardCheck, ver: true },
+            { href: "/productos", label: "Productos", desc: "Catálogo de materiales y equipos", icon: Package, ver: true },
+            { href: "/kardex", label: "Kardex", desc: "Entradas, salidas y saldo por producto", icon: History, ver: true },
+            { href: "/liquidaciones/cargar", label: "Cargar SOT", desc: "Carga masiva desde Excel", icon: Upload, ver: logistica },
+            { href: "/estructura", label: "Proyectos y almacenes", desc: "Zonas, técnicos y ubicaciones", icon: Network, ver: auth.usuario?.rol === "ADMIN" },
+          ].filter((a) => a.ver).map((a) => (
+            <Link key={a.label} href={a.href} className="group flex items-center gap-2.5 rounded-md px-2 py-2 transition-colors hover:bg-accent">
+              <a.icon className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium leading-5">{a.label}</span>
+                <span className="block truncate text-[11.5px] text-muted-foreground">{a.desc}</span>
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+            </Link>
+          ))}
+        </Panel>
+      </div>
     </PageBody>
   );
 }
