@@ -684,3 +684,23 @@ html.light {
   --shadow-xl: 0 0 0 1px var(--border), 0 20px 48px -12px rgb(0 0 0 / 0.45);
 }
 
+
+/* ── Marca Pirwa: la caja naranja que es el punto de la i (ver pirwa-logo.tsx) ── */
+.pirwa-palabra { font-weight: 700; letter-spacing: -0.045em; line-height: 1; color: var(--foreground); }
+.pirwa-caja {
+  position: absolute; left: 50%; top: -0.06em;
+  width: 0.24em; height: 0.22em; margin-left: -0.12em;
+  border-radius: 0.05em; background: #E0572A; transform-origin: 50% 100%;
+}
+@keyframes pirwa-salto {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(0) scale(1.25, 0.8); }
+  50% { transform: translateY(-0.32em) scale(0.95, 1.05); }
+  82% { transform: translateY(0) scale(1.15, 0.88); }
+}
+@keyframes pirwa-aparecer { from { opacity: 0; } to { opacity: 1; } }
+.pirwa-espera { animation: pirwa-aparecer 0.3s ease-out 0.35s backwards; }
+@media (prefers-reduced-motion: no-preference) {
+  .pirwa-marca:hover .pirwa-caja, a:hover > .pirwa-marca .pirwa-caja { animation: pirwa-salto 0.6s cubic-bezier(0.3, 0, 0.3, 1); }
+  .pirwa-caja-rebota { animation: pirwa-salto 0.9s cubic-bezier(0.3, 0, 0.3, 1) infinite !important; }
+}

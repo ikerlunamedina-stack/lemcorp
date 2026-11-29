@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { PaginaLegal } from "@/components/lem/landing/pagina-legal";
 
-export const metadata: Metadata = { title: "Política de privacidad — LEMCORP" };
+export const metadata: Metadata = { title: "Política de privacidad — Pirwa" };
 
 export default function PrivacidadPage() {
   return (
     <PaginaLegal titulo="Política de privacidad" actualizado="29 de noviembre de 2026">
       <section>
         <p>
-          Esta política explica qué datos personales trata LEMCORP, para qué y cómo puedes ejercer tus derechos, de acuerdo con la
+          Esta política explica qué datos personales trata Pirwa, para qué y cómo puedes ejercer tus derechos, de acuerdo con la
           Ley N.º 29733, Ley de Protección de Datos Personales del Perú, y su reglamento.
         </p>
       </section>
@@ -33,8 +33,8 @@ export default function PrivacidadPage() {
       <section>
         <h2>3. Quién es responsable</h2>
         <p>
-          La empresa que contrata LEMCORP (el Cliente) decide qué datos registra y es la responsable de esos datos frente a sus
-          trabajadores y clientes. LEMCORP actúa como encargado del tratamiento: los procesa por cuenta del Cliente y solo para prestar el servicio.
+          La empresa que contrata Pirwa (el Cliente) decide qué datos registra y es la responsable de esos datos frente a sus
+          trabajadores y clientes. Pirwa actúa como encargado del tratamiento: los procesa por cuenta del Cliente y solo para prestar el servicio.
         </p>
       </section>
       <section>
@@ -49,7 +49,7 @@ export default function PrivacidadPage() {
         <h2>5. Tus derechos</h2>
         <p>
           Puedes solicitar el acceso, la rectificación, la cancelación o la oposición al tratamiento de tus datos (derechos ARCO).
-          Si eres trabajador o cliente de una empresa que usa LEMCORP, dirige tu solicitud primero a esa empresa; nosotros la apoyaremos para atenderla.
+          Si eres trabajador o cliente de una empresa que usa Pirwa, dirige tu solicitud primero a esa empresa; nosotros la apoyaremos para atenderla.
         </p>
       </section>
       <section>

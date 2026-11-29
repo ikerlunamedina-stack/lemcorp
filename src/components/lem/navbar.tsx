@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { ROL_META, type Permiso, type Tema } from "@/lib/types";
 import { useAuth } from "@/components/lem/auth-provider";
 import { ROL_USUARIO_META } from "@/lib/auth-shared";
-import { LemcorpMark } from "@/components/lem/lemcorp-mark";
+import { PirwaMark } from "@/components/lem/pirwa-logo";
 import { MOSTRAR_HEREDADAS, SECCIONES, estaActivo, itemsDeSeccion, ubicar, visibleEnMenu, type ItemNav, type SeccionNav } from "@/lib/navegacion";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -75,7 +75,7 @@ export function Navbar() {
     : auth.usuario
       ? `${ROL_USUARIO_META[auth.usuario.rol].label}${auth.usuario.almacenNombre ? ` · ${auth.usuario.almacenNombre}` : ""}`
       : miembroActual ? ROL_META[miembroActual.rol].short : "";
-  const empresaNombre = auth.usuario?.empresaNombre || empresaLocal?.nombre || "LEMCORP";
+  const empresaNombre = auth.usuario?.empresaNombre || empresaLocal?.nombre || "Pirwa";
 
   // Técnico: menú propio y mínimo (sus SOT y su stock)
   const tecnico = auth.usuario?.rol === "TECNICO";
@@ -104,8 +104,8 @@ export function Navbar() {
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
         <div className="flex h-12 items-center gap-2 px-3 lg:px-5">
-          <Link href="/" className="mr-3 flex shrink-0 items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring" aria-label="LEMCORP — Inicio">
-            <LemcorpMark />
+          <Link href="/" className="mr-3 flex shrink-0 items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring" aria-label="Pirwa — Inicio">
+            <PirwaMark />
           </Link>
 
           {/* Navegación de escritorio */}
@@ -272,7 +272,7 @@ export function Navbar() {
             aria-label="Menú"
           >
             <div className="flex h-12 items-center justify-between border-b border-border px-3">
-              <LemcorpMark />
+              <PirwaMark />
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}

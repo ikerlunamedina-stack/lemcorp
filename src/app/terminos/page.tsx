@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { PaginaLegal } from "@/components/lem/landing/pagina-legal";
 
-export const metadata: Metadata = { title: "Términos y condiciones — LEMCORP" };
+export const metadata: Metadata = { title: "Términos y condiciones — Pirwa" };
 
 export default function TerminosPage() {
   return (
     <PaginaLegal titulo="Términos y condiciones de uso" actualizado="29 de noviembre de 2026">
       <section>
-        <h2>1. Qué es LEMCORP</h2>
+        <h2>1. Qué es Pirwa</h2>
         <p>
-          LEMCORP es un sistema en línea de control de almacén para contratas: registra recepciones, transferencias a almacenes
+          Pirwa es un sistema en línea de control de almacén para contratas: registra recepciones, transferencias a almacenes
           y cuadrillas, salidas, ajustes y liquidaciones por orden de trabajo (SOT). Estos términos regulan el uso del sistema por
           parte de la empresa que lo contrata (el &quot;Cliente&quot;) y de las personas a las que el Cliente da acceso (los &quot;Usuarios&quot;).
         </p>
@@ -35,7 +35,7 @@ export default function TerminosPage() {
         <h2>4. Datos del Cliente</h2>
         <p>
           Los datos que el Cliente registra (productos, stock, documentos, técnicos, clientes finales, actas) le pertenecen.
-          LEMCORP los trata solo para prestar el servicio, según la <a href="/privacidad" className="underline">Política de privacidad</a>.
+          Pirwa los trata solo para prestar el servicio, según la <a href="/privacidad" className="underline">Política de privacidad</a>.
           Cada empresa solo ve su propia información.
         </p>
       </section>
@@ -50,8 +50,8 @@ export default function TerminosPage() {
       <section>
         <h2>6. Responsabilidad</h2>
         <p>
-          LEMCORP es una herramienta de registro y control: las decisiones operativas (despachos, cobros a técnicos, conciliaciones con el
-          operador) son responsabilidad del Cliente. LEMCORP no responde por pérdidas derivadas de datos mal registrados por los Usuarios
+          Pirwa es una herramienta de registro y control: las decisiones operativas (despachos, cobros a técnicos, conciliaciones con el
+          operador) son responsabilidad del Cliente. Pirwa no responde por pérdidas derivadas de datos mal registrados por los Usuarios
           ni por el uso indebido de las cuentas.
         </p>
       </section>

@@ -1,10 +1,10 @@
 "use client";
-// Piezas de la interfaz REAL de LEMCORP para las réplicas de la portada: mismas clases y tokens de color
+// Piezas de la interfaz REAL de Pirwa para las réplicas de la portada: mismas clases y tokens de color
 // que el sistema (navbar, migas, campos, avisos, tablas, diálogos y el celular del técnico).
 // Son estáticas (sin datos ni llamadas) y llevan clases sin prefijos responsive: se dibujan a un tamaño
 // fijo y luego se escalan, así que no deben cambiar según el ancho de la pantalla de quien visita.
 import { BarChart3, Bell, Building2, ChevronDown, ChevronRight, ChevronsUpDown, ClipboardList, Gauge, Home, Menu, Search, Warehouse } from "lucide-react";
-import { LemcorpMark } from "@/components/lem/lemcorp-mark";
+import { PirwaMark } from "@/components/lem/pirwa-logo";
 import { StatusPill } from "@/components/lem/corp";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ export function BarraSistema({ activo, menuAbierto, iniciales = "LG" }: { activo
   return (
     <header className="relative z-20 border-b border-border bg-background/95">
       <div className="flex h-12 items-center gap-2 px-5">
-        <span className="mr-3 flex shrink-0 items-center"><LemcorpMark /></span>
+        <span className="mr-3 flex shrink-0 items-center"><PirwaMark /></span>
         <nav className="flex items-center gap-0.5">
           {MENU.map((m) => (
             <span
@@ -242,7 +242,7 @@ export function BarraMovil({ iniciales = "YP" }: { iniciales?: string }) {
   return (
     <header className="relative z-20 border-b border-border bg-background/95">
       <div className="flex h-12 items-center gap-2 px-3">
-        <LemcorpMark />
+        <PirwaMark />
         <div className="ml-auto flex items-center gap-1">
           <span className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground"><Bell className="h-4 w-4" /></span>
           <span className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-accent text-[11px] font-semibold ring-1 ring-border">{iniciales}</span>

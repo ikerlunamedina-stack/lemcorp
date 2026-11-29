@@ -1,17 +1,17 @@
-// Página pública de LEMCORP (la que ve quien aún no ha iniciado sesión).
+// Página pública de Pirwa (la que ve quien aún no ha iniciado sesión).
 // Estilo sobrio: fondo oscuro cálido, tipografía limpia, maquetas reales del producto y nada de adornos.
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowDownToLine, ArrowLeftRight, ArrowRight, Barcode, ClipboardCheck, FileSpreadsheet, ShieldCheck, Smartphone, Undo2, Users, Warehouse,
 } from "lucide-react";
-import { LemcorpMark } from "@/components/lem/lemcorp-mark";
+import { PirwaMark } from "@/components/lem/pirwa-logo";
 import { LienzoPintado, Ventana } from "@/components/lem/landing/maquetas";
 import { Escalar, ReplicaCelular, ReplicaCentros, ReplicaTransferencia } from "@/components/lem/landing/replica";
 import { Tutoriales } from "@/components/lem/landing/tutoriales";
 
 export const metadata: Metadata = {
-  title: "LEMCORP — Control de almacén para contratas",
+  title: "Pirwa — Control de almacén para contratas",
   description: "Recepciones, transferencias a cuadrillas, stock reservado y liquidaciones por SOT en un solo sistema.",
 };
 
@@ -19,7 +19,7 @@ const ENLACES = [
   { href: "#producto", label: "Producto" },
   { href: "#cuadrillas", label: "Cuadrillas" },
   { href: "#liquidaciones", label: "Liquidaciones" },
-  { href: "#por-que", label: "Por qué LEMCORP" },
+  { href: "#por-que", label: "Por qué Pirwa" },
 ];
 
 const CAPACIDADES = [
@@ -67,7 +67,7 @@ export default function InicioPage() {
       {/* ── Barra superior ── */}
       <header className="sticky top-0 z-30 border-b border-white/[0.04] bg-[#14120b]/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 w-full max-w-[1100px] items-center justify-between gap-4 px-5 sm:px-8">
-          <Link href="/inicio" aria-label="LEMCORP, inicio"><LemcorpMark /></Link>
+          <Link href="/inicio" aria-label="Pirwa, inicio"><PirwaMark /></Link>
           <nav className="hidden items-center gap-7 text-[13.5px] text-[#c9c6be] md:flex">
             {ENLACES.map((e) => <a key={e.href} href={e.href} className="transition-colors hover:text-[#edecec]">{e.label}</a>)}
           </nav>
@@ -82,7 +82,7 @@ export default function InicioPage() {
         {/* ── Portada ── */}
         <Seccion className="pb-10 pt-16 sm:pt-24">
           <h1 className="max-w-[640px] text-[28px] font-medium leading-[1.2] tracking-[-0.02em] sm:text-[34px]">
-            LEMCORP es el control de almacén para contratas que instalan en campo.
+            Pirwa es el control de almacén para contratas que instalan en campo.
           </h1>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link href="/login" className="inline-flex items-center gap-1.5 rounded-full bg-[#edecec] px-5 py-2.5 text-[14px] font-medium text-[#14120b] transition-colors hover:bg-white">
@@ -156,7 +156,7 @@ export default function InicioPage() {
           </div>
         </Seccion>
 
-        {/* ── Antes y con LEMCORP ── */}
+        {/* ── Antes y con Pirwa ── */}
         <Seccion id="por-que" className="pt-32">
           <h2 className="mb-10 text-center text-[24px] font-medium tracking-[-0.02em] sm:text-[28px]">El fin de los equipos perdidos en campo.</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -164,7 +164,7 @@ export default function InicioPage() {
               <article key={c.antes} className="flex flex-col justify-between rounded-lg bg-white/[0.035] p-5">
                 <p className="text-[14.5px] leading-relaxed text-[#edecec]">{c.antes}</p>
                 <p className="mt-6 border-t border-white/[0.06] pt-4 text-[13px] leading-relaxed text-[#a19d94]">
-                  <span className="text-[#edecec]">Con LEMCORP: </span>{c.con}
+                  <span className="text-[#edecec]">Con Pirwa: </span>{c.con}
                 </p>
               </article>
             ))}
@@ -206,10 +206,10 @@ export default function InicioPage() {
       <footer className="border-t border-white/[0.05]">
         <div className="mx-auto grid w-full max-w-[1100px] grid-cols-2 gap-8 px-5 py-14 text-[13px] sm:grid-cols-4 sm:px-8">
           {[
-            { titulo: "Producto", items: [["Stock por cuadrilla", "#cuadrillas"], ["Transferencias", "#producto"], ["Liquidaciones", "#liquidaciones"], ["Por qué LEMCORP", "#por-que"]] },
+            { titulo: "Producto", items: [["Stock por cuadrilla", "#cuadrillas"], ["Transferencias", "#producto"], ["Liquidaciones", "#liquidaciones"], ["Por qué Pirwa", "#por-que"]] },
             { titulo: "Acceso", items: [["Iniciar sesión", "/login"], ["Vista del técnico", "/login"]] },
             { titulo: "Para quién", items: [["Contratas de telecomunicaciones", "#por-que"], ["Logística y almacén", "#producto"], ["Técnicos en campo", "#liquidaciones"]] },
-            { titulo: "LEMCORP", items: [["Inicio", "/inicio"], ["Términos y condiciones", "/terminos"], ["Política de privacidad", "/privacidad"]] },
+            { titulo: "Pirwa", items: [["Inicio", "/inicio"], ["Términos y condiciones", "/terminos"], ["Política de privacidad", "/privacidad"]] },
           ].map((col) => (
             <div key={col.titulo}>
               <p className="mb-3 text-[#6b6860]">{col.titulo}</p>
@@ -220,7 +220,7 @@ export default function InicioPage() {
           ))}
         </div>
         <div className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-3 px-5 pb-10 text-[12px] text-[#6b6860] sm:px-8">
-          <span>© {new Date().getFullYear()} LEMCORP</span>
+          <span>© {new Date().getFullYear()} Pirwa</span>
           <span>Control de almacén para contratas</span>
         </div>
       </footer>

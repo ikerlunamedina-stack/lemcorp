@@ -1,5 +1,5 @@
 "use client";
-// Réplicas en código de las pantallas reales de LEMCORP (Transferencia, Centros de Distribución, Stock de una
+// Réplicas en código de las pantallas reales de Pirwa (Transferencia, Centros de Distribución, Stock de una
 // cuadrilla, "Mis SOT" y la liquidación de una SOT) con datos de ejemplo de la empresa DEMO.
 // Usan las mismas clases y tokens que el sistema, así que se ven igual que la app en modo oscuro.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

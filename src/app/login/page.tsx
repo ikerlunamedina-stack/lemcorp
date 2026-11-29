@@ -4,9 +4,10 @@
 // ?vista=1 permite ver esta pantalla aunque el inicio de sesión esté desactivado (LOGIN_DESACTIVADO).
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Loader2, LockKeyhole, UserRound } from "lucide-react";
+import { LockKeyhole, UserRound } from "lucide-react";
 import { AuthShell, BotonAuth, CampoAuth, CampoPasswordAuth, PasoAuth, TituloAuth } from "@/components/lem/auth-shell";
 import { problemaPassword } from "@/lib/auth-shared";
+import { PirwaCargando } from "@/components/lem/pirwa-logo";
 
 async function post(url: string, body: object) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -117,7 +118,7 @@ function FormSetup() {
 
   return (
     <PasoAuth>
-      <TituloAuth titulo="Configura LEMCORP" sub="Crea la cuenta del administrador para empezar" />
+      <TituloAuth titulo="Configura Pirwa" sub="Crea la cuenta del administrador para empezar" />
       <form onSubmit={enviar} className="space-y-3">
         <CampoAuth label="Empresa" placeholder="Nombre de tu empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)} autoFocus required />
         <CampoAuth label="Tu nombre" placeholder="Nombre y apellido" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
@@ -157,7 +158,7 @@ function LoginInner() {
       {error ? (
         <p role="alert" className="text-[13px] text-[#e2725b]">No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.</p>
       ) : !estado ? (
-        <div className="flex items-center gap-2 text-[13px] text-[#6b6860]"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Cargando…</div>
+        <div className="flex justify-center py-6"><PirwaCargando /></div>
       ) : estado.hayUsuarios ? (
         <FormLogin />
       ) : (

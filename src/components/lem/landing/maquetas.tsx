@@ -1,5 +1,5 @@
 // Maquetas estáticas del producto para la página pública (datos de ejemplo, sin llamadas al servidor).
-// Imitan las pantallas reales de LEMCORP: stock por cuadrilla, flujo de aprobación y liquidación en el celular.
+// Imitan las pantallas reales de Pirwa: stock por cuadrilla, flujo de aprobación y liquidación en el celular.
 import { cn } from "@/lib/utils";
 
 /** Fondo "pintado" cálido detrás de las maquetas (sin imágenes). */

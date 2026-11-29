@@ -10,32 +10,20 @@ import { AuthProvider } from "@/components/lem/auth-provider";
 const inter = Inter({ subsets: ["latin"], variable: "--font-app", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "LEMCORP — LEMCORP Logistics",
+  title: "Pirwa — tu almacén virtual",
   description:
-    "Plataforma para gestión de recursos, trazabilidad de equipos por serie, control de entradas y análisis con IA.",
-  keywords: [
-    "LEMCORP",
-    "Resource Management",
-    "sistema de almacén",
-    "software logística",
-    "asistente IA almacén",
-  ],
-  authors: [{ name: "LEMCORP" }],
-  creator: "LEMCORP",
-  publisher: "LEMCORP",
+    "Control de almacén para contratas de telecomunicaciones: stock por zona y cuadrilla, series de equipos y liquidaciones por SOT.",
+  keywords: ["Pirwa", "sistema de almacén", "WMS", "contratas de telecomunicaciones", "software logística"],
+  applicationName: "Pirwa",
   robots: { index: true, follow: true },
   openGraph: {
-    title: "LEMCORP — LEMCORP Logistics",
-    description: "Control total de tus recursos, equipos y operaciones.",
-    siteName: "LEMCORP",
+    title: "Pirwa — tu almacén virtual",
+    description: "Control de almacén para contratas: del almacén de zona a la cuadrilla, y de la cuadrilla al cliente.",
+    siteName: "Pirwa",
     type: "website",
     locale: "es_PE",
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "LEMCORP",
-    description: "LEMCORP Logistics con IA integrada.",
-  },
+  twitter: { card: "summary_large_image", title: "Pirwa", description: "Tu almacén virtual." },
 };
 
 export const viewport: Viewport = {

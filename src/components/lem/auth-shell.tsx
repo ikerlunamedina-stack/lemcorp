@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeftRight, Barcode, ClipboardCheck, Eye, EyeOff, Loader2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PirwaMark } from "@/components/lem/pirwa-logo";
 
 const PUNTOS = [
   { icono: ArrowLeftRight, titulo: "Stock reservado y en tránsito", texto: "Físico, reservado y disponible de cada almacén, al momento" },
@@ -12,20 +13,6 @@ const PUNTOS = [
   { icono: Barcode, titulo: "Series de cada equipo", texto: "Qué ONT o decodificador tiene cada técnico, por número de serie" },
   { icono: ClipboardCheck, titulo: "Liquidaciones por SOT", texto: "El técnico llena desde el celular y logística valida contra el acta" },
 ];
-
-/** Isotipo de LEMCORP (carretera) en tamaño grande. */
-function Isotipo({ className }: { className?: string }) {
-  return (
-    <span className={cn("flex shrink-0 items-center justify-center rounded-xl bg-[#003882] ring-1 ring-white/10", className)}>
-      <svg viewBox="0 0 32 32" className="h-[62%] w-[62%]" aria-hidden="true">
-        <path d="M6 25 C 9 14, 17 7, 27 7" fill="none" stroke="#B8C2CC" strokeWidth="6.5" strokeLinecap="round" />
-        <path d="M6 25 C 9 14, 17 7, 27 7" fill="none" stroke="#1f56d6" strokeWidth="4.5" strokeLinecap="round" />
-        <path d="M8.5 21 C 11 14.5, 16 10, 23 8.6" fill="none" stroke="#ffffff" strokeWidth="1.1" strokeDasharray="2.2 2" strokeLinecap="round" />
-        <circle cx="25.5" cy="22.5" r="2.6" fill="#E3262E" />
-      </svg>
-    </span>
-  );
-}
 
 /** Panel de marca: fondo cálido con brillo suave, retícula tenue y los puntos fuertes del sistema. */
 function PanelMarca() {
@@ -54,12 +41,8 @@ function PanelMarca() {
       </div>
 
       <div className="relative flex flex-1 flex-col justify-center px-14 xl:px-20">
-        <Link href="/inicio" aria-label="LEMCORP, inicio" className="mb-5 flex w-fit items-center gap-4">
-          <Isotipo className="h-14 w-14" />
-          <span className="flex items-baseline gap-2 leading-none">
-            <span className="text-[44px] font-bold tracking-[-0.03em] text-[#edecec]">LEMCORP</span>
-            <span className="text-[18px] font-semibold tracking-wide text-[#8b877e]">WMS</span>
-          </span>
+        <Link href="/inicio" aria-label="Pirwa, inicio" className="mb-6 flex w-fit items-center">
+          <PirwaMark size={60} className="[--foreground:#edecec]" />
         </Link>
         <p className="max-w-[440px] text-[17px] leading-relaxed text-[#a19d94]">
           Control de almacén para contratas de telecomunicaciones: del almacén de zona a la cuadrilla, y de la cuadrilla al cliente.
@@ -97,19 +80,15 @@ export function AuthShell({ children, pie }: { children: React.ReactNode; pie?: 
       <div className="flex min-h-dvh flex-1 flex-col bg-[#1a1812]">
         {/* En el celular, la marca va arriba */}
         <header className="flex items-center px-6 py-5 lg:hidden">
-          <Link href="/inicio" aria-label="LEMCORP, inicio" className="flex items-center gap-2.5">
-            <Isotipo className="h-8 w-8 rounded-lg" />
-            <span className="flex items-baseline gap-1 leading-none">
-              <span className="text-[16px] font-bold tracking-tight">LEMCORP</span>
-              <span className="text-[11px] font-semibold tracking-wide text-[#8b877e]">WMS</span>
-            </span>
+          <Link href="/inicio" aria-label="Pirwa, inicio" className="flex items-center gap-2.5">
+            <PirwaMark size={24} className="[--foreground:#edecec]" />
           </Link>
         </header>
         <main className="flex flex-1 items-center justify-center px-6 py-10">
           <div className="w-full max-w-[384px]">{children}</div>
         </main>
         <footer className="px-6 py-5 text-center text-[11.5px] text-[#5f5c55]">
-          {pie ?? <>LEMCORP WMS · Acceso solo para personal autorizado</>}
+          {pie ?? <>Pirwa · Acceso solo para personal autorizado</>}
         </footer>
       </div>
     </div>

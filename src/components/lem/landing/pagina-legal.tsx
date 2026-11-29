@@ -1,14 +1,14 @@
 // Plantilla de las páginas legales públicas (términos y privacidad), con el estilo de la portada.
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { LemcorpMark } from "@/components/lem/lemcorp-mark";
+import { PirwaMark } from "@/components/lem/pirwa-logo";
 
 export function PaginaLegal({ titulo, actualizado, children }: { titulo: string; actualizado: string; children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#14120b] text-[#edecec]">
       <header className="border-b border-white/[0.05]">
         <div className="mx-auto flex h-14 w-full max-w-[760px] items-center justify-between px-5">
-          <Link href="/inicio" aria-label="LEMCORP — Inicio"><LemcorpMark /></Link>
+          <Link href="/inicio" aria-label="Pirwa — Inicio"><PirwaMark /></Link>
           <Link href="/login" className="text-[13px] text-[#c9c6be] hover:text-[#edecec]">Iniciar sesión</Link>
         </div>
       </header>
@@ -21,7 +21,7 @@ export function PaginaLegal({ titulo, actualizado, children }: { titulo: string;
       </main>
       <footer className="border-t border-white/[0.05]">
         <div className="mx-auto flex w-full max-w-[760px] flex-wrap gap-4 px-5 py-8 text-[12.5px] text-[#6b6860]">
-          <span>© {new Date().getFullYear()} LEMCORP</span>
+          <span>© {new Date().getFullYear()} Pirwa</span>
           <Link href="/terminos" className="hover:text-[#edecec]">Términos y condiciones</Link>
           <Link href="/privacidad" className="hover:text-[#edecec]">Política de privacidad</Link>
         </div>

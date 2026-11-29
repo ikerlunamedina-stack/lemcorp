@@ -18,7 +18,7 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 - **Para probar, usar la empresa DEMO TELECOM** (datos inventados): `bun run scripts/seed-demo.ts` (con `--recrear` la rehace) y `bun run scripts/usuarios-demo.ts` (usuarios demo.admin, demo.logistica, demo.almacen, demo.yola; contraseña en `DEMO_PASSWORD`). No escribir en datos reales.
 - No desplegar con `LOGIN_DESACTIVADO=1`. No manejar contraseñas reales del dueño (para eso está `scripts/restablecer-password.ts`).
 - El repositorio es **público**: nada de claves, datos de clientes ni de técnicos reales en el código. `docs/` (notas privadas) está en `.gitignore`.
-- Marca propia: no copiar nombre, logo ni colores de otros sistemas.
+- Marca propia: no copiar nombre, logo ni colores de otros sistemas. El software se llama **Pirwa** ("troje" en quechua; frase: "tu almacén virtual"). Logo = la palabra con el punto de la i como caja naranja `#E0572A` que salta: `src/components/lem/pirwa-logo.tsx` (PirwaMark, PirwaIcono, PirwaCargando) + clases `.pirwa-*` en globals.css; favicon `src/app/icon.svg`. LEMCORP queda solo en pantallas heredadas y claves internas (no cambiar `lemcorp-v3` ni la cookie).
 - En Windows, los heredocs de bash se rompen con comillas invertidas: para parches grandes, escribir un script Python en el scratchpad y ejecutarlo.
 
 ## Modelo y flujos (lo esencial)

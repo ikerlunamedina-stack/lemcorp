@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
 
     if (clave) {
       const conocimiento = buscarContextoConocimiento(mensaje);
-      const sistema = `Eres Alana, la asistente del sistema de almacén LEMCORP. Respondes en español, de forma clara, breve y profesional.
+      const sistema = `Eres Alana, la asistente del sistema de almacén Pirwa. Respondes en español, de forma clara, breve y profesional.
 
 CÓMO FUNCIONA LA EMPRESA: es una contrata que recibe material de su cliente (p. ej. un operador de telecomunicaciones), lo guarda en almacenes de zona y lo entrega a sus técnicos/cuadrillas, que tienen cada uno su propio almacén. Los técnicos liquidan por SOT lo que instalan (sale de su almacén) y lo que retiran a clientes (entra a su ubicación RETIRO). Los documentos pasan por borrador → en revisión → aprobado → validado; desde "en revisión" el material queda reservado. Disponible = físico − reservado.
 
@@ -92,7 +92,7 @@ ${resumen.texto}${conocimiento ? `\n\nCONOCIMIENTO DE LOGÍSTICA\n${conocimiento
         const res = await fetch(OPENROUTER_ENDPOINT, {
           method: "POST",
           signal: ctrl.signal,
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${clave}`, "X-Title": "LEMCORP WMS" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${clave}`, "X-Title": "Pirwa" },
           body: JSON.stringify({ model: modelo, temperature: 0.2, max_tokens: 1200, messages: [{ role: "system", content: sistema }, ...historial, { role: "user", content: mensaje }] }),
         });
         clearTimeout(t);

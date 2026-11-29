@@ -182,7 +182,7 @@ export function Tutoriales({ className }: { className?: string }) {
         <div className="mx-auto max-w-[1000px] overflow-hidden rounded-[10px] border border-black/40 bg-[#1b1a16] shadow-[0_30px_70px_-25px_rgba(0,0,0,0.7)]">
           <div className="relative flex h-8 items-center border-b border-white/[0.06] bg-[#1d1c18] px-3">
             <span className="flex gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/80" /><i className="h-2.5 w-2.5 rounded-full bg-[#febc2e]/80" /><i className="h-2.5 w-2.5 rounded-full bg-[#28c840]/80" /></span>
-            <span className="absolute inset-x-0 text-center text-[11px] text-white/50">{TITULO[s.pantalla]} — LEMCORP WMS</span>
+            <span className="absolute inset-x-0 text-center text-[11px] text-white/50">{TITULO[s.pantalla]} — Pirwa</span>
           </div>
           <Escalar ancho={ANCHO} alto={ALTO}>
             <div ref={lienzo} inert className="relative h-full w-full select-none overflow-hidden bg-background">
