@@ -237,7 +237,7 @@ function SyncIndicator({ status, lastSync }: { status: SyncStatus; lastSync: num
   return (
     <div
       className={cn(
-        "pointer-events-none fixed bottom-12 left-2 z-30 flex items-center gap-1 rounded-full border border-border bg-card/85 px-2 py-0.5 text-[9px] font-medium shadow-sm backdrop-blur",
+        "pointer-events-none fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-2 z-30 flex lg:bottom-12 items-center gap-1 rounded-full border border-border bg-card/85 px-2 py-0.5 text-[9px] font-medium shadow-sm backdrop-blur",
         color
       )}
       aria-hidden

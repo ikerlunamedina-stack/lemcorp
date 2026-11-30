@@ -10,6 +10,7 @@ import { useAuth } from "@/components/lem/auth-provider";
 import { NotificationStack } from "@/components/lem/notification-stack";
 import { ScrollToTop } from "@/components/lem/scroll-to-top";
 import { AlanaSidebar } from "@/components/lem/alana-sidebar";
+import { SplashPirwa } from "@/components/lem/splash-pirwa";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -74,7 +75,8 @@ function Marco({ children, isChat = false }: AppShellProps) {
     el.classList.add("anim-page-enter");
   }, [ruta]);
   // La barra inferior resume datos del sistema anterior: el técnico no la ve
-  const esTecnico = useAuth().usuario?.rol === "TECNICO";
+  const auth = useAuth();
+  const esTecnico = auth.usuario?.rol === "TECNICO";
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState>({ x: 0, y: 0, visible: false });
   const [alanaOpen, setAlanaOpen] = useState(false);
   const [alanaSelectedText, setAlanaSelectedText] = useState("");
@@ -193,15 +195,15 @@ function Marco({ children, isChat = false }: AppShellProps) {
 
   return (
     <SyncProvider>
-      <div className="flex h-screen flex-col bg-background text-foreground">
+      <div className="flex h-dvh flex-col bg-background text-foreground">
         <Navbar />
         {/* Wrapper horizontal: main + sidebar al lado (el sidebar EMPUJA el contenido, no se encima) */}
         <div className="flex flex-1 overflow-hidden">
-          <main ref={mainRef} className={cn("relative flex-1", isChat ? "overflow-hidden" : "overflow-auto scroll-thin [scrollbar-gutter:stable]")}>
+          <main ref={mainRef} className={cn("relative flex-1", isChat ? "overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0" : "overflow-auto scroll-thin [scrollbar-gutter:stable]")}>
             {isChat ? (
               children
             ) : (
-              <div className="min-h-full pb-14 lg:pb-0">
+              <div className="min-h-full pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
                 <Breadcrumbs />
                 <div ref={paginaRef} className="anim-page-enter">{children}</div>
               </div>
@@ -218,6 +220,7 @@ function Marco({ children, isChat = false }: AppShellProps) {
         {!isChat && !esTecnico && MOSTRAR_HEREDADAS && <Footer />}
         <NotificationStack />
         <ScrollToTop />
+        <SplashPirwa listo={!auth.cargando} />
 
 
       </div>

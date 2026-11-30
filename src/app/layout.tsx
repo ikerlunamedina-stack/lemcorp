@@ -15,6 +15,8 @@ export const metadata: Metadata = {
     "Control de almacén para contratas de telecomunicaciones: stock por zona y cuadrilla, series de equipos y liquidaciones por SOT.",
   keywords: ["Pirwa", "sistema de almacén", "WMS", "contratas de telecomunicaciones", "software logística"],
   applicationName: "Pirwa",
+  // Instalada en el iPhone ("Agregar a inicio"): pantalla completa, con su nombre y la barra de estado sobre el fondo
+  appleWebApp: { capable: true, title: "Pirwa", statusBarStyle: "black-translucent" },
   robots: { index: true, follow: true },
   openGraph: {
     title: "Pirwa — tu almacén virtual",

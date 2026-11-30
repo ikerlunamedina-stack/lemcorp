@@ -30,11 +30,11 @@ export function PirwaIcono({ className }: { className?: string }) {
   );
 }
 
-/** Espera de pantalla completa: aparece con un pequeño retraso para no "parpadear" si la carga es rápida. */
-export function PirwaCargando({ className }: { className?: string }) {
+/** Espera: la palabra con la caja rebotando. Aparece con un pequeño retraso para no "parpadear" si la carga es rápida. */
+export function PirwaCargando({ className, size = 46 }: { className?: string; size?: number }) {
   return (
     <div role="status" aria-label="Cargando" className={cn("pirwa-espera flex flex-col items-center gap-3", className)}>
-      <PirwaMark size={46} rebotando />
+      <PirwaMark size={size} rebotando />
     </div>
   );
 }

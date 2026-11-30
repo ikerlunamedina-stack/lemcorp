@@ -1,12 +1,14 @@
 "use client";
 // Barra superior corporativa: marca, secciones con desplegables agrupados,
-// empresa activa, avisos y menú de usuario. Menú lateral en móvil.
+// empresa activa, avisos y menú de usuario. En el celular: barra inferior con lo más usado
+// (según el rol) y "Menú", que abre el menú lateral con todo lo demás.
 import { CampanaAvisos } from "@/components/lem/campana-avisos";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bell, Building2, ChevronDown, ChevronRight, CircleUser, KeyRound, LogOut, Menu, Monitor, Moon, Package, Smartphone, Sun, SunMoon, X,
+  ArrowLeftRight, Bell, Building2, ChevronDown, ChevronRight, CircleUser, ClipboardCheck, ClipboardList, Home, KeyRound, LogOut, Menu, Monitor, Moon,
+  Package, PackagePlus, Smartphone, Sun, SunMoon, Warehouse, X, type LucideIcon,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -30,6 +32,14 @@ const TEMAS: { valor: Tema; label: string; icon: typeof Sun }[] = [
   { valor: "oscuro", label: "Oscuro", icon: Moon },
   { valor: "claro", label: "Claro", icon: Sun },
   { valor: "sistema", label: "Sistema", icon: Monitor },
+];
+
+/** Barra inferior del celular (no técnicos): cada acceso sale solo si el rol ve esa pantalla en el menú */
+const ACCESOS_MOVIL: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/", label: "Inicio", icon: Home },
+  { href: "/stock", label: "Stock", icon: Warehouse },
+  { href: "/transferencias", label: "Transferencias", icon: ArrowLeftRight },
+  { href: "/liquidaciones", label: "SOT", icon: ClipboardCheck },
 ];
 
 const itemMenuCls =
@@ -62,6 +72,8 @@ export function Navbar() {
   const tienePermiso = (p: Permiso) => !auth.cargando && tienePermisoStore(p);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Deslizar el menú lateral hacia la izquierda con el dedo lo cierra (como en las apps)
+  const toqueX = useRef<number | null>(null);
 
   const bajoStock = products.filter((p) => p.minStock && p.minStock > 0 && p.quantity <= p.minStock).length;
   const badgeCount = Math.max(0, bajoStock - bajoStockVisto);
@@ -92,6 +104,18 @@ export function Navbar() {
       .filter((g) => g.items.length > 0);
     return grupos.length ? { ...s, grupos } : null;
   }).filter((s): s is SeccionNav => s !== null);
+
+  // Barra inferior del celular: lo más usado a un toque. Hasta saber el rol no se pinta ningún acceso.
+  const accesosMovil: { href: string; label: string; icon: LucideIcon; activo: boolean }[] = auth.cargando ? [] : tecnico
+    ? [
+        { href: "/tecnico", label: "Mis SOT", icon: ClipboardList, activo: pathname === "/tecnico" || !!pathname?.startsWith("/liquidaciones/") },
+        ...(auth.usuario?.almacenId ? [{ href: `/stock/${auth.usuario.almacenId}`, label: "Mi stock", icon: Package, activo: !!pathname?.startsWith("/stock") }] : []),
+        { href: "/solicitudes", label: "Solicitudes", icon: PackagePlus, activo: pathname === "/solicitudes" },
+      ]
+    : ACCESOS_MOVIL.flatMap((a) => {
+        const item = SECCIONES.flatMap(itemsDeSeccion).find((i) => i.href === a.href);
+        return item && tienePermiso(item.permiso) && visibleEnMenu(item) ? [{ ...a, activo: estaActivo(item, pathname) }] : [];
+      });
 
   const salir = () => {
     if (auth.usuario) void auth.cerrarSesion();
@@ -260,17 +284,41 @@ export function Navbar() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-foreground hover:bg-accent/60 lg:hidden"
-              aria-label="Abrir menú"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
           </div>
         </div>
       </header>
+
+      {/* Barra inferior del celular (como una app): accesos del rol + Menú */}
+      <nav
+        aria-label="Accesos"
+        className="fixed inset-x-0 bottom-0 z-40 select-none border-t border-border bg-sidebar/95 backdrop-blur supports-[backdrop-filter]:bg-sidebar/85 lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
+        <div className="mx-auto flex h-14 max-w-lg items-stretch px-1">
+          {accesosMovil.map((a) => (
+            <Link
+              key={a.href}
+              href={a.href}
+              onTouchStart={() => precargar(a.href)}
+              aria-current={a.activo ? "page" : undefined}
+              className="group flex min-w-0 flex-1 flex-col items-center justify-center gap-1"
+              // Las pestañas con nombre largo (Transferencias, Solicitudes) toman un poco más de ancho para no cortarse
+              style={{ flexGrow: a.label.length > 9 ? 1.5 : 1 }}
+            >
+              <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200", a.activo ? "bg-primary/15 text-primary" : "text-muted-foreground group-active:bg-accent")}>
+                <a.icon className="h-[19px] w-[19px]" strokeWidth={a.activo ? 2.2 : 1.8} />
+              </span>
+              <span className={cn("max-w-full truncate px-0.5 text-[10.5px] font-medium leading-none", a.activo ? "text-foreground" : "text-muted-foreground")}>{a.label}</span>
+            </Link>
+          ))}
+          <button type="button" onClick={() => setDrawerOpen(true)} aria-label="Abrir menú" className="group flex min-w-0 flex-1 flex-col items-center justify-center gap-1">
+            <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200", drawerOpen ? "bg-primary/15 text-primary" : "text-muted-foreground group-active:bg-accent")}>
+              <Menu className="h-[19px] w-[19px]" strokeWidth={1.8} />
+            </span>
+            <span className="text-[10.5px] font-medium leading-none text-muted-foreground">Menú</span>
+          </button>
+        </div>
+      </nav>
 
       {/* Menú lateral móvil */}
       {drawerOpen && (
@@ -280,6 +328,12 @@ export function Navbar() {
             className="fixed left-0 top-0 z-[100] flex h-full w-[300px] max-w-[85vw] flex-col border-r border-border bg-background shadow-xl anim-drawer-in lg:hidden"
             style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
             aria-label="Menú"
+            onTouchStart={(e) => { toqueX.current = e.touches[0]?.clientX ?? null; }}
+            onTouchMove={(e) => {
+              const x = e.touches[0]?.clientX;
+              if (toqueX.current !== null && x !== undefined && x - toqueX.current < -70) { toqueX.current = null; setDrawerOpen(false); }
+            }}
+            onTouchEnd={() => { toqueX.current = null; }}
           >
             <div className="flex h-12 items-center justify-between border-b border-border px-3">
               <PirwaMark />
@@ -301,7 +355,7 @@ export function Navbar() {
                 <p className="truncate text-[12px] text-muted-foreground">{rolLabel}</p>
               </div>
             </div>
-            <nav className="flex-1 overflow-y-auto scroll-thin px-2 py-2">
+            <nav className="flex-1 overflow-y-auto overscroll-contain scroll-thin px-2 py-2">
               {visibles.map((s) => (
                 <div key={s.label} className="mb-2">
                   {!s.item && <p className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">{s.label}</p>}

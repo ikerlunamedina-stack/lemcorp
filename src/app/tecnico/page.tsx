@@ -4,7 +4,7 @@
 import { EsqueletoLista } from "@/components/lem/esqueleto";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardList, MapPin, Package, UserRound } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardList, MapPin, Package, UserRound } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
 import { PanelReabastecimiento } from "@/components/lem/reabastecimiento-tecnico";
 import { MisEquiposTecnico } from "@/components/lem/mis-equipos-tecnico";
@@ -22,9 +22,17 @@ interface OTFila {
 }
 const CLAVE = "lemcorp.tecnico.almacen";
 
+/** "ARIAS VERA ALONSO FRANCISCO" → "Arias Vera Alonso Francisco" (los nombres se guardan en mayúsculas) */
+const nombrePropio = (n: string) => n.toLocaleLowerCase("es-PE").replace(/(^|\s)(\p{L})/gu, (_, e: string, l: string) => e + l.toLocaleUpperCase("es-PE"));
+const iniciales = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p[0] ?? "").join("").toUpperCase();
+const hoyLargo = () => {
+  const t = new Date().toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
 function Tarjeta({ o }: { o: OTFila }) {
   return (
-    <Link href={`/liquidaciones/${o.id}`} className="flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 transition-colors active:bg-accent hover:bg-accent/50">
+    <Link href={`/liquidaciones/${o.id}`} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3.5 transition-[background-color,transform] duration-150 hover:bg-accent/50 active:scale-[0.985] active:bg-accent">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="font-mono text-[15px] font-semibold">{o.numero}</span>
@@ -83,11 +91,14 @@ export default function VistaTecnicoPage() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-md px-4 pb-10 pt-3">
-        <div className="mb-4 rounded-lg border border-border bg-card p-3.5">
+        <div className="mb-4 rounded-xl border border-border bg-card p-3.5">
           {esTecnico ? (
-            <div>
-              <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground"><UserRound className="h-3.5 w-3.5" /> Hola</p>
-              <p className="text-[16px] font-semibold">{usuario?.nombre}</p>
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/12 text-[14px] font-semibold text-primary">{iniciales(usuario?.nombre ?? "")}</span>
+              <div className="min-w-0">
+                <p className="text-[11.5px] font-medium text-muted-foreground" suppressHydrationWarning>{hoyLargo()}</p>
+                <p className="truncate text-[16px] font-semibold leading-tight">Hola, {nombrePropio(usuario?.nombre ?? "")}</p>
+              </div>
             </div>
           ) : (
             <>
@@ -114,13 +125,31 @@ export default function VistaTecnicoPage() {
         ) : ordenes === null ? (
           <EsqueletoLista filas={4} alto="h-16" />
         ) : (
-          <>
+          <div className="anim-aparecer">
+            {/* De un vistazo: lo que tiene por llenar y lo que espera aprobación */}
+            <div className="mb-5 grid grid-cols-2 gap-2">
+              {[
+                { n: grupos.porLlenar.length, t: "Por llenar", tono: grupos.porLlenar.length ? "text-primary" : "text-foreground" },
+                { n: grupos.enAprobacion.length, t: "En aprobación", tono: "text-foreground" },
+              ].map((c) => (
+                <div key={c.t} className="rounded-xl border border-border bg-card px-3.5 py-3">
+                  <p className={cn("text-[24px] font-semibold leading-none tabular-nums", c.tono)}>{c.n}</p>
+                  <p className="mt-1.5 text-[12px] text-muted-foreground">{c.t}</p>
+                </div>
+              ))}
+            </div>
             <section className="mb-5">
               <h2 className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <ClipboardList className="h-3.5 w-3.5" /> Por llenar · {grupos.porLlenar.length}
               </h2>
               {grupos.porLlenar.length === 0
-                ? <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-[13px] text-muted-foreground">No tienes SOT por llenar.</p>
+                ? (
+                  <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border px-3 py-7 text-center">
+                    <CheckCircle2 className="h-6 w-6 text-ok" strokeWidth={1.8} />
+                    <p className="text-[13.5px] font-medium">Todo al día</p>
+                    <p className="text-[12.5px] text-muted-foreground">No tienes SOT por llenar.</p>
+                  </div>
+                )
                 : <div className="space-y-2">{grupos.porLlenar.map((o) => <Tarjeta key={o.id} o={o} />)}</div>}
             </section>
             {grupos.enAprobacion.length > 0 && (
@@ -137,7 +166,7 @@ export default function VistaTecnicoPage() {
                 {verLiquidadas && <div className="space-y-2">{grupos.liquidadas.map((o) => <Tarjeta key={o.id} o={o} />)}</div>}
               </section>
             )}
-          </>
+          </div>
         )}
       </div>
     </AppShell>

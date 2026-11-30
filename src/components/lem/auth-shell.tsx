@@ -79,7 +79,8 @@ export function AuthShell({ children, pie }: { children: React.ReactNode; pie?: 
       <PanelMarca />
       <div className="flex min-h-dvh flex-1 flex-col bg-[#1a1812]">
         {/* En el celular, la marca va arriba */}
-        <header className="flex items-center px-6 py-5 lg:hidden">
+        {/* En el celular instalado como app, respeta la barra de estado (muesca) arriba y la barra de gestos abajo */}
+        <header className="flex items-center px-6 py-5 lg:hidden" style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 1.25rem)" }}>
           <Link href="/inicio" aria-label="Pirwa, inicio" className="flex items-center gap-2.5">
             <PirwaMark size={24} className="[--foreground:#edecec]" />
           </Link>
@@ -87,7 +88,7 @@ export function AuthShell({ children, pie }: { children: React.ReactNode; pie?: 
         <main className="flex flex-1 items-center justify-center px-6 py-10">
           <div className="w-full max-w-[384px]">{children}</div>
         </main>
-        <footer className="px-6 py-5 text-center text-[11.5px] text-[#5f5c55]">
+        <footer className="px-6 py-5 text-center text-[11.5px] text-[#5f5c55]" style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 1.25rem)" }}>
           {pie ?? <>Pirwa · Acceso solo para personal autorizado</>}
         </footer>
       </div>
