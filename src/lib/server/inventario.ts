@@ -598,7 +598,7 @@ export async function aplicarStock(tx: Tx, empresaId: string, ctx: Contexto, ite
         await tx.equipo.updateMany({
           where: { id: { in: it.series.map((s) => exPorSerie.get(s)!.id) } },
           data: destino && ubicD
-            ? { almacenId: destino.id, ubicacionId: ubicD.id, personaId: null }
+            ? { almacenId: destino.id, ubicacionId: ubicD.id, personaId: null, estado: estadoPorUbicacion(ubicD) }
             : { almacenId: null, ubicacionId: null, personaId: persona?.id ?? null, estado: "DESPACHADO" },
         });
       } else if (destino && ubicD) {
@@ -614,7 +614,7 @@ export async function aplicarStock(tx: Tx, empresaId: string, ctx: Contexto, ite
         if (devueltas.length) {
           await tx.equipo.updateMany({
             where: { empresaId, serie: { in: devueltas } },
-            data: { almacenId: destino.id, ubicacionId: ubicD.id, personaId: null, estado: "DISPONIBLE" },
+            data: { almacenId: destino.id, ubicacionId: ubicD.id, personaId: null, estado: estadoPorUbicacion(ubicD) },
           });
         }
         if (nuevas.length) {
@@ -626,6 +626,7 @@ export async function aplicarStock(tx: Tx, empresaId: string, ctx: Contexto, ite
               modelo: prod.nombre,
               almacenId: destino.id,
               ubicacionId: ubicD.id,
+              estado: estadoPorUbicacion(ubicD),
               precio: it.precioUnitario ?? prod.precio,
             })),
           });
@@ -633,6 +634,14 @@ export async function aplicarStock(tx: Tx, empresaId: string, ctx: Contexto, ite
       }
     }
   }
+}
+
+/**
+ * Estado de un equipo según la ubicación a la que entra: RETIRO = retirado al cliente, por devolver;
+ * AVERIADOS = averiado; cualquier otra (STOCK…) = disponible.
+ */
+export function estadoPorUbicacion(u: { codigo: string }): "DISPONIBLE" | "EN_RETIRO" | "AVERIADO" {
+  return u.codigo === "RETIRO" ? "EN_RETIRO" : u.codigo === "AVERIADOS" ? "AVERIADO" : "DISPONIBLE";
 }
 
 /** Filas de MovimientoItem a partir de las líneas agrupadas. */

@@ -2,7 +2,7 @@
 import {
   ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Cpu,
   FileText, Gauge, Handshake, Scale, Hash, History, LayoutDashboard, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
-  Smartphone, StickyNote, Tags, TrendingDown, Truck, Upload, UserCog, Warehouse, type LucideIcon,
+  Smartphone, StickyNote, Tags, TrendingDown, Truck, Undo2, Upload, UserCog, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Permiso } from "@/lib/types";
 
@@ -49,6 +49,7 @@ export const SECCIONES: SeccionNav[] = [
           { href: "/recepciones", label: "Recepciones", icon: ArrowDownToLine, permiso: "ver_inventario", desc: "Ingresos al almacén" },
           { href: "/transferencias", label: "Transferencias", icon: ArrowLeftRight, permiso: "ver_despachos", desc: "Entre almacenes y contratas" },
           { href: "/salidas", label: "Salidas", icon: ArrowUpFromLine, permiso: "ver_despachos", desc: "Devoluciones y bajas" },
+          { href: "/retirados", label: "Equipos por devolver", icon: Undo2, permiso: "ver_despachos", desc: "Retirados y averiados: al almacén y al operador" },
         ],
       },
       {
