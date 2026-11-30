@@ -43,7 +43,7 @@ export async function avisosDe(u: UsuarioSesion): Promise<Aviso[]> {
 
   if (u.rol === "ADMIN" || u.rol === "SUPERVISOR") {
     const hace15 = new Date(Date.now() - 15 * 86_400_000);
-    const [porAprobar, porValidar, sotLista, pedidos, retiradosViejos] = await Promise.all([
+    const [porAprobar, porValidar, sotLista, pedidos, retiradosViejos, bajasConHerramientas] = await Promise.all([
       db.movimiento.groupBy({ by: ["tipo"], where: { empresaId: e, estado: "EN_REVISION", legacyId: null }, _count: { _all: true } }),
       // Por validar: aprobados, menos las entregas a técnicos con usuario (esas las confirma el técnico)
       db.movimiento.findMany({
@@ -53,6 +53,15 @@ export async function avisosDe(u: UsuarioSesion): Promise<Aviso[]> {
       db.ordenTrabajo.count({ where: { empresaId: e, estado: "LISTA" } }),
       db.movimiento.count({ where: { empresaId: e, estado: "EN_REVISION", numeroPedido: { in: MARCAS } } }),
       db.equipo.count({ where: { empresaId: e, estado: "EN_RETIRO", updatedAt: { lt: hace15 }, almacen: { padreId: { not: null } } } }),
+      // Técnicos dados de baja (o almacén desactivado) que todavía tienen herramientas
+      db.stock.groupBy({
+        by: ["almacenId"],
+        where: {
+          cantidad: { gt: 0 },
+          producto: { empresaId: e, categoria: { startsWith: "herramienta", mode: "insensitive" } },
+          almacen: { OR: [{ activo: false }, { persona: { activo: false } }] },
+        },
+      }),
     ]);
     const clase = { ENTRADA: ["recepciones", "recepción", "recepciones"], TRANSFERENCIA: ["transferencias", "transferencia", "transferencias"], SALIDA: ["salidas", "salida", "salidas"] } as const;
     for (const g of porAprobar) {
@@ -72,6 +81,7 @@ export async function avisosDe(u: UsuarioSesion): Promise<Aviso[]> {
     }
     add({ id: "sot", titulo: "SOT por liquidar", detalle: `${plural(sotLista, "SOT", "SOT")} en aprobación`, href: "/liquidaciones", n: sotLista, tono: "warn" });
     add({ id: "pedidos", titulo: "Pedidos de técnicos sin despachar", detalle: plural(pedidos, "pedido"), href: "/transferencias", n: pedidos, tono: "neutral" });
+    add({ id: "bajas", titulo: "Técnicos de baja con herramientas", detalle: `${plural(bajasConHerramientas.length, "técnico")} todavía con herramientas`, href: "/herramientas", n: bajasConHerramientas.length, tono: "danger" });
     add({ id: "retirados", titulo: "Equipos retirados sin devolver", detalle: `${plural(retiradosViejos, "equipo")} con más de 15 días en técnicos`, href: "/retirados", n: retiradosViejos, tono: "danger" });
   }
   return avisos;
