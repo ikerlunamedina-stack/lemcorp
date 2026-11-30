@@ -1,7 +1,7 @@
 // /api/v1/productos — catálogo de la empresa del usuario
 //  GET   [?conStock=1 → con stock total por producto]                        (cualquier rol)
-//  POST  { sku, nombre, udm?, categoria?, precio?, requiereSerie?, stockMin? } (ADMIN o SUPERVISOR)
-//  PATCH { id, nombre?, udm?, categoria?, precio?, requiereSerie?, stockMin?, activo? } (ADMIN o SUPERVISOR)
+//  POST  { sku, nombre, udm?, categoria?, precio?, requiereSerie?, propiedad?, stockMin? } (ADMIN o SUPERVISOR)
+//  PATCH { id, nombre?, udm?, categoria?, precio?, requiereSerie?, propiedad?, stockMin?, activo? } (ADMIN o SUPERVISOR)
 import { z } from "zod";
 import { crearProducto, listarProductos, respuestaError } from "@/lib/server/inventario";
 import { leerCuerpo } from "@/lib/server/api";
@@ -18,6 +18,7 @@ const schema = z.object({
   categoria: z.string().max(60).optional(),
   precio: z.number().nonnegative().optional(),
   requiereSerie: z.boolean().optional(),
+  propiedad: z.enum(["PROPIO", "CONSIGNADO"]).optional(),
   stockMin: z.number().int().nonnegative().optional(),
 });
 
@@ -48,6 +49,7 @@ const patchSchema = z.object({
   categoria: z.string().max(60).nullable().optional(),
   precio: z.number().nonnegative().nullable().optional(),
   requiereSerie: z.boolean().optional(),
+  propiedad: z.enum(["PROPIO", "CONSIGNADO"]).optional(),
   stockMin: z.number().int().nonnegative().nullable().optional(),
   activo: z.boolean().optional(),
 });

@@ -19,7 +19,7 @@ import type { AlmacenResumen } from "@/lib/stock-tipos";
 
 interface FilaApi {
   productoId: string; ubicacionId: string; ubicacion: string; sku: string; nombre: string; udm: string | null; categoria: string | null;
-  requiereSerie: boolean; cantidad: number; reservado: number; enTransito: number; disponible: number; almacenId: string; almacen: string;
+  requiereSerie: boolean; propiedad?: "PROPIO" | "CONSIGNADO"; cantidad: number; reservado: number; enTransito: number; disponible: number; almacenId: string; almacen: string;
 }
 interface SerieApi { serie: string; productoId: string; ubicacionId: string; almacenId: string; reservada: boolean }
 interface Fila extends FilaApi { key: string; serie?: string }
@@ -112,6 +112,17 @@ export default function StockAlmacenPage({ params }: { params: Promise<{ id: str
     { id: "producto", header: "Producto", hideable: false, sortValue: (f) => f.nombre, cell: (f) => <span className="block max-w-[320px] truncate uppercase">{f.nombre}</span> },
     { id: "unidad", header: "Unidad", sortValue: (f) => f.udm ?? "UNIDADES", cell: (f) => <span className="uppercase">{f.udm ?? "UNIDADES"}</span> },
     { id: "categoria", header: "Categoría", sortValue: (f) => f.categoria ?? "GENERAL", cell: (f) => <span className="uppercase">{f.categoria ?? "GENERAL"}</span> },
+    {
+      id: "propiedad", header: "Propiedad", align: "center", sortValue: (f) => f.propiedad ?? "CONSIGNADO",
+      cell: (f) => (
+        <span
+          title={f.propiedad === "PROPIO" ? "Propio (de la empresa)" : "Consignado (del operador)"}
+          className={cn("inline-flex h-5 w-5 items-center justify-center rounded border text-[10.5px] font-semibold", f.propiedad === "PROPIO" ? "border-foreground/30 text-foreground" : "border-border text-muted-foreground")}
+        >
+          {f.propiedad === "PROPIO" ? "P" : "C"}
+        </span>
+      ),
+    },
     ...(porObra ? [{ id: "obra", header: "Obra", sortValue: (f: Fila) => obraDe.get(f.almacenId) ?? "", cell: (f: Fila) => <StatusPill tone="danger" className="max-w-[160px] truncate">{obraDe.get(f.almacenId) ?? "—"}</StatusPill> }] : []),
     ...(porSerie ? [{ id: "serie", header: "Serie/Lote", sortValue: (f: Fila) => f.serie ?? "", cell: (f: Fila) => <span className="font-mono text-[12px]">{f.serie ?? "—"}</span> }] : []),
     { id: "fisico", header: "Físico", align: "right", sortValue: (f) => f.cantidad, cell: (f) => <span className="font-semibold tabular-nums">{num(f.cantidad)}</span> },

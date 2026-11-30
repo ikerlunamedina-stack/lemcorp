@@ -8,6 +8,8 @@ export interface CamposProducto {
   categoria?: string | null;
   precio?: number | null;
   requiereSerie?: boolean;
+  /** Propio de la contrata o consignado por el operador */
+  propiedad?: "PROPIO" | "CONSIGNADO";
   stockMin?: number | null;
   activo?: boolean;
 }
@@ -43,6 +45,7 @@ function datos(c: CamposProducto) {
   if (c.categoria !== undefined) d.categoria = limpiar(c.categoria) || null;
   if (c.precio !== undefined) d.precio = c.precio;
   if (c.requiereSerie !== undefined) d.requiereSerie = c.requiereSerie;
+  if (c.propiedad !== undefined) d.propiedad = c.propiedad;
   if (c.stockMin !== undefined) d.stockMin = c.stockMin;
   if (c.activo !== undefined) d.activo = c.activo;
   return d;

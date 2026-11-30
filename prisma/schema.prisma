@@ -114,6 +114,12 @@ enum CategoriaSocio {
   TRANSPORTISTA
 }
 
+/// De quién es el material: PROPIO (lo compró la contrata) o CONSIGNADO (es del operador, p. ej. Claro).
+enum PropiedadProducto {
+  PROPIO
+  CONSIGNADO
+}
+
 enum EstadoEquipoDb {
   DISPONIBLE
   AVERIADO
@@ -236,6 +242,8 @@ model Producto {
   categoria     String?
   precio        Float?
   requiereSerie Boolean  @default(false)
+  /// Propio de la contrata o consignado por el operador (para valorizar por separado)
+  propiedad     PropiedadProducto @default(CONSIGNADO)
   stockMin      Int?
   stockBajo     Int?
   stockMax      Int?

@@ -18,13 +18,18 @@ import { cn } from "@/lib/utils";
 
 interface Producto {
   id: string; sku: string; nombre: string; udm: string | null; categoria: string | null; precio: number | null;
-  requiereSerie: boolean; stockMin: number | null; activo: boolean; stockTotal: number; almacenesConStock: number;
+  requiereSerie: boolean; propiedad: "PROPIO" | "CONSIGNADO"; stockMin: number | null; activo: boolean; stockTotal: number; almacenesConStock: number;
 }
-interface FilaImp { n: number; sku: string; nombre: string; udm?: string; categoria?: string; precio?: number; requiereSerie?: boolean; stockMin?: number; error?: string; nuevo?: boolean }
+interface FilaImp { n: number; sku: string; nombre: string; udm?: string; categoria?: string; precio?: number; requiereSerie?: boolean; propiedad?: "PROPIO" | "CONSIGNADO"; stockMin?: number; error?: string; nuevo?: boolean }
 interface ResultadoImp { creados: number; actualizados: number; errores: { fila: number; sku: string; error: string }[] }
 
-const vacio = { sku: "", nombre: "", udm: "UND", categoria: "", precio: "", requiereSerie: false, stockMin: "" };
-const CABECERAS = ["SKU", "Nombre", "UdM", "Categoría", "Precio", "Requiere serie (SI/NO)", "Stock mínimo"];
+const vacio = { sku: "", nombre: "", udm: "UND", categoria: "", precio: "", requiereSerie: false, propiedad: "CONSIGNADO" as "PROPIO" | "CONSIGNADO", stockMin: "" };
+const CABECERAS = ["SKU", "Nombre", "UdM", "Categoría", "Precio", "Requiere serie (SI/NO)", "Stock mínimo", "Propiedad (PROPIO/CONSIGNADO)"];
+/** "P", "PROPIO" → PROPIO · "C", "CONSIGNADO" → CONSIGNADO · otro → sin cambio */
+const propiedadDe = (s: string): "PROPIO" | "CONSIGNADO" | undefined => {
+  const t = s.trim().toUpperCase();
+  return t.startsWith("P") ? "PROPIO" : t.startsWith("C") ? "CONSIGNADO" : undefined;
+};
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json" }, cache: "no-store" });
@@ -67,7 +72,7 @@ export default function ProductosPage() {
     setEditando(p);
     setForm(p === "nuevo" ? vacio : {
       sku: p.sku, nombre: p.nombre, udm: p.udm ?? "", categoria: p.categoria ?? "", precio: p.precio?.toString() ?? "",
-      requiereSerie: p.requiereSerie, stockMin: p.stockMin?.toString() ?? "",
+      requiereSerie: p.requiereSerie, propiedad: p.propiedad, stockMin: p.stockMin?.toString() ?? "",
     });
   };
   const skuDup = useMemo(() => {
@@ -82,7 +87,7 @@ export default function ProductosPage() {
     try {
       const cuerpo = {
         nombre: form.nombre, udm: form.udm || null, categoria: form.categoria || null,
-        precio, requiereSerie: form.requiereSerie, stockMin,
+        precio, requiereSerie: form.requiereSerie, propiedad: form.propiedad, stockMin,
       };
       if (editando === "nuevo") {
         await api("/api/v1/productos", {
@@ -126,6 +131,10 @@ export default function ProductosPage() {
     { id: "nombre", header: "Producto", hideable: false, sortValue: (p) => p.nombre, cell: (p) => <span className={cn("font-medium", !p.activo && "text-muted-foreground line-through")}>{p.nombre}</span> },
     { id: "cat", header: "Categoría", sortValue: (p) => p.categoria ?? "", cell: (p) => p.categoria ?? <span className="text-muted-foreground">—</span> },
     { id: "udm", header: "UdM", sortValue: (p) => p.udm ?? "", cell: (p) => p.udm ?? "—" },
+    {
+      id: "prop", header: "Propiedad", sortValue: (p) => p.propiedad,
+      cell: (p) => <span className={cn("text-[12px]", p.propiedad === "PROPIO" ? "font-medium" : "text-muted-foreground")}>{p.propiedad === "PROPIO" ? "Propio" : "Consignado"}</span>,
+    },
     { id: "serie", header: "Control", sortValue: (p) => (p.requiereSerie ? 0 : 1), cell: (p) => (p.requiereSerie ? <StatusPill tone="violet">Con serie</StatusPill> : <StatusPill tone="neutral">Por cantidad</StatusPill>) },
     {
       id: "stock", header: "Stock total", align: "right", sortValue: (p) => p.stockTotal,
@@ -161,7 +170,7 @@ export default function ProductosPage() {
   const exportar = () => descargarCsv(
     `productos-${new Date().toISOString().slice(0, 10)}.csv`,
     [...CABECERAS, "Stock total", "Estado"],
-    filas.map((p) => [p.sku, p.nombre, p.udm, p.categoria, p.precio, p.requiereSerie ? "SI" : "NO", p.stockMin, p.stockTotal, p.activo ? "Activo" : "Inactivo"]),
+    filas.map((p) => [p.sku, p.nombre, p.udm, p.categoria, p.precio, p.requiereSerie ? "SI" : "NO", p.stockMin, p.propiedad, p.stockTotal, p.activo ? "Activo" : "Inactivo"]),
   );
 
   return (
@@ -228,6 +237,18 @@ export default function ProductosPage() {
               <Field label="Precio unitario"><Input value={form.precio} onChange={(e) => setForm({ ...form, precio: e.target.value })} inputMode="decimal" placeholder="Opcional" className="h-9" /></Field>
               <Field label="Stock mínimo" hint="Avisa cuando queda poco"><Input value={form.stockMin} onChange={(e) => setForm({ ...form, stockMin: e.target.value.replace(/\D/g, "") })} inputMode="numeric" placeholder="Opcional" className="h-9" /></Field>
             </div>
+            <Field label="Propiedad" hint="Consignado = es del operador (p. ej. Claro). Propio = lo compró la empresa.">
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Propiedad">
+                {(["CONSIGNADO", "PROPIO"] as const).map((v) => (
+                  <button
+                    key={v} type="button" role="radio" aria-checked={form.propiedad === v} onClick={() => setForm({ ...form, propiedad: v })}
+                    className={cn("h-9 rounded-md border text-[13px] font-medium transition-colors", form.propiedad === v ? "border-foreground/40 bg-accent text-foreground" : "border-border text-muted-foreground hover:bg-accent/60")}
+                  >
+                    {v === "CONSIGNADO" ? "Consignado" : "Propio"}
+                  </button>
+                ))}
+              </div>
+            </Field>
             <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border p-3">
               <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--primary)]" checked={form.requiereSerie} onChange={(e) => setForm({ ...form, requiereSerie: e.target.checked })} />
               <span>
@@ -284,6 +305,7 @@ function DialogoImportar({ productos, onCerrar, onListo }: { productos: Producto
       if (c[4]) f.precio = Number(c[4].replace(",", "."));
       if (c[5]) f.requiereSerie = esSi(c[5]);
       if (c[6]) f.stockMin = Number(c[6]);
+      if (c[7]) f.propiedad = propiedadDe(c[7]);
       f.nuevo = !skus.has(f.sku);
       if (!f.sku) f.error = "Falta el SKU";
       else if (vistos.has(f.sku)) f.error = "SKU repetido";
@@ -337,7 +359,7 @@ function DialogoImportar({ productos, onCerrar, onListo }: { productos: Producto
                 <FileUp className="h-4 w-4" /> Subir archivo (.xlsx o .csv)
                 <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void leerArchivo(f); e.target.value = ""; }} />
               </label>
-              <Button size="sm" variant="ghost" onClick={() => descargarCsv("plantilla-productos.csv", CABECERAS, [["RJ45-CAT6", "Conector RJ45 Cat 6", "UND", "Conectores", "0.50", "NO", "100"], ["ONT-HG8145", "ONT Huawei HG8145", "UND", "Equipos", "", "SI", "10"]])}>
+              <Button size="sm" variant="ghost" onClick={() => descargarCsv("plantilla-productos.csv", CABECERAS, [["RJ45-CAT6", "Conector RJ45 Cat 6", "UND", "Conectores", "0.50", "NO", "100", "PROPIO"], ["ONT-HG8145", "ONT Huawei HG8145", "UND", "Equipos", "", "SI", "10", "CONSIGNADO"]])}>
                 <Download className="h-4 w-4" /> Descargar plantilla
               </Button>
               {archivo && <span className="text-[12px] text-muted-foreground">{archivo} · <button type="button" className="underline" onClick={() => { setArchivo(null); setCeldas([]); }}>quitar</button></span>}

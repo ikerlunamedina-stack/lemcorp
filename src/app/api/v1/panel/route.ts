@@ -76,11 +76,11 @@ export async function GET() {
         ORDER BY 3 DESC
         LIMIT 6`,
       // Valor por producto (para categorías y clasificación ABC)
-      db.$queryRaw<{ categoria: string | null; unidades: number; valor: number }[]>`
-        SELECT p.categoria, SUM(s.cantidad)::int AS unidades, COALESCE(SUM(s.cantidad * COALESCE(p.precio, 0)), 0)::float AS valor
+      db.$queryRaw<{ categoria: string | null; propiedad: string; unidades: number; valor: number }[]>`
+        SELECT p.categoria, p.propiedad::text AS propiedad, SUM(s.cantidad)::int AS unidades, COALESCE(SUM(s.cantidad * COALESCE(p.precio, 0)), 0)::float AS valor
         FROM "Stock" s JOIN "Almacen" a ON a.id = s."almacenId" JOIN "Producto" p ON p.id = s."productoId"
         WHERE a."empresaId" = ${u.empresaId} AND s.cantidad > 0 ${filtroStock}
-        GROUP BY p.id, p.categoria`,
+        GROUP BY p.id, p.categoria, p.propiedad`,
       // Velocidad operativa: lo despachado a cuadrillas (consignación entregada validada) por día, último año
       db.$queryRaw<{ dia: string; unidades: number; valor: number }[]>`
         SELECT to_char((COALESCE(m."validadoEn", m.fecha) AT TIME ZONE 'UTC') AT TIME ZONE 'America/Lima', 'YYYY-MM-DD') AS dia, SUM(i.cantidad)::int AS unidades,
@@ -147,7 +147,14 @@ export async function GET() {
       return fila;
     });
     const hayPrecios = stockAlm.some((a) => a.valor > 0);
+    // Propio (de la empresa) y consignado (del operador), por valor y unidades
+    const propiedad = { propio: { valor: 0, unidades: 0 }, consignado: { valor: 0, unidades: 0 } };
+    for (const r of porProducto) {
+      const k = r.propiedad === "PROPIO" ? "propio" : "consignado";
+      propiedad[k].valor += r.valor; propiedad[k].unidades += r.unidades;
+    }
     const graficos = {
+      propiedad,
       valorStock: stockAlm.reduce((s, a) => s + a.valor, 0),
       unidades: stockAlm.reduce((s, a) => s + a.unidades, 0),
       hayPrecios,

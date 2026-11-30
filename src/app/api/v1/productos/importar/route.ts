@@ -1,5 +1,5 @@
 // /api/v1/productos/importar — alta / actualización masiva del catálogo por SKU (ADMIN o SUPERVISOR)
-//  POST { filas: [{ sku, nombre, udm?, categoria?, precio?, requiereSerie?, stockMin? }] }
+//  POST { filas: [{ sku, nombre, udm?, categoria?, precio?, requiereSerie?, stockMin?, propiedad? }] }
 //  → { creados, actualizados, errores: [{ fila, sku, error }] }   (no borra nada)
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
@@ -18,6 +18,7 @@ const fila = z.object({
   categoria: z.string().max(60).optional(),
   precio: z.number().nonnegative().optional(),
   requiereSerie: z.boolean().optional(),
+  propiedad: z.enum(["PROPIO", "CONSIGNADO"]).optional(),
   stockMin: z.number().int().nonnegative().optional(),
 });
 

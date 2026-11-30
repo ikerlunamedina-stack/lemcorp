@@ -327,6 +327,7 @@ export async function crearProducto(input: {
   categoria?: string;
   precio?: number;
   requiereSerie?: boolean;
+  propiedad?: "PROPIO" | "CONSIGNADO";
   stockMin?: number;
 }) {
   const sku = input.sku.trim().toUpperCase();
@@ -342,6 +343,7 @@ export async function crearProducto(input: {
           nombre,
           udm: input.udm?.trim() || null,
           categoria: input.categoria?.trim() || null,
+          ...(input.propiedad ? { propiedad: input.propiedad } : {}),
           precio: input.precio ?? null,
           requiereSerie: input.requiereSerie ?? false,
           stockMin: input.stockMin ?? null,
@@ -378,6 +380,7 @@ export async function stockPorAlmacen(almacenId: string, ubicacionId?: string) {
     udm: s.producto.udm,
     categoria: s.producto.categoria,
     requiereSerie: s.producto.requiereSerie,
+    propiedad: s.producto.propiedad,
     cantidad: s.cantidad,
     equiposConSerie: conSerie.get(`${s.ubicacionId}|${s.productoId}`) ?? 0,
   }));

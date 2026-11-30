@@ -38,7 +38,7 @@ async function stockDeAlmacen(almacen: { id: string; nombre: string; codigo: str
       if (!prod) continue;
       stock.push({
         productoId, ubicacionId: ubicacionId2, ubicacion: u.get(ubicacionId2) ?? "—", sku: prod.sku, nombre: prod.nombre, udm: prod.udm,
-        categoria: prod.categoria, requiereSerie: prod.requiereSerie, cantidad: 0, equiposConSerie: 0,
+        categoria: prod.categoria, requiereSerie: prod.requiereSerie, propiedad: prod.propiedad, cantidad: 0, equiposConSerie: 0,
         reservado: 0, enTransito: entrantes.get(`${ubicacionId2}|${productoId}`) ?? 0, disponible: 0, almacenId: almacen.id, almacen: almacen.nombre,
       });
     }

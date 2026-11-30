@@ -29,6 +29,7 @@ interface DatosPanel {
   }[];
   graficos: {
     valorStock: number; unidades: number; hayPrecios: boolean;
+    propiedad?: { propio: { valor: number; unidades: number }; consignado: { valor: number; unidades: number } };
     almacenes: { almacenId: string; nombre: string; unidades: number; valor: number }[];
     meses: FilaMes[];
     usuarios: { usuario: string; n: number }[];
@@ -158,16 +159,23 @@ export function PanelInicio() {
 
       {/* Fila principal de tarjetas */}
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <Tarjeta titulo={g?.hayPrecios === false ? "Unidades en stock" : "Valor total stock"} info="Stock físico de todos los almacenes por el precio de cada producto">
+        <Tarjeta titulo={g?.hayPrecios === false ? "Unidades en stock" : "Valor total stock"} info="Stock físico de todos los almacenes por el precio de cada producto, separado en propio (de la empresa) y consignado (del operador)">
           {g ? (
             <>
               <p className="text-[26px] font-semibold leading-none tracking-tight tabular-nums">
                 {g.hayPrecios ? <><span className="mr-1 text-[14px] font-normal text-muted-foreground">S/</span>{Math.round(g.valorStock).toLocaleString("es-PE")}</> : g.unidades.toLocaleString("es-PE")}
               </p>
               <div className="mt-4 space-y-1.5 border-t border-border pt-3 text-[12.5px]">
+                {(["propio", "consignado"] as const).map((k) => {
+                  const v = g.propiedad?.[k] ?? { valor: 0, unidades: 0 };
+                  return (
+                    <p key={k} className="flex justify-between">
+                      <span className="text-muted-foreground">{k === "propio" ? "Propio" : "Consignado"}</span>
+                      <span className="font-medium tabular-nums">{g.hayPrecios ? `S/ ${Math.round(v.valor).toLocaleString("es-PE")}` : `${v.unidades.toLocaleString("es-PE")} und`}</span>
+                    </p>
+                  );
+                })}
                 <p className="flex justify-between"><span className="text-muted-foreground">Unidades físicas</span><span className="font-medium tabular-nums">{g.unidades.toLocaleString("es-PE")}</span></p>
-                <p className="flex justify-between"><span className="text-muted-foreground">Almacenes de zona</span><span className="font-medium tabular-nums">{datos?.almacenes.principales ?? 0}</span></p>
-                <p className="flex justify-between"><span className="text-muted-foreground">Cuadrillas</span><span className="font-medium tabular-nums">{datos?.almacenes.contratas ?? 0}</span></p>
               </div>
             </>
           ) : <EsqueletoLista filas={3} alto="h-6" />}
