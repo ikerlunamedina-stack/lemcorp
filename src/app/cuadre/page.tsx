@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { descargarCsv, fechaDoc } from "@/lib/documentos-meta";
 import { useDatos } from "@/lib/hooks/use-datos";
+import { PERIODOS } from "@/lib/periodos";
 import { cn } from "@/lib/utils";
 
 interface FilaTecnico {
@@ -32,22 +33,7 @@ const DIAS_ALERTA = 15;
 const n = (x: number) => x.toLocaleString("es-PE");
 const soles = (x: number) => `S/ ${x.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-/** Fecha de hoy en Lima (AAAA-MM-DD) desplazada `dias` */
-function diaLima(dias = 0) {
-  return new Date(Date.now() + dias * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
-}
-const PERIODOS = [
-  { k: "mes", label: "Este mes", rango: () => ({ desde: `${diaLima().slice(0, 8)}01`, hasta: diaLima() }) },
-  {
-    k: "anterior", label: "Mes pasado",
-    rango: () => {
-      const [a, m] = diaLima().split("-").map(Number);
-      const ini = new Date(Date.UTC(a, m - 2, 1)), fin = new Date(Date.UTC(a, m - 1, 0));
-      return { desde: ini.toISOString().slice(0, 10), hasta: fin.toISOString().slice(0, 10) };
-    },
-  },
-  { k: "90", label: "Últimos 90 días", rango: () => ({ desde: diaLima(-89), hasta: diaLima() }) },
-] as const;
+
 
 function Dias({ d }: { d: number | null }) {
   if (d === null) return <span className="text-muted-foreground">—</span>;

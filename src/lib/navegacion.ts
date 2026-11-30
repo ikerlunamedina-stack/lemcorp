@@ -97,6 +97,7 @@ export const SECCIONES: SeccionNav[] = [
           { href: "/stock", label: "Stock", icon: Warehouse, permiso: "ver_inventario", desc: "Centros de distribución y cuadrillas" },
           { href: "/kardex", label: "Kardex", icon: History, permiso: "ver_inventario", desc: "Entradas, salidas y saldo por producto" },
           { href: "/cuadre", label: "Cuadre por técnico", icon: Scale, permiso: "ver_despachos", desc: "Recibido, instalado y en poder de cada técnico" },
+          { href: "/consumo", label: "Consumo por SOT", icon: ClipboardList, permiso: "ver_despachos", desc: "Instalado y retirado por SOT, valorizado" },
           { href: "/herramientas", label: "Herramientas y EPP", icon: HardHat, permiso: "ver_despachos", desc: "Qué tiene cada técnico y desde cuándo" },
           { href: "/reportes", label: "Reportes", icon: BarChart3, permiso: "ver_dashboard", heredado: true },
           { href: "/kpis", label: "KPIs", icon: Gauge, permiso: "ver_dashboard", heredado: true },
