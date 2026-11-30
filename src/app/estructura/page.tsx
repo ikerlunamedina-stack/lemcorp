@@ -1,4 +1,5 @@
 "use client";
+import { BotonesTecnicosLote } from "@/components/lem/tecnicos-lote";
 import Link from "next/link";
 // Fase 1 — Administración de la estructura real: Empresa → Obras → Almacenes,
 // stock por almacén, técnicos y movimientos. Todo se elige de listas; los
@@ -950,6 +951,7 @@ function PanelPersonas({
           </div>
         )}
       </div>
+      {perm.admin && <BotonesTecnicosLote onCambio={onCambio} />}
       <DataTable
         columns={columnas}
         rows={visibles}
