@@ -159,6 +159,7 @@ function Marco({ children, isChat = false }: AppShellProps) {
       "/herramientas": "Herramientas y EPP",
       "/consumo": "Consumo por SOT",
       "/valorizado": "Stock valorizado",
+      "/puesta-a-punto": "Puesta a punto",
       "/equipos-anterior": "Equipos (sistema anterior)",
       "/series": "Series",
       "/despachos": "Despachos",

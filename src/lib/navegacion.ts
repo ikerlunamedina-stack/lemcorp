@@ -1,7 +1,7 @@
 // Estructura de navegación única: la usan la barra superior, el menú móvil y las migas de pan.
 import {
   ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Coins, Cpu,
-  FileText, Gauge, Handshake, HardHat, Scale, Hash, History, LayoutDashboard, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
+  FileText, Gauge, Handshake, HardHat, Scale, Hash, History, LayoutDashboard, ListChecks, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
   Smartphone, StickyNote, Tags, TrendingDown, Truck, Undo2, Upload, UserCog, Warehouse, type LucideIcon,
 } from "lucide-react";
 import type { Permiso } from "@/lib/types";
@@ -116,6 +116,7 @@ export const SECCIONES: SeccionNav[] = [
       {
         titulo: "Administración",
         items: [
+          { href: "/puesta-a-punto", label: "Puesta a punto", icon: ListChecks, permiso: "gestionar_personal", desc: "Lo que falta configurar para usar Pirwa al 100 %" },
           { href: "/usuarios", label: "Usuarios y roles", icon: UserCog, permiso: "gestionar_permisos" },
           { href: "/empresa", label: "Empresa", icon: Building2, permiso: "ver_empresa", heredado: true },
           { href: "/config", label: "Configuración", icon: Settings, permiso: "ver_config" },

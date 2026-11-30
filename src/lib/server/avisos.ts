@@ -6,6 +6,7 @@
 import type { UsuarioSesion } from "@/lib/auth-shared";
 import { db } from "@/lib/db";
 import { MARCA_PEDIDO_TECNICO } from "@/lib/reabastecimiento-meta";
+import { puestaAPunto } from "@/lib/server/puesta-a-punto";
 
 export interface Aviso { id: string; titulo: string; detalle: string; href: string; n: number; tono: "warn" | "info" | "danger" | "neutral" }
 
@@ -82,6 +83,10 @@ export async function avisosDe(u: UsuarioSesion): Promise<Aviso[]> {
     add({ id: "sot", titulo: "SOT por liquidar", detalle: `${plural(sotLista, "SOT", "SOT")} en aprobación`, href: "/liquidaciones", n: sotLista, tono: "warn" });
     add({ id: "pedidos", titulo: "Pedidos de técnicos sin despachar", detalle: plural(pedidos, "pedido"), href: "/transferencias", n: pedidos, tono: "neutral" });
     add({ id: "bajas", titulo: "Técnicos de baja con herramientas", detalle: `${plural(bajasConHerramientas.length, "técnico")} todavía con herramientas`, href: "/herramientas", n: bajasConHerramientas.length, tono: "danger" });
+    if (u.rol === "ADMIN") {
+      const faltan = (await puestaAPunto(u)).filter((p) => p.nivel === "falta" && p.n > 0).length;
+      add({ id: "puesta", titulo: "Puesta a punto", detalle: `${plural(faltan, "punto")} por configurar`, href: "/puesta-a-punto", n: faltan, tono: "neutral" });
+    }
     add({ id: "retirados", titulo: "Equipos retirados sin devolver", detalle: `${plural(retiradosViejos, "equipo")} con más de 15 días en técnicos`, href: "/retirados", n: retiradosViejos, tono: "danger" });
   }
   return avisos;
