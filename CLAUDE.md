@@ -9,7 +9,7 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 - Next.js 16 (App Router, `src/proxy.ts` en lugar de middleware) · React 19 · Tailwind v4 · Prisma 6 · Postgres en Neon · **bun**.
 - `bun install` → `bunx prisma generate` → `bun run dev` (puerto 3001 en la configuración de vista previa).
 - Tipos: `node node_modules/typescript/bin/tsc --noEmit -p .` (hay ~96 errores antiguos en pantallas heredadas; el build los ignora). Lint: `bunx eslint <rutas>`.
-- Pruebas de integración: `bun run test:integracion` (ver `tests/README.md`). Permisos por HTTP: `bun run tests/roles.test-http.ts` con el servidor en marcha.
+- Pruebas de integración: `bun run test:integracion` (corre `tests/correr.ts`: resume PASS/FAIL y falla si algo falla; ver `tests/README.md`; crean y borran su propia empresa temporal). Permisos por HTTP: `bun run tests/roles.test-http.ts` con el servidor en marcha.
 - Variables en `.env` (NO está en git; se copia a mano entre equipos): `DATABASE_URL`, `DIRECT_URL`, `DEMO_PASSWORD`, opcionales `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` (IA Alana), `LOGIN_DESACTIVADO`, `ADMIN_IMPLICITO`.
 
 ## Reglas que no se rompen
@@ -40,6 +40,7 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 - **Campana de avisos** (barra superior, todos los roles; `campana-avisos.tsx` + `/api/v1/avisos` + `src/lib/server/avisos.ts`): lo pendiente calculado al momento. Técnico: material por recibir (entregas LISTO a su almacén) y SOT por llenar. Almacenero: pedidos de técnicos por despachar, devoluciones por recibir, borradores de su almacén. Logística/Admin: recepciones/transferencias/salidas por aprobar y por validar (sin contar las entregas que confirma el técnico), SOT por liquidar, pedidos sin despachar, equipos retirados con +15 días en técnicos. Se refresca cada minuto y al volver a la ventana; si sube algún número: aviso dentro de Pirwa o aviso del sistema si está en otra ventana. La campana antigua sigue solo con `NEXT_PUBLIC_MOSTRAR_HEREDADAS=1`.
 - **Herramientas y EPP** (`/herramientas`, menú Reportes; sin tablas nuevas): son productos con categoría que empieza por "Herramienta" (se devuelven) o "EPP" (se entregan). Vista por técnico (qué tiene, series, desde cuándo; "Dado de baja" si su persona o almacén está inactivo) y por herramienta (en almacenes / en técnicos). Se entregan con la transferencia normal (botón "Entregar" → su stock) y "Devolver herramientas" crea en borrador la devolución de contrata con todas sus herramientas libres (no el EPP). La campana avisa a logística de técnicos de baja con herramientas. Código: `src/lib/server/herramientas.ts`, `/api/v1/herramientas`.
 - **Consumo por SOT** (`/consumo`, menú Reportes): SOT liquidadas en el periodo (este mes / mes pasado / 90 días / fechas) con lo instalado (material y series), lo retirado y su valor (cantidad × precio actual del producto); totales (SOT, valor, equipos, retirados), lo más usado, filtro por técnico y panel con el detalle de cada SOT. "Exportar detalle" = una fila por producto de cada SOT (instalado y retirado) para cuadrar con el operador. Almacenero: técnicos de su zona; técnico: no. Código: `src/lib/server/consumo.ts`, `/api/v1/consumo`. Periodos comunes en `src/lib/periodos.ts` (también los usa el cuadre).
+- **Stock valorizado** (`/valorizado`, menú Reportes): stock de cada almacén y técnico al cierre de una fecha, por producto, valorizado con el precio actual y separado en propio / consignado; totales (total, propio, consignado, en técnicos) y exportación del detalle. Se calcula hacia atrás desde el stock actual deshaciendo los documentos validados después de esa fecha (avisa si salen negativos). Almacenero: su almacén y sus técnicos. Código: `src/lib/server/valorizado.ts`, `/api/v1/valorizado`.
 - Páginas legales públicas: `/terminos` y `/privacidad` (plantilla `landing/pagina-legal.tsx`; textos genéricos, que los revise un abogado).
 - Componentes del sistema: `src/components/lem/corp.tsx` (DataTable, StatusPill, Field…), `navbar.tsx`, `combo.tsx`.
 - Fluidez (29/11): el marco (barra, Alana, menú del clic derecho) es `MarcoApp` en el layout raíz y no se vuelve a montar; las páginas siguen usando `<AppShell>`, que dentro del marco solo pinta su contenido (rutas sin marco: `sinMarco()` en `app-shell.tsx`). Sin pantalla de logo al entrar. `src/app/loading.tsx` = esqueleto bajo el menú.
@@ -60,7 +61,7 @@ Pendiente para salir al mercado:
 - Alta de empresas nuevas (onboarding).
 - Base de datos de producción separada y con copias de seguridad.
 - Foto del acta en la liquidación.
-- Más reportes: ya hay cuadre por técnico y consumo por SOT; faltan otros que pida el dueño (p. ej. valorizado por almacén a una fecha).
+- Más reportes: ya hay cuadre por técnico, consumo por SOT y stock valorizado a una fecha; faltan los que pida el dueño.
 - Botón de contacto o demo en la portada (falta el canal de contacto).
 - `OPENROUTER_API_KEY` en Vercel para que Alana use un modelo de verdad.
 - Antes de producción: borrar o desactivar los usuarios demo o cambiarles la contraseña.

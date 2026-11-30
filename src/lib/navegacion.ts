@@ -1,6 +1,6 @@
 // Estructura de navegación única: la usan la barra superior, el menú móvil y las migas de pan.
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Cpu,
+  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Coins, Cpu,
   FileText, Gauge, Handshake, HardHat, Scale, Hash, History, LayoutDashboard, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
   Smartphone, StickyNote, Tags, TrendingDown, Truck, Undo2, Upload, UserCog, Warehouse, type LucideIcon,
 } from "lucide-react";
@@ -96,6 +96,7 @@ export const SECCIONES: SeccionNav[] = [
         items: [
           { href: "/stock", label: "Stock", icon: Warehouse, permiso: "ver_inventario", desc: "Centros de distribución y cuadrillas" },
           { href: "/kardex", label: "Kardex", icon: History, permiso: "ver_inventario", desc: "Entradas, salidas y saldo por producto" },
+          { href: "/valorizado", label: "Stock valorizado", icon: Coins, permiso: "ver_inventario", desc: "Valor de cada almacén a una fecha (propio / consignado)" },
           { href: "/cuadre", label: "Cuadre por técnico", icon: Scale, permiso: "ver_despachos", desc: "Recibido, instalado y en poder de cada técnico" },
           { href: "/consumo", label: "Consumo por SOT", icon: ClipboardList, permiso: "ver_despachos", desc: "Instalado y retirado por SOT, valorizado" },
           { href: "/herramientas", label: "Herramientas y EPP", icon: HardHat, permiso: "ver_despachos", desc: "Qué tiene cada técnico y desde cuándo" },
