@@ -16,3 +16,6 @@ bun run test:integracion
 | `ops` | Recepciones, salidas, ajustes, socios, transporte |
 | `flujo` | Revisión → aprobación → validación, zonas, stock reservado |
 | `ot` | Liquidaciones por SOT: carga masiva, envío, reserva, corrección, retiros, reabrir |
+| `reglas` | Reglas del dueño: recepción solo a almacenes, salida solo desde almacenes, sin ajustes, estado del equipo por ubicación, DNI del técnico |
+
+`tests/correr.ts` corre todos los archivos (funciona también en Windows), resume PASS / FAIL y termina con error si algo falla.
