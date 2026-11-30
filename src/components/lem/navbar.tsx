@@ -1,6 +1,7 @@
 "use client";
 // Barra superior corporativa: marca, secciones con desplegables agrupados,
 // empresa activa, avisos y menú de usuario. Menú lateral en móvil.
+import { CampanaAvisos } from "@/components/lem/campana-avisos";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -182,6 +183,8 @@ export function Navbar() {
               <Building2 className="h-3.5 w-3.5 shrink-0" />
               <span className="max-w-[160px] truncate">{empresaNombre}</span>
             </div>
+
+            {auth.usuario && <CampanaAvisos />}
 
             {MOSTRAR_HEREDADAS && tienePermiso("ver_notificaciones") && (
               <Link

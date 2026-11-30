@@ -62,7 +62,7 @@ export function rutaPermitidaTecnico(pathname: string, metodo: string, almacenId
   if (pathname === "/api/v1/reabastecimiento") return metodo === "GET" || metodo === "POST";
   if (/^\/api\/v1\/reabastecimiento\/[^/]+$/.test(pathname)) return metodo === "POST";
   if (/^\/api\/v1\/ordenes(\/[^/]+)?$/.test(pathname) && pathname !== "/api/v1/ordenes/carga") return metodo !== "POST" || pathname !== "/api/v1/ordenes";
-  if (metodo === "GET" && ["/api/v1/stock", "/api/v1/stock/series", "/api/v1/equipos", "/api/v1/productos", "/api/v1/servicios", "/api/v1/estructura"].includes(pathname)) return true;
+  if (metodo === "GET" && ["/api/v1/avisos", "/api/v1/stock", "/api/v1/stock/series", "/api/v1/equipos", "/api/v1/productos", "/api/v1/servicios", "/api/v1/estructura"].includes(pathname)) return true;
   return false;
 }
 
