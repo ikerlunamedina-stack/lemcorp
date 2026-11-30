@@ -98,5 +98,42 @@ ok(r.status === 400, "logística: sí puede cargar SOT (rechazo solo por datos v
 r = await pedir(logistica, "/liquidaciones");
 ok(r.status === 200, "logística: entra a Liquidaciones");
 
+// ── Pantallas y APIs nuevas (29/11): reportes, equipos, devoluciones, herramientas, avisos ──
+r = await pedir(null, "/api/v1/avisos");
+ok(r.status === 401, "sin sesión: la campana de avisos responde 401");
+for (const p of ["/equipos", "/cuadre", "/retirados", "/herramientas", "/consumo", "/valorizado"]) {
+  r = await pedir(yola, p);
+  ok(r.location.endsWith("/tecnico"), `técnico: no entra a ${p}`);
+}
+for (const api of ["/api/v1/equipos/lista", "/api/v1/cuadre", "/api/v1/retirados", "/api/v1/herramientas", "/api/v1/consumo", "/api/v1/valorizado"]) {
+  r = await pedir(yola, api);
+  ok(r.status === 403, `técnico: la API ${api} responde 403`);
+}
+r = await pedir(yola, "/api/v1/avisos");
+ok(r.status === 200, "técnico: ve su campana de avisos");
+r = await pedir(yola, "/api/v1/reabastecimiento");
+ok(r.status === 200, "técnico: abre su pedido de reabastecimiento");
+r = await pedir(yola, "/solicitudes");
+ok(r.status === 200, "técnico: entra a Mis solicitudes");
+r = await pedir(yola, "/api/v1/equipos/macs", { method: "POST", body: JSON.stringify({ filas: [{ serie: "X" }], guardar: false }) });
+ok(r.status === 403, "técnico: no completa MAC");
+r = await pedir(admin, "/api/v1/movimientos", { method: "POST", body: JSON.stringify({}) });
+ok(r.status === 405, "nadie registra movimientos directos (sin flujo de documentos)");
+
+r = await pedir(almacen, "/api/v1/cuadre");
+ok(r.status === 200 && r.json.tecnicos.length > 0 && r.json.tecnicos.every((t: { zona: string | null }) => t.zona === "Almacen Norte"), "almacenero: el cuadre solo trae los técnicos de su zona");
+r = await pedir(almacen, "/api/v1/retirados", { method: "POST", body: JSON.stringify({ almacenId: id("YPONCE"), equipoIds: ["x"] }) });
+ok(r.status === 403, "almacenero: no crea la devolución desde el stock de un técnico");
+r = await pedir(almacen, "/api/v1/herramientas", { method: "POST", body: JSON.stringify({ almacenId: id("YPONCE") }) });
+ok(r.status === 403, "almacenero: no crea la devolución de herramientas de un técnico");
+
+const ajuste = { tipoOperacion: "AJUSTE_INVENTARIO", almacenDestinoId: id("NORTE"), items: [] };
+r = await pedir(logistica, "/api/v1/documentos?clase=ajustes", { method: "POST", body: JSON.stringify(ajuste) });
+ok(r.status === 403, "logística: no hay ajustes de inventario");
+r = await pedir(admin, "/api/v1/documentos?clase=ajustes", { method: "POST", body: JSON.stringify(ajuste) });
+ok(r.status === 403, "admin: tampoco hay ajustes de inventario");
+r = await pedir(logistica, "/api/v1/valorizado");
+ok(r.status === 200, "logística: ve el stock valorizado");
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : "\nTodo correcto");
 process.exit(fallos ? 1 : 0);
