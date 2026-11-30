@@ -17,5 +17,11 @@ bun run test:integracion
 | `flujo` | Revisión → aprobación → validación, zonas, stock reservado |
 | `ot` | Liquidaciones por SOT: carga masiva, envío, reserva, corrección, retiros, reabrir |
 | `reglas` | Reglas del dueño: recepción solo a almacenes, salida solo desde almacenes, sin ajustes, estado del equipo por ubicación, DNI del técnico |
+| `alta-empresa` | Alta de empresas: dueño de la plataforma, alta completa con su administrador, validaciones sin dejar nada a medias, suspender/reactivar, Primeros pasos, zonas y técnicos/usuarios en lote |
 
 `tests/correr.ts` corre todos los archivos (funciona también en Windows), resume PASS / FAIL y termina con error si algo falla.
+
+## Pruebas contra el servidor en marcha
+
+- `bun run tests/roles.test-http.ts`: permisos de cada rol con los usuarios de la DEMO (necesita `DEMO_PASSWORD`); solo lee o hace peticiones que deben ser rechazadas.
+- `bun run tests/alta-empresa.test-http.ts`: recorrido completo de una empresa nueva (alta, primer ingreso con cambio de contraseña, Primeros pasos con las APIs de las pantallas, técnico creado en lote, suspender). Crea y borra su propia empresa temporal; no imprime contraseñas ni cookies.

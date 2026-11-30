@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { PageBody, Panel, StatusPill } from "@/components/lem/corp";
 import { useAuth } from "@/components/lem/auth-provider";
+import { AvisoPrimerosPasos } from "@/components/lem/aviso-primeros-pasos";
 import { esLogistica } from "@/lib/auth-shared";
 import {
   CLASES, ESTADO_DOC, TIPO_OPERACION, fechaDoc,
@@ -109,6 +110,7 @@ export function PanelInicio() {
 
   return (
     <PageBody>
+      <AvisoPrimerosPasos />
       {/* Cabecera: hora, saludo, aviso destacado y resumen */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center py-2">

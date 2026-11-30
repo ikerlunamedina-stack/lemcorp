@@ -22,12 +22,12 @@ try {
   const cable = await inv.crearProducto({ empresaId, sku: "c1", nombre: "Cable" });
   const router = await inv.crearProducto({ empresaId, sku: "r1", nombre: "Router", requiereSerie: true });
   const ent = await inv.registrarMovimiento({ empresaId, tipo: "ENTRADA", almacenDestinoId: hub.id, items: [{ productoId: cable.id, cantidad: 50 }, { productoId: router.id, cantidad: 3, series: ["a1", "a2", "a3"] }] });
-  ok(ent.referencia === "ZZQ/IN/00001" && ent.estado === "HECHO", `entrada directa numerada ${ent.referencia}, estado ${ent.estado}`);
+  ok(/^ZZQ\w*\/IN\/00001$/.test(ent.referencia ?? "") && ent.estado === "HECHO", `entrada directa numerada ${ent.referencia}, estado ${ent.estado}`);
   const stock = async (alm: string, prod: string) => (await db.stock.aggregate({ where: { almacenId: alm, productoId: prod }, _sum: { cantidad: true } }))._sum.cantidad ?? 0;
 
   const base = { tipo: "TRANSFERENCIA" as const, empresaId, tipoOperacion: "CONSIGNACION_ENTREGADA" as const, almacenOrigenId: hub.id, almacenDestinoId: con.id, usuario: "QA", documento: "GR-T" };
   const d1 = await docs.crearDocumento({ ...base, items: [{ productoId: cable.id, cantidad: 10 }] });
-  ok(d1.estado === "BORRADOR" && d1.referencia === "ZZQ/INT/00001", `borrador creado ${d1.referencia}`);
+  ok(d1.estado === "BORRADOR" && /^ZZQ\w*\/INT\/00001$/.test(d1.referencia ?? ""), `borrador creado ${d1.referencia}`);
   ok((await stock(hub.id, cable.id)) === 50, "borrador NO mueve stock (hub sigue en 50)");
   const d1b = await docs.actualizarDocumento(d1.id, { ...base, documento: "G-1", items: [{ productoId: cable.id, cantidad: 20 }, { productoId: router.id, cantidad: 2, series: ["A1", "a2"] }] });
   ok(d1b.items.length === 2 && d1b.documento === "G-1", "borrador editado (2 productos, guía)");
@@ -44,7 +44,7 @@ try {
   await falla(() => docs.accionDocumento(d1.id, empresaId, "cancelar"), "cancelar un HECHO");
 
   const d2 = await docs.crearDocumento({ ...base, items: [{ productoId: cable.id, cantidad: 31 }] });
-  ok(d2.referencia === "ZZQ/INT/00002", `numeración correlativa ${d2.referencia}`);
+  ok(/^ZZQ\w*\/INT\/00002$/.test(d2.referencia ?? ""), `numeración correlativa ${d2.referencia}`);
   await falla(() => validarDoc(d2.id, empresaId), "validar sin stock suficiente");
   const d2b = await docs.obtenerDocumento(d2.id, empresaId);
   ok(d2b.estado === "BORRADOR" && (await stock(hub.id, cable.id)) === 30, "sin disponible no pasa a revisión: sigue en BORRADOR y el stock intacto");

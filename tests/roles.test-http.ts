@@ -135,5 +135,31 @@ ok(r.status === 403, "admin: tampoco hay ajustes de inventario");
 r = await pedir(logistica, "/api/v1/valorizado");
 ok(r.status === 200, "logística: ve el stock valorizado");
 
+// ── Alta de empresas y Primeros pasos (29/11) ──
+r = await pedir(admin, "/api/auth/me");
+ok(r.json?.usuario?.esPlataforma === false, "admin de DEMO: su sesión no tiene permisos de dueño de Pirwa");
+r = await pedir(admin, "/api/v1/plataforma/empresas");
+ok(r.status === 403, "admin de una empresa cliente: no ve las empresas de Pirwa");
+r = await pedir(admin, "/api/v1/plataforma/empresas", { method: "POST", body: JSON.stringify({}) });
+ok(r.status === 403, "admin de una empresa cliente: no da de alta empresas");
+r = await pedir(admin, "/api/v1/plataforma/empresas", { method: "PATCH", body: JSON.stringify({ id: "x", activo: false }) });
+ok(r.status === 403, "admin de una empresa cliente: no suspende empresas");
+r = await pedir(admin, "/api/v1/plataforma/empresas", { method: "PATCH", body: JSON.stringify({ id: "x", accion: "nuevo_acceso" }) });
+ok(r.status === 403, "admin de una empresa cliente: no genera accesos de otras empresas");
+r = await pedir(admin, "/api/v1/primeros-pasos");
+ok(r.status === 200 && r.json.total === 6 && r.json.pasos.length === 7, "admin: ve sus primeros pasos");
+r = await pedir(logistica, "/api/v1/primeros-pasos");
+ok(r.status === 200, "logística: ve los primeros pasos");
+r = await pedir(almacen, "/api/v1/primeros-pasos");
+ok(r.status === 403, "almacenero: no ve los primeros pasos");
+r = await pedir(yola, "/api/v1/primeros-pasos");
+ok(r.status === 403, "técnico: no ve los primeros pasos");
+r = await pedir(yola, "/primeros-pasos");
+ok(r.location.endsWith("/tecnico"), "técnico: no entra a Primeros pasos");
+r = await pedir(logistica, "/api/v1/primeros-pasos", { method: "POST", body: JSON.stringify({ accion: "zonas", obraId: "x", nombres: ["Zona QA"] }) });
+ok(r.status === 403, "logística: no crea almacenes de zona");
+r = await pedir(logistica, "/api/v1/personas/lote", { method: "POST", body: JSON.stringify({ accion: "usuarios", guardar: false }) });
+ok(r.status === 403, "logística: no crea usuarios de técnicos en lote");
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : "\nTodo correcto");
 process.exit(fallos ? 1 : 0);

@@ -218,6 +218,13 @@ export function Navbar() {
                   {auth.usuario && <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{auth.usuario.usuario}</p>}
                 </div>
                 <DropdownMenuSeparator />
+                {auth.usuario?.esPlataforma && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/plataforma" className={itemMenuCls}>
+                      <Building2 /> Empresas clientes
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                   <Link href="/config" className={itemMenuCls}>
                     <CircleUser /> Mi perfil y preferencias

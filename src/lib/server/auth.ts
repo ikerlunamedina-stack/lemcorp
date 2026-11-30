@@ -1,5 +1,6 @@
 // Autenticación del lado del servidor: contraseñas (scrypt), sesiones con cookie
 // httpOnly (solo se guarda el sha256 del token) y comprobación de roles.
+import { esUsuarioPlataforma } from "@/lib/server/plataforma";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
@@ -125,6 +126,7 @@ export async function usuarioDeToken(token: string | undefined): Promise<Usuario
     almacenId: u.almacenId,
     almacenNombre: u.almacen?.nombre ?? null,
     debeCambiarPassword: u.debeCambiarPassword,
+    esPlataforma: await esUsuarioPlataforma(u),
   };
 }
 
@@ -154,6 +156,7 @@ async function adminImplicito(): Promise<UsuarioSesion | null> {
     almacenNombre: u.almacen?.nombre ?? null,
     debeCambiarPassword: false,
     sinLogin: true,
+    esPlataforma: await esUsuarioPlataforma(u),
   };
 }
 
@@ -200,7 +203,8 @@ export async function login(usuario: string, password: string, req: Request) {
     });
     throw generico;
   }
-  if (!u.activo || !u.empresa.activo) throw new ErrorNegocio("Tu usuario está desactivado. Contacta con el administrador.", 403);
+  if (!u.empresa.activo) throw new ErrorNegocio("El acceso de tu empresa a Pirwa está suspendido. Comunícate con Pirwa para reactivarlo.", 403);
+  if (!u.activo) throw new ErrorNegocio("Tu usuario está desactivado. Contacta con el administrador.", 403);
   await db.usuario.update({
     where: { id: u.id },
     data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: new Date() },

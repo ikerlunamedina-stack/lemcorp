@@ -11,8 +11,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { descargarCsv } from "@/lib/documentos-meta";
 
-type Estado = "actualiza" | "sin_cambios" | "no_encontrado" | "zona_no_encontrada" | "sin_almacen" | "dni_invalido" | "dni_repetido" | "repetido";
+type Estado = "crea" | "actualiza" | "sin_cambios" | "no_encontrado" | "zona_no_encontrada" | "sin_almacen" | "dni_invalido" | "dni_repetido" | "repetido";
 const META: Record<Estado, { label: string; tone: Tono }> = {
+  crea: { label: "Se crea", tone: "ok" },
   actualiza: { label: "Se actualiza", tone: "ok" },
   sin_cambios: { label: "Sin cambios", tone: "neutral" },
   no_encontrado: { label: "No encontrado", tone: "warn" },
@@ -37,23 +38,24 @@ function leer(texto: string) {
   return sinTitulo.map((c) => ({ tecnico: c[0] ?? "", dni: c[1] || undefined, zona: c[2] || undefined })).filter((f) => f.tecnico);
 }
 
-export function BotonesTecnicosLote({ onCambio }: { onCambio: () => Promise<void> }) {
+export function BotonesTecnicosLote({ onCambio, crearNuevosPorDefecto = false, solo }: { onCambio: () => Promise<void>; crearNuevosPorDefecto?: boolean; solo?: "excel" | "usuarios" }) {
   const [completar, setCompletar] = useState(false);
   const [usuarios, setUsuarios] = useState(false);
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => setCompletar(true)}><FileSpreadsheet className="h-4 w-4" /> Completar desde Excel</Button>
-        <Button size="sm" variant="outline" onClick={() => setUsuarios(true)}><KeyRound className="h-4 w-4" /> Crear usuarios de técnicos</Button>
+        {solo !== "usuarios" && <Button size="sm" variant="outline" onClick={() => setCompletar(true)}><FileSpreadsheet className="h-4 w-4" /> Técnicos desde Excel</Button>}
+        {solo !== "excel" && <Button size="sm" variant="outline" onClick={() => setUsuarios(true)}><KeyRound className="h-4 w-4" /> Crear usuarios de técnicos</Button>}
       </div>
-      {completar && <DialogoCompletar onCerrar={() => setCompletar(false)} onCambio={onCambio} />}
+      {completar && <DialogoCompletar onCerrar={() => setCompletar(false)} onCambio={onCambio} crearNuevosPorDefecto={crearNuevosPorDefecto} />}
       {usuarios && <DialogoUsuarios onCerrar={() => setUsuarios(false)} onCambio={onCambio} />}
     </>
   );
 }
 
-function DialogoCompletar({ onCerrar, onCambio }: { onCerrar: () => void; onCambio: () => Promise<void> }) {
+function DialogoCompletar({ onCerrar, onCambio, crearNuevosPorDefecto }: { onCerrar: () => void; onCambio: () => Promise<void>; crearNuevosPorDefecto: boolean }) {
   const [texto, setTexto] = useState("");
+  const [crearNuevos, setCrearNuevos] = useState(crearNuevosPorDefecto);
   const [revision, setRevision] = useState<{ resultados: { tecnico: string; estado: Estado; detalle: string }[]; porActualizar: number } | null>(null);
   const [trabajando, setTrabajando] = useState(false);
   const filas = leer(texto);
@@ -61,9 +63,11 @@ function DialogoCompletar({ onCerrar, onCambio }: { onCerrar: () => void; onCamb
   const ir = async (guardar: boolean) => {
     setTrabajando(true);
     try {
-      const r = await enviar<{ resultados: { tecnico: string; estado: Estado; detalle: string }[]; porActualizar: number; actualizados: number }>({ accion: "completar", filas, guardar });
+      const r = await enviar<{ resultados: { tecnico: string; estado: Estado; detalle: string }[]; porActualizar: number; actualizados: number; nuevos?: number }>({ accion: "completar", filas, guardar, crearNuevos });
       if (guardar) {
-        toast({ title: `${r.actualizados} técnico${r.actualizados === 1 ? "" : "s"} actualizado${r.actualizados === 1 ? "" : "s"}` });
+        const nuevos = r.nuevos ?? 0, cambiados = r.actualizados - nuevos;
+        const partes = [nuevos ? `${nuevos} dado${nuevos === 1 ? "" : "s"} de alta` : "", cambiados ? `${cambiados} actualizado${cambiados === 1 ? "" : "s"}` : ""].filter(Boolean);
+        toast({ title: `Técnicos: ${partes.join(" y ") || "sin cambios"}` });
         await onCambio();
         onCerrar();
       } else setRevision(r);
@@ -78,13 +82,19 @@ function DialogoCompletar({ onCerrar, onCambio }: { onCerrar: () => void; onCamb
     <Dialog open onOpenChange={(v) => !v && !trabajando && onCerrar()}>
       <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Completar técnicos desde Excel</DialogTitle>
-          <DialogDescription>Columnas: <b>Técnico</b> (nombre, código de su almacén o DNI) · <b>DNI</b> · <b>Zona</b> (código o nombre del almacén de zona). Las columnas vacías no se cambian.</DialogDescription>
+          <DialogTitle>Técnicos desde Excel</DialogTitle>
+          <DialogDescription>Columnas: <b>Técnico</b> (apellidos y nombres, código de su almacén o DNI) · <b>DNI</b> · <b>Zona</b> (código o nombre del almacén de zona). Las columnas vacías no se cambian.</DialogDescription>
         </DialogHeader>
         {!revision ? (
           <>
             <Textarea rows={10} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={"TÉCNICO\tDNI\tZONA\nPérez Gómez Juan\t40000001\tNORTE"} className="font-mono text-[12px]" aria-label="Filas del Excel" />
-            <p className="text-[12px] text-muted-foreground">{filas.length ? `${filas.length} fila${filas.length === 1 ? "" : "s"} leída${filas.length === 1 ? "" : "s"}` : "Pega las filas desde Excel"}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
+              <span>{filas.length ? `${filas.length} fila${filas.length === 1 ? "" : "s"} leída${filas.length === 1 ? "" : "s"}` : "Pega las filas desde Excel"}</span>
+              <label className="inline-flex cursor-pointer items-center gap-2">
+                <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={crearNuevos} onChange={(e) => { setCrearNuevos(e.target.checked); setRevision(null); }} />
+                Dar de alta a los que no existan (con su almacén en la zona)
+              </label>
+            </div>
           </>
         ) : (
           <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border">

@@ -42,7 +42,7 @@ try {
       { productoId: router.id, cantidad: 2, series: ["r-1", "r-2"] },
     ],
   });
-  ok(rec.referencia === "ZZQ/IN/00001" && rec.items.length === 3 && rec.socio?.nombre === "Operador QA", `recepción borrador ${rec.referencia} con 3 líneas y cliente`);
+  ok(/^ZZQ\w*\/IN\/00001$/.test(rec.referencia ?? "") && rec.items.length === 3 && rec.socio?.nombre === "Operador QA", `recepción borrador ${rec.referencia} con 3 líneas y cliente`);
   await falla(() => docs.crearDocumento({ empresaId, tipo: "ENTRADA", tipoOperacion: "CONSIGNACION_ENTREGADA", almacenDestinoId: hub.id, items: [] }), "tipo de operación de otra clase");
   await falla(() => docs.crearDocumento({ empresaId, tipo: "ENTRADA", tipoOperacion: "COMPRA", almacenDestinoId: hub.id, socioId: trans.id, transportistaId: claro.id, items: [] }), "transportista que no es transportista");
   await docs.accionDocumento(rec.id, empresaId, "revision");
@@ -95,7 +95,7 @@ try {
   const adjMenos = await docs.crearDocumento({ empresaId, tipo: "AJUSTE", tipoOperacion: "AJUSTE_INVENTARIO", almacenOrigenId: hub.id, motivoAjuste: "MERMA", items: [{ productoId: cable.id, cantidad: 13 }] });
   await validarDoc(adjMenos.id, empresaId);
   ok((await stock(ub.STOCK.id, cable.id)) === 40, "ajustes: +3 (diferencia) y −13 (merma) → STOCK 40");
-  ok(adjMas.referencia === "ZZQ/ADJ/00001" && adjMenos.referencia === "ZZQ/ADJ/00002", `numeración de ajustes ${adjMas.referencia}, ${adjMenos.referencia}`);
+  ok(/^ZZQ\w*\/ADJ\/00001$/.test(adjMas.referencia ?? "") && /^ZZQ\w*\/ADJ\/00002$/.test(adjMenos.referencia ?? ""), `numeración de ajustes ${adjMas.referencia}, ${adjMenos.referencia}`);
   await falla(() => docs.crearDocumento({ empresaId, tipo: "AJUSTE", tipoOperacion: "AJUSTE_INVENTARIO", almacenOrigenId: hub.id, almacenDestinoId: con.id, items: [] }), "ajuste con dos almacenes");
 
   // Listas por clase

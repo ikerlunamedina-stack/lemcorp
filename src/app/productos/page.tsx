@@ -67,6 +67,12 @@ export default function ProductosPage() {
     try { setProductos((await api<{ productos: Producto[] }>("/api/v1/productos?conStock=1")).productos); } catch (e) { avisar(e); setProductos([]); }
   }, []);
   useEffect(() => { void cargar(); }, [cargar]);
+  // ?importar=1 (desde Primeros pasos): abre la importación al entrar y limpia la dirección
+  useEffect(() => {
+    if (!puedeEditar || !new URLSearchParams(window.location.search).has("importar")) return;
+    const t = setTimeout(() => { setImportando(true); window.history.replaceState(null, "", window.location.pathname); }, 0);
+    return () => clearTimeout(t);
+  }, [puedeEditar]);
 
   const abrir = (p: Producto | "nuevo") => {
     setEditando(p);

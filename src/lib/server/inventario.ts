@@ -661,10 +661,41 @@ export function filasItems(items: ItemsAgrupados) {
 
 const CODIGO_REF: Record<TipoMovimiento, string> = { ENTRADA: "IN", SALIDA: "OUT", TRANSFERENCIA: "INT", AJUSTE: "ADJ" };
 
+const FORMATO_REF = /^([A-Z0-9]+)\/(IN|OUT|INT|ADJ)\/\d+$/;
+
+/**
+ * Prefijo de numeración de la empresa (LEM en LEM/INT/00007). La referencia es única en TODA la base, así que dos
+ * empresas no pueden compartir prefijo: cada una conserva el que ya usa en sus documentos, y una empresa que aún no
+ * tiene documentos toma las 3 primeras letras de su nombre o, si ya son de otra empresa, 4 o 5 letras o las 3 con un
+ * número (LEMA, RED2…). Si dos empresas nuevas eligen el mismo a la vez, el choque de la referencia única hace que
+ * `conReintentoReferencia` repita y la segunda elija el siguiente libre.
+ */
+export async function prefijoEmpresa(tx: Tx, empresa: { id: string; nombreNorm: string }) {
+  const letras = empresa.nombreNorm.replace(/[^A-Z0-9]/g, "") || "DOC";
+  const base = letras.slice(0, 3);
+  const candidatos = [...new Set([base, letras.slice(0, 4), letras.slice(0, 5)])];
+  for (let i = 2; i <= 99; i++) candidatos.push(`${base}${i}`);
+  // 1) El que la empresa ya usa (sus documentos numerados más recientes; todos los candidatos empiezan por la base)
+  const propios = await tx.movimiento.findMany({
+    where: { empresaId: empresa.id, referencia: { startsWith: base } },
+    orderBy: { createdAt: "desc" }, take: 20, select: { referencia: true },
+  });
+  for (const m of propios) {
+    const p = FORMATO_REF.exec(m.referencia ?? "")?.[1];
+    if (p && candidatos.includes(p)) return p;
+  }
+  // 2) Empresa sin documentos todavía: el primer candidato que no use otra empresa
+  for (const c of candidatos) {
+    const ajeno = await tx.movimiento.findFirst({ where: { empresaId: { not: empresa.id }, referencia: { startsWith: `${c}/` } }, select: { id: true } });
+    if (!ajeno) return c;
+  }
+  throw new ErrorNegocio("No se pudo asignar la numeración de documentos de la empresa");
+}
+
 /** Siguiente número de documento de la empresa para ese tipo, p. ej. LEM/INT/00007. */
 export async function siguienteReferencia(tx: Tx, empresaId: string, tipo: TipoMovimiento) {
-  const empresa = await tx.empresa.findUniqueOrThrow({ where: { id: empresaId } });
-  const prefijo = `${(empresa.nombreNorm.replace(/[^A-Z0-9]/g, "").slice(0, 3) || "DOC")}/${CODIGO_REF[tipo]}/`;
+  const empresa = await tx.empresa.findUniqueOrThrow({ where: { id: empresaId }, select: { id: true, nombreNorm: true } });
+  const prefijo = `${await prefijoEmpresa(tx, empresa)}/${CODIGO_REF[tipo]}/`;
   const ultimo = await tx.movimiento.findFirst({
     where: { empresaId, referencia: { startsWith: prefijo } },
     orderBy: { referencia: "desc" },

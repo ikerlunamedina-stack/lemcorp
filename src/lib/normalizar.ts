@@ -16,3 +16,17 @@ export function normalizarNombre(nombre: string): string {
     .replace(/[^A-Z0-9Ñ]+/g, " ")
     .trim();
 }
+
+/** Nombres sin repetir (sin contar mayúsculas, tildes ni espacios), limpios y en el orden escrito. Descarta los vacíos. */
+export function nombresUnicos(lista: string[]): string[] {
+  const vistos = new Set<string>();
+  const salida: string[] = [];
+  for (const x of lista) {
+    const nombre = limpiarNombre(x);
+    const clave = normalizarNombre(nombre);
+    if (!clave || vistos.has(clave)) continue;
+    vistos.add(clave);
+    salida.push(nombre);
+  }
+  return salida;
+}

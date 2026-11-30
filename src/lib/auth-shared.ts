@@ -29,6 +29,8 @@ export interface UsuarioSesion {
   debeCambiarPassword: boolean;
   /** true cuando el login está desactivado (LOGIN_DESACTIVADO=1): se entra directo como administrador */
   sinLogin?: boolean;
+  /** Dueño de la plataforma: da de alta y suspende empresas clientes (ver src/lib/server/plataforma.ts) */
+  esPlataforma?: boolean;
 }
 
 /** Permisos de las pantallas antiguas (menú) según el rol real del servidor. */
