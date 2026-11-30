@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChevronRight, ClipboardList, MapPin, Package, UserRound } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
 import { PanelReabastecimiento } from "@/components/lem/reabastecimiento-tecnico";
+import { MisEquiposTecnico } from "@/components/lem/mis-equipos-tecnico";
 import { useAuth } from "@/components/lem/auth-provider";
 import { StatusPill, selectCorp } from "@/components/lem/corp";
 import { toast } from "@/hooks/use-toast";
@@ -106,6 +107,7 @@ export default function VistaTecnicoPage() {
         </div>
 
         {esTecnico && almacenId && <PanelReabastecimiento />}
+        {almacenId && <MisEquiposTecnico almacenId={almacenId} />}
 
         {!almacenId ? (
           <p className="py-10 text-center text-[13px] text-muted-foreground">{esTecnico ? "Tu usuario no tiene un almacén asignado. Pide a tu administrador que te lo asigne." : "Elige un técnico para ver sus SOT."}</p>
