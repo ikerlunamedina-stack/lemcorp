@@ -27,6 +27,7 @@ import {
 } from "@/lib/documentos-meta";
 import { normalizarNombre } from "@/lib/normalizar";
 import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
+import { extraerSeries } from "@/lib/series-excel";
 import { cn } from "@/lib/utils";
 
 // ─────────── Tipos ───────────
@@ -912,7 +913,7 @@ export function DialogoSeriesExistentes({
   const visibles = (disponibles ?? []).filter((e) => !filtro || e.serie.includes(filtro.trim().toUpperCase()));
   const setDisp = useMemo(() => new Set((disponibles ?? []).map((e) => e.serie)), [disponibles]);
   const aplicarPegado = () => {
-    const lista = pegado.split(/[\s,;]+/).map((s) => s.trim().toUpperCase()).filter(Boolean);
+    const lista = extraerSeries(pegado);
     const validas = lista.filter((s) => setDisp.has(s));
     const invalidas = lista.filter((s) => !setDisp.has(s));
     setMarcadas((m) => new Set([...m, ...validas]));
@@ -979,7 +980,8 @@ function DialogoSeriesNuevas({
   onCerrar: () => void; onAceptar: (series: string[]) => void;
 }) {
   const [texto, setTexto] = useState(seleccion.join("\n"));
-  const lista = texto.split(/[\s,;]+/).map((s) => s.trim().toUpperCase()).filter(Boolean);
+  // Acepta pistola (una por línea) o las filas del Excel del operador: toma solo la columna de la serie
+  const lista = extraerSeries(texto);
   const unicas = [...new Set(lista)];
   const repetidas = lista.length - unicas.length;
   const enOtraLinea = unicas.filter((s) => ocupadas.has(s));
@@ -989,7 +991,7 @@ function DialogoSeriesNuevas({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-[15px]">Series que ingresan · {producto.nombre}</DialogTitle>
-          <p className="text-[12px] text-muted-foreground">Escanea con la pistola o pega las series, una por línea. Se comprueba al validar que no existan ya en otro almacén.</p>
+          <p className="text-[12px] text-muted-foreground">Escanea con la pistola, pega las series una por línea o pega las filas del Excel del operador (se toma solo la serie; las MAC se completan después en Equipos y series). Se comprueba al validar que no existan ya en otro almacén.</p>
         </DialogHeader>
         <Textarea
           rows={12}

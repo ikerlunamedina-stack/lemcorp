@@ -3,14 +3,17 @@
 // y su historial completo (recibido, entregado al técnico, instalado en SOT, retirado, devuelto al operador).
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight, FileSpreadsheet, Search } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
+import { useAuth } from "@/components/lem/auth-provider";
+import { DialogoMacs } from "@/components/lem/dialogo-macs";
+import { Button } from "@/components/ui/button";
 import { DataTable, PageBody, StatusPill, selectCorp, type Columna, type Tono } from "@/components/lem/corp";
 import { EsqueletoLista } from "@/components/lem/esqueleto";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { fechaDoc } from "@/lib/documentos-meta";
-import { useDatos } from "@/lib/hooks/use-datos";
+import { olvidarDatos, useDatos } from "@/lib/hooks/use-datos";
 import { cn } from "@/lib/utils";
 
 type Estado = "DISPONIBLE" | "DESPACHADO" | "EN_RETIRO" | "AVERIADO";
@@ -52,6 +55,9 @@ export default function EquiposPage() {
   const [almacenId, setAlmacenId] = useState("");
   const [productoId, setProductoId] = useState("");
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [cargandoMacs, setCargandoMacs] = useState(false);
+  const { usuario } = useAuth();
+  const puedeMacs = usuario?.rol === "ADMIN" || usuario?.rol === "SUPERVISOR" || usuario?.rol === "ALMACENERO";
 
   // La búsqueda se manda al servidor cuando dejas de escribir (no en cada tecla)
   useEffect(() => {
@@ -67,7 +73,7 @@ export default function EquiposPage() {
     if (productoId) p.set("productoId", productoId);
     return `/api/v1/equipos/lista${p.size ? `?${p}` : ""}`;
   }, [qListo, estado, almacenId, productoId]);
-  const { datos, error, cargando } = useDatos<Lista>(url);
+  const { datos, error, cargando, recargar } = useDatos<Lista>(url);
   const conteo = datos?.conteo ?? {};
   const totalTodos = ESTADOS.reduce((s, e) => s + (conteo[e.k] ?? 0), 0);
 
@@ -104,10 +110,17 @@ export default function EquiposPage() {
   return (
     <AppShell>
       <PageBody>
-        <div className="mb-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Inventario</p>
-          <h1 className="text-[18px] font-bold tracking-tight">Equipos y series</h1>
-          <p className="text-[12px] text-muted-foreground">Routers, ONT, decodificadores y antenas: busca por serie o MAC y mira dónde está cada uno y por dónde pasó.</p>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Inventario</p>
+            <h1 className="text-[18px] font-bold tracking-tight">Equipos y series</h1>
+            <p className="text-[12px] text-muted-foreground">Routers, ONT, decodificadores y antenas: busca por serie o MAC y mira dónde está cada uno y por dónde pasó.</p>
+          </div>
+          {puedeMacs && (
+            <Button size="sm" variant="outline" onClick={() => setCargandoMacs(true)}>
+              <FileSpreadsheet className="h-4 w-4" /> Completar MAC desde Excel
+            </Button>
+          )}
         </div>
 
         <div className="mb-3 flex flex-wrap items-center gap-1 border-b border-border pb-3">
@@ -152,6 +165,7 @@ export default function EquiposPage() {
       </PageBody>
 
       <DetalleEquipo id={abierto} onCerrar={() => setAbierto(null)} />
+      <DialogoMacs abierto={cargandoMacs} onCerrar={() => setCargandoMacs(false)} onGuardado={() => { olvidarDatos("/api/v1/equipos"); recargar(); }} />
     </AppShell>
   );
 }
