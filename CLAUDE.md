@@ -62,6 +62,8 @@ programador: explicar en español sencillo y confirmar antes de cualquier cosa d
 ## Estado y pendientes (29/11/2026)
 Hecho y probado: transferencias con aprobación y reservas, stock tipo "Centros de Distribución", liquidaciones por SOT desde el celular, login con roles (incluido Técnico), portada con vídeo tutorial y login en dos paneles.
 
+**Producción:** desde el 29/11/2026 (noche) `main` tiene el sistema nuevo (antes seguía el sistema anterior del 5/11). Vercel publica cada cambio en `main`; las ramas generan vistas previas. El proyecto de Vercel tiene la protección de Vercel activa: sus direcciones `*.vercel.app` piden iniciar sesión en Vercel, y la dirección que figura en GitHub (`lemcorp-iota.vercel.app`) no tiene ninguna versión asignada. Para que el equipo y los técnicos entren sin cuenta de Vercel, el dueño debe asignar un dominio en Vercel → Settings → Domains (o ajustar Deployment Protection). En LEMCORP, por ahora solo tienen usuario el dueño y un técnico.
+
 Pendiente para salir al mercado:
 - Pantallas heredadas: ya ocultas del menú (28/11). Catálogo, kardex y equipos/series ya rehechos (29/11). Falta: reportes con datos nuevos.
 - Alta de empresas nuevas: hecha (29/11). Falta configurar `PIRWA_PLATAFORMA` en Vercel con el usuario del dueño (si no, cualquier ADMIN de LEMCORP puede crear y suspender empresas).
