@@ -78,4 +78,4 @@ Pendiente para salir al mercado:
 - Más reportes: ya hay cuadre por técnico, consumo por SOT y stock valorizado a una fecha; faltan los que pida el dueño.
 - Botón de contacto o demo en la portada (falta el canal de contacto).
 - `OPENROUTER_API_KEY` en Vercel para que Alana use un modelo de verdad.
-- Antes de producción: borrar o desactivar los usuarios demo o cambiarles la contraseña.
+- Usuarios demo: el 30/11 se les cambió la contraseña por una nueva al azar de 24 caracteres (solo en `DEMO_PASSWORD` del `.env`; copiar el `.env` a otros equipos) y se cerraron sus sesiones. Siguen activos para las pruebas; solo ven la empresa DEMO.
