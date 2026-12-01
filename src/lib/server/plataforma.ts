@@ -16,6 +16,11 @@ async function empresaDuena() {
   return empresaDuenaCache.id;
 }
 
+/** ¿Es la empresa del dueño (la más antigua, LEMCORP)? Solo ella usa los datos del sistema anterior (blob compartido). */
+export async function esEmpresaDuena(empresaId: string) {
+  return empresaId === (await empresaDuena());
+}
+
 export async function esUsuarioPlataforma(u: { usuario: string; rol: RolUsuario | string; empresaId: string }) {
   const lista = (process.env.PIRWA_PLATAFORMA ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (lista.length) return lista.includes(u.usuario.toLowerCase());

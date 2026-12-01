@@ -31,6 +31,8 @@ export interface UsuarioSesion {
   sinLogin?: boolean;
   /** Dueño de la plataforma: da de alta y suspende empresas clientes (ver src/lib/server/plataforma.ts) */
   esPlataforma?: boolean;
+  /** Es de la empresa del dueño (LEMCORP): la única que usa los datos del sistema anterior (blob compartido). */
+  empresaDuena?: boolean;
   /** Rol a medida (RolEmpresa): su nombre y las pantallas que puede abrir. null = sin rol a medida. */
   rolNombre?: string | null;
   modulos?: string[] | null;

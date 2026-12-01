@@ -55,7 +55,10 @@ function buildPayload(state: any): SyncPayload {
 
 export function SyncProvider({ children }: { children: React.ReactNode }) {
   // El técnico no usa los datos del sistema anterior (su API le está cerrada): no se le muestra el estado de sincronización
-  const esTecnico = useAuth().usuario?.rol === "TECNICO";
+  const auth = useAuth();
+  const esTecnico = auth.usuario?.rol === "TECNICO";
+  // Solo la empresa del dueño (LEMCORP) usa los datos del sistema anterior; las demás empresas y el técnico, no
+  const activo = !auth.cargando && !!auth.usuario?.empresaDuena && !esTecnico;
   const [status, setStatus] = useState<SyncStatus>("idle");
   const [lastSync, setLastSync] = useState<number | null>(null);
   // ready=true means initial pull has completed and we can start subscribing.
@@ -66,6 +69,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   // Initial pull — solo al cargar, SIN pull periódico
   useEffect(() => {
+    if (!activo) return;
     const deviceId = getDeviceId();
     deviceIdRef.current = deviceId;
 
@@ -166,7 +170,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     // Pull después de 3 segundos (no bloquea el render inicial)
     const pullTimer = setTimeout(doPull, 3000);
     return () => clearTimeout(pullTimer);
-  }, []);
+  }, [activo]);
 
   // Subscribe to changes → debounced push (only after the first pull)
   useEffect(() => {
@@ -222,7 +226,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      {!esTecnico && <SyncIndicator status={status} lastSync={lastSync} />}
+      {activo && <SyncIndicator status={status} lastSync={lastSync} />}
     </>
   );
 }

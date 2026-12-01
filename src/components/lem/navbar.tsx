@@ -71,7 +71,8 @@ export function Navbar() {
   // Hasta cargar la sesión no se pinta nada que dependa del rol (HTML de servidor = primer render).
   const tienePermiso = (p: Permiso) => !auth.cargando && tienePermisoStore(p);
   // Rol a medida: el menú muestra solo sus pantallas (el proxy además bloquea las demás)
-  const enSuRol = (href: string) => rutaPermitidaModulos(href, auth.usuario?.modulos);
+  // El Horario antiguo es compartido (sistema anterior): solo lo ve la empresa del dueño
+  const enSuRol = (href: string) => rutaPermitidaModulos(href, auth.usuario?.modulos) && (href !== "/horario" || !!auth.usuario?.empresaDuena);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   // Deslizar el menú lateral hacia la izquierda con el dedo lo cierra (como en las apps)

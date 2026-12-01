@@ -62,7 +62,7 @@ export function NotificationStack() {
   // Horario personal del usuario (técnico u otro): se lee de la base y se vuelve a leer al cambiarlo
   const { usuario } = useAuth();
   const esTecnicoRef = useRef(false);
-  esTecnicoRef.current = usuario?.rol === "TECNICO";
+  esTecnicoRef.current = usuario?.rol === "TECNICO" || !usuario?.empresaDuena;
   const personalRef = useRef<ActividadPersonal[]>([]);
   const usuarioId = usuario && !usuario.debeCambiarPassword ? usuario.id : null;
   useEffect(() => {
@@ -216,7 +216,7 @@ export function NotificationStack() {
           });
           return;
         }
-        // 2) Horario del almacén (compartido, sistema anterior): el técnico no lo usa
+        // 2) Horario del almacén (compartido, sistema anterior): solo la empresa del dueño y nunca el técnico
         if (esTecnicoRef.current) return;
         const matches = checkHorario();
         if (matches.length === 0) return;

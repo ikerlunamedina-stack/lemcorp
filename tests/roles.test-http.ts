@@ -175,5 +175,15 @@ ok(r.status === 200 && r.json.stock.every((f: { precio?: unknown }) => "precio" 
 r = await pedir(null, "/api/v1/mis-notas");
 ok(r.status === 401, "sin sesión: el bloc de notas responde 401");
 
+// ── Separación entre empresas: datos del sistema anterior y buzón (30/11) ──
+r = await pedir(admin, "/api/sync?deviceId=lemcorp-shared");
+ok(r.status === 200 && r.json?.payload === null && r.json?.sinDatos === true, "otra empresa (DEMO): no recibe los datos del sistema anterior de LEMCORP");
+r = await pedir(admin, "/api/sync", { method: "POST", body: JSON.stringify({ deviceId: "lemcorp-shared", payload: { products: [] } }) });
+ok(r.status === 403, "otra empresa (DEMO): no puede sobrescribir los datos del sistema anterior");
+r = await pedir(admin, "/api/correo");
+ok(r.status === 403, "otra empresa (DEMO): no lee el buzón del dueño");
+r = await pedir(admin, "/api/auth/me");
+ok(r.json?.usuario?.empresaDuena === false, "la sesión de DEMO dice que no es la empresa del dueño");
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : "\nTodo correcto");
 process.exit(fallos ? 1 : 0);

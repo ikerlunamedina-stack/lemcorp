@@ -9,6 +9,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { ImapFlow } from "imapflow";
+import { usuarioActual } from "@/lib/server/auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -51,6 +52,8 @@ const FILTROS_DEFAULT = [...FILTROS_DEVOLUCION, ...FILTROS_URGENTE, ...FILTROS_G
 
 export async function GET(req: NextRequest) {
   try {
+    const u = await usuarioActual();
+    if (!u?.esPlataforma) return NextResponse.json({ ok: false, error: "Solo el dueño de Pirwa puede leer este buzón" }, { status: 403 });
     const email = process.env.CORREO_EMAIL;
     const password = process.env.CORREO_APP_PASSWORD;
 

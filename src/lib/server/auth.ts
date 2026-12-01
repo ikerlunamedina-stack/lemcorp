@@ -1,6 +1,6 @@
 // Autenticación del lado del servidor: contraseñas (scrypt), sesiones con cookie
 // httpOnly (solo se guarda el sha256 del token) y comprobación de roles.
-import { esUsuarioPlataforma } from "@/lib/server/plataforma";
+import { esEmpresaDuena, esUsuarioPlataforma } from "@/lib/server/plataforma";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
@@ -127,6 +127,7 @@ export async function usuarioDeToken(token: string | undefined): Promise<Usuario
     almacenNombre: u.almacen?.nombre ?? null,
     debeCambiarPassword: u.debeCambiarPassword,
     esPlataforma: await esUsuarioPlataforma(u),
+    empresaDuena: await esEmpresaDuena(u.empresaId),
     // Rol a medida: limita las pantallas (solo si es de su misma empresa; el administrador nunca queda limitado)
     ...(u.rolEmpresa && u.rolEmpresa.empresaId === u.empresaId && u.rol !== "ADMIN" && u.rol !== "TECNICO"
       ? { rolNombre: u.rolEmpresa.nombre, modulos: u.rolEmpresa.modulos }
@@ -161,6 +162,7 @@ async function adminImplicito(): Promise<UsuarioSesion | null> {
     debeCambiarPassword: false,
     sinLogin: true,
     esPlataforma: await esUsuarioPlataforma(u),
+    empresaDuena: await esEmpresaDuena(u.empresaId),
   };
 }
 

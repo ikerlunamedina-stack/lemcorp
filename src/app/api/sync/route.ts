@@ -8,6 +8,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { usuarioActual } from "@/lib/server/auth";
+import { esEmpresaDuena } from "@/lib/server/plataforma";
 
 export const runtime = "nodejs";
 
@@ -29,8 +31,19 @@ interface SyncPayload {
   activeView?: unknown;
 }
 
+/** Solo usuarios de la empresa del dueño (LEMCORP) usan el blob del sistema anterior; el técnico, tampoco. */
+async function puedeSincronizar() {
+  const u = await usuarioActual();
+  if (!u) return { u: null, puede: false };
+  return { u, puede: u.rol !== "TECNICO" && (await esEmpresaDuena(u.empresaId)) };
+}
+
 export async function GET(req: NextRequest) {
   try {
+    const { u, puede } = await puedeSincronizar();
+    if (!u) return NextResponse.json({ ok: false, error: "Debes iniciar sesión" }, { status: 401 });
+    // Otras empresas: sin datos del sistema anterior (son de LEMCORP)
+    if (!puede) return NextResponse.json({ ok: true, payload: null, updatedAt: null, sinDatos: true });
     const url = new URL(req.url);
     const deviceId = url.searchParams.get("deviceId");
     if (!deviceId) {
@@ -71,6 +84,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const { u, puede } = await puedeSincronizar();
+    if (!u) return NextResponse.json({ ok: false, error: "Debes iniciar sesión" }, { status: 401 });
+    if (!puede) return NextResponse.json({ ok: false, error: "Tu empresa no usa los datos del sistema anterior" }, { status: 403 });
     const body = await req.json();
     const { deviceId, payload, label } = body ?? {};
 
