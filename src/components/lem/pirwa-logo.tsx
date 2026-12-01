@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils";
 export const PIRWA_NARANJA = "#E0572A";
 
 /** La palabra "pirwa" con la caja en la i. `size` = tamaño de letra en px. */
-export function PirwaMark({ className, size = 21, rebotando = false }: { className?: string; size?: number; rebotando?: boolean }) {
+export function PirwaMark({ className, size = 21, rebotando = false, salto }: { className?: string; size?: number; rebotando?: boolean; salto?: number }) {
   return (
     <span role="img" aria-label="Pirwa" className={cn("pirwa-marca inline-flex select-none items-center", className)} style={{ fontSize: size }}>
       <span aria-hidden="true" className="pirwa-palabra">
-        p<span className="relative inline-block">ı<span className={cn("pirwa-caja", rebotando && "pirwa-caja-rebota")} /></span>rwa
+        p<span className="relative inline-block">ı<span key={salto} className={cn("pirwa-caja", rebotando && "pirwa-caja-rebota", !!salto && "pirwa-caja-salta")} /></span>rwa
       </span>
     </span>
   );

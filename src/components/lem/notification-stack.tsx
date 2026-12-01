@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { speak } from "@/lib/tts";
 import { detenerAlarma, sonarAlarmaUnaVez, unlockAudioManually } from "@/lib/alarma";
-import { fechaLocalISO, minutosDesde } from "@/lib/horario-disparos";
+import { fechaLocalISO, marcarSonadoHoy, minutosDesde, yaSonoHoy } from "@/lib/horario-disparos";
+import { useAuth } from "@/components/lem/auth-provider";
 import { PirwaIcono } from "@/components/lem/pirwa-logo";
 import { Volume2 } from "lucide-react";
 import { AlarmaHorario, type DatosAlarma } from "@/components/lem/alarma-horario";
@@ -54,7 +55,29 @@ function a12h(hora24: string): string {
   return `${h12}:${String(m || 0).padStart(2, "0")} ${periodo}`;
 }
 
+/** Actividad del horario personal (/api/v1/mi-horario): suena en el equipo de su dueño */
+interface ActividadPersonal { id: string; titulo: string; dias: number[]; horaInicio: string; horaFin: string | null; alarma: boolean }
+
 export function NotificationStack() {
+  // Horario personal del usuario (técnico u otro): se lee de la base y se vuelve a leer al cambiarlo
+  const { usuario } = useAuth();
+  const esTecnicoRef = useRef(false);
+  esTecnicoRef.current = usuario?.rol === "TECNICO";
+  const personalRef = useRef<ActividadPersonal[]>([]);
+  const usuarioId = usuario && !usuario.debeCambiarPassword ? usuario.id : null;
+  useEffect(() => {
+    if (!usuarioId) { personalRef.current = []; return; }
+    let vivo = true;
+    const cargar = () => {
+      fetch("/api/v1/mi-horario", { cache: "no-store" }).then((r) => r.json())
+        .then((j) => { if (vivo && j?.ok) personalRef.current = j.actividades; })
+        .catch(() => { /* sin conexión: se queda con lo último */ });
+    };
+    cargar();
+    const id = setInterval(cargar, 5 * 60_000);
+    window.addEventListener("pirwa-horario-personal", cargar);
+    return () => { vivo = false; clearInterval(id); window.removeEventListener("pirwa-horario-personal", cargar); };
+  }, [usuarioId]);
   const notificaciones = useStore((s) => s.notificaciones);
   const markNotificacionLeida = useStore((s) => s.markNotificacionLeida);
   const checkRecordatorios = useStore((s) => s.checkRecordatorios);
@@ -143,7 +166,7 @@ export function NotificationStack() {
       if (fueraDePirwa() && n.alarma) {
         void mostrarAvisoSistema({
           titulo: `${n.alarma.hora} · ${n.alarma.actividades[0]}`,
-          cuerpo: `Horario del almacén (${n.alarma.hora} – ${n.alarma.horaFin}). Toca para abrir Pirwa.`,
+          cuerpo: `${n.titulo} (${n.alarma.hora}${n.alarma.horaFin ? ` – ${n.alarma.horaFin}` : ""}). Toca para abrir Pirwa.`,
           tag: n.internalKey,
         });
       }
@@ -170,9 +193,33 @@ export function NotificationStack() {
       if (running) return; // evitar checks superpuestos
       running = true;
       try {
+        const fechaISO = fechaLocalISO();
+        // 1) Horario personal: cada actividad con alarma suena una vez por día, a su hora
+        const hoy = new Date().getDay();
+        const personales = personalRef.current.filter((a) => {
+          if (!a.alarma || !a.dias.includes(hoy) || yaSonoHoy(`personal-${a.id}`, fechaISO)) return false;
+          const min = minutosDesde(a.horaInicio);
+          return min >= 0 && min <= TOLERANCIA_MIN;
+        });
+        if (personales.length) {
+          for (const a of personales) marcarSonadoHoy(`personal-${a.id}`, fechaISO);
+          const a = personales[0];
+          await avisar({
+            id: a.id,
+            internalKey: `personal-${a.id}-${fechaISO}`,
+            titulo: "Tu horario",
+            cuerpo: `${a12h(a.horaInicio)}${a.horaFin ? ` – ${a12h(a.horaFin)}` : ""} · ${personales.map((x) => x.titulo).join(" · ")}`,
+            tipo: "horario",
+            textoVoz: `Es hora de ${a.titulo}`,
+            silent: alarmaHorarioEnabled,
+            alarma: { hora: a12h(a.horaInicio), horaFin: a.horaFin ? a12h(a.horaFin) : "", actividades: personales.map((x) => x.titulo) },
+          });
+          return;
+        }
+        // 2) Horario del almacén (compartido, sistema anterior): el técnico no lo usa
+        if (esTecnicoRef.current) return;
         const matches = checkHorario();
         if (matches.length === 0) return;
-        const fechaISO = fechaLocalISO();
         // Se marca enseguida (solo en este equipo): cada actividad avisa una vez por día y por equipo
         for (const h of matches) marcarHorarioDisparado(h.id, fechaISO);
 

@@ -161,5 +161,19 @@ ok(r.status === 403, "logística: no crea almacenes de zona");
 r = await pedir(logistica, "/api/v1/personas/lote", { method: "POST", body: JSON.stringify({ accion: "usuarios", guardar: false }) });
 ok(r.status === 403, "logística: no crea usuarios de técnicos en lote");
 
+// ── Inicio del técnico: su bloc de notas, su horario y el valor de su stock (30/11) ──
+r = await pedir(yola, "/api/v1/mis-notas");
+ok(r.status === 200 && Array.isArray(r.json.notas), "técnico: abre su bloc de notas");
+r = await pedir(yola, "/api/v1/mi-horario");
+ok(r.status === 200 && Array.isArray(r.json.actividades), "técnico: abre su horario");
+r = await pedir(yola, "/api/v1/mis-notas", { method: "PATCH", body: JSON.stringify({ id: "nota-de-otro", fijada: true }) });
+ok(r.status === 404, "técnico: no puede tocar una nota que no es suya");
+r = await pedir(yola, "/api/v1/mi-horario?id=actividad-de-otro", { method: "DELETE" });
+ok(r.status === 404, "técnico: no puede borrar una actividad que no es suya");
+r = await pedir(yola, `/api/v1/stock?almacenId=${id("YPONCE")}`);
+ok(r.status === 200 && r.json.stock.every((f: { precio?: unknown }) => "precio" in f), "técnico: su stock trae el precio para calcular el valor");
+r = await pedir(null, "/api/v1/mis-notas");
+ok(r.status === 401, "sin sesión: el bloc de notas responde 401");
+
 console.log(fallos ? `\n${fallos} FALLO(S)` : "\nTodo correcto");
 process.exit(fallos ? 1 : 0);

@@ -381,6 +381,7 @@ export async function stockPorAlmacen(almacenId: string, ubicacionId?: string) {
     categoria: s.producto.categoria,
     requiereSerie: s.producto.requiereSerie,
     propiedad: s.producto.propiedad,
+    precio: s.producto.precio,
     cantidad: s.cantidad,
     equiposConSerie: conSerie.get(`${s.ubicacionId}|${s.productoId}`) ?? 0,
   }));

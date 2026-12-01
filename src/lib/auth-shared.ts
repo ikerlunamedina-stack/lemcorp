@@ -61,6 +61,8 @@ export function rutaPermitidaTecnico(pathname: string, metodo: string, almacenId
   if (/^\/liquidaciones\/[^/]+$/.test(pathname) && pathname !== "/liquidaciones/cargar" && pathname !== "/liquidaciones/servicios") return true;
   if (almacenId && pathname === `/stock/${almacenId}`) return true;
   // Pedir reabastecimiento y confirmar lo que recibe (la API comprueba que sea de SU almacén)
+  // Su bloc de notas y su horario personales (cada API filtra por el propio usuario)
+  if (pathname === "/api/v1/mis-notas" || pathname === "/api/v1/mi-horario") return true;
   if (pathname === "/api/v1/reabastecimiento") return metodo === "GET" || metodo === "POST";
   if (/^\/api\/v1\/reabastecimiento\/[^/]+$/.test(pathname)) return metodo === "POST";
   if (/^\/api\/v1\/ordenes(\/[^/]+)?$/.test(pathname) && pathname !== "/api/v1/ordenes/carga") return metodo !== "POST" || pathname !== "/api/v1/ordenes";

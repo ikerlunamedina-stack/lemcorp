@@ -14,7 +14,10 @@ export default function Loading() {
   return (
     <>
       <div className="flex min-h-[62dvh] items-center justify-center lg:hidden"><PirwaCargando size={36} /></div>
-      <div className="hidden lg:block"><EsqueletoPagina /></div>
+      <div className="hidden lg:block">
+        <div className="flex justify-center pt-6"><PirwaCargando size={30} /></div>
+        <EsqueletoPagina />
+      </div>
     </>
   );
 }

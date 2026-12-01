@@ -459,11 +459,46 @@ model Usuario {
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
 
-  empresa  Empresa  @relation(fields: [empresaId], references: [id])
-  almacen  Almacen? @relation(fields: [almacenId], references: [id])
-  sesiones Sesion[]
+  empresa     Empresa             @relation(fields: [empresaId], references: [id])
+  almacen     Almacen?            @relation(fields: [almacenId], references: [id])
+  sesiones    Sesion[]
+  notas       NotaPersonal[]
+  actividades ActividadPersonal[]
 
   @@index([empresaId])
+}
+
+/// Bloc de notas personal: cada usuario ve y cambia solo las suyas (p. ej. el técnico en su celular).
+model NotaPersonal {
+  id        String   @id @default(cuid())
+  empresaId String
+  usuarioId String
+  texto     String
+  fijada    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+}
+
+/// Horario personal: actividades de la semana (días 0 = domingo … 6 = sábado) con alarma en el equipo del usuario.
+model ActividadPersonal {
+  id         String   @id @default(cuid())
+  empresaId  String
+  usuarioId  String
+  titulo     String
+  dias       Int[]
+  horaInicio String
+  horaFin    String?
+  alarma     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
 }
 
 model Sesion {

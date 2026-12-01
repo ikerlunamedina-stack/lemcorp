@@ -8,6 +8,7 @@ import { CheckCircle2, ChevronRight, ClipboardList, MapPin, Package, UserRound }
 import { AppShell } from "@/components/lem/app-shell";
 import { PanelReabastecimiento } from "@/components/lem/reabastecimiento-tecnico";
 import { MisEquiposTecnico } from "@/components/lem/mis-equipos-tecnico";
+import { BlocNotas, HoyHorario, MiStockResumen } from "@/components/lem/inicio-tecnico";
 import { useAuth } from "@/components/lem/auth-provider";
 import { StatusPill, selectCorp } from "@/components/lem/corp";
 import { toast } from "@/hooks/use-toast";
@@ -90,7 +91,9 @@ export default function VistaTecnicoPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-4 pb-10 pt-3">
+      {/* Celular: una columna. PC: izquierda su resumen (saludo, stock, hoy, notas); derecha pedido y SOT */}
+      <div className="mx-auto w-full max-w-md px-4 pb-10 pt-3 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-start lg:gap-x-6 lg:px-8 lg:pt-6">
+        <div className="lg:col-start-1">
         <div className="mb-4 rounded-xl border border-border bg-card p-3.5">
           {esTecnico ? (
             <div className="flex items-center gap-3">
@@ -109,7 +112,7 @@ export default function VistaTecnicoPage() {
               </select>
             </>
           )}
-          {yo && (
+          {yo && !esTecnico && (
             <Link href={`/stock/${yo.id}`} className="mt-2.5 flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-[13px] font-medium hover:bg-muted">
               <span className="flex items-center gap-2"><Package className="h-4 w-4 text-muted-foreground" /> {esTecnico ? "Mi stock" : "Stock de " + (yo.persona?.nombre ?? yo.nombre)}</span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -117,6 +120,12 @@ export default function VistaTecnicoPage() {
           )}
         </div>
 
+        {/* Su stock valorizado y, solo para el técnico, su horario de hoy (personal) */}
+        {almacenId && <MiStockResumen almacenId={almacenId} titulo={esTecnico ? "Mi stock" : `Stock de ${yo?.persona?.nombre ?? "técnico"}`} />}
+        {esTecnico && <HoyHorario />}
+        </div>
+
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {esTecnico && almacenId && <PanelReabastecimiento />}
         {almacenId && <MisEquiposTecnico almacenId={almacenId} />}
 
@@ -168,6 +177,10 @@ export default function VistaTecnicoPage() {
             )}
           </div>
         )}
+        </div>
+
+        {/* Bloc de notas personal: solo lo ve el técnico */}
+        {esTecnico && <div className="mt-5 lg:col-start-1 lg:mt-0"><BlocNotas /></div>}
       </div>
     </AppShell>
   );

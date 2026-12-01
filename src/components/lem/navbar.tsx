@@ -130,7 +130,7 @@ export function Navbar() {
       >
         <div className="flex h-12 items-center gap-2 px-3 lg:px-5">
           <Link href="/" className="mr-3 flex shrink-0 items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring" aria-label="Pirwa — Inicio">
-            <PirwaMark />
+            <LogoInteractivo />
           </Link>
 
           {/* Navegación de escritorio */}
@@ -405,6 +405,24 @@ export function Navbar() {
       )}
     </>
   );
+}
+
+/** Logo de la barra: la caja naranja salta al cambiar de pantalla, al tocarlo (en el celular no hay "pasar el mouse")
+ *  y cada 25 s mientras la pestaña está a la vista, para que la marca se note sin molestar. */
+function LogoInteractivo() {
+  const pathname = usePathname();
+  const [salto, setSalto] = useState(0);
+  const primera = useRef(true);
+  useEffect(() => {
+    if (primera.current) { primera.current = false; return; }
+    const t = setTimeout(() => setSalto((x) => x + 1), 0);
+    return () => clearTimeout(t);
+  }, [pathname]);
+  useEffect(() => {
+    const id = setInterval(() => { if (document.visibilityState === "visible") setSalto((x) => x + 1); }, 25_000);
+    return () => clearInterval(id);
+  }, []);
+  return <span onPointerDown={() => setSalto((x) => x + 1)}><PirwaMark salto={salto} /></span>;
 }
 
 function ItemDesplegable({ item, activo, onElegir }: { item: ItemNav; activo: boolean; onElegir: () => void }) {
