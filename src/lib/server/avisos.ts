@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { MARCA_PEDIDO_TECNICO } from "@/lib/reabastecimiento-meta";
 import { puestaAPunto } from "@/lib/server/puesta-a-punto";
 import { contarPendientesPersonal } from "@/lib/server/tareas-justificaciones";
+import { alertasRecientes } from "@/lib/server/eventos";
 
 export interface Aviso { id: string; titulo: string; detalle: string; href: string; n: number; tono: "warn" | "info" | "danger" | "neutral" }
 
@@ -33,6 +34,13 @@ async function avisosOperacion(u: UsuarioSesion): Promise<Aviso[]> {
   const e = u.empresaId;
   const avisos: Aviso[] = [];
   const add = (a: Aviso) => { if (a.n > 0) avisos.push(a); };
+
+  // Para todos: entradas a su cuenta desde un equipo nuevo en las últimas 48 h (si no fue él, que cambie la contraseña)
+  const nuevos = await db.eventoSistema.findMany({
+    where: { usuarioId: u.id, tipo: "Entrada desde un equipo nuevo", createdAt: { gte: new Date(Date.now() - 48 * 3_600_000) } },
+    select: { detalle: true }, orderBy: { createdAt: "desc" }, take: 5,
+  }).catch(() => []);
+  add({ id: "equipo-nuevo", titulo: "Entrada desde un equipo nuevo", detalle: `${nuevos[0]?.detalle ?? ""}. Si no fuiste tú, cambia tu contraseña ya.`, href: "/cambiar-password", n: nuevos.length, tono: "warn" });
 
   if (u.rol === "TECNICO") {
     if (!u.almacenId) return [];
@@ -101,6 +109,8 @@ async function avisosOperacion(u: UsuarioSesion): Promise<Aviso[]> {
     add({ id: "bajas", titulo: "Técnicos de baja con herramientas", detalle: `${plural(bajasConHerramientas.length, "técnico")} todavía con herramientas`, href: "/herramientas", n: bajasConHerramientas.length, tono: "danger" });
     if (u.rol === "ADMIN") {
       const faltan = (await puestaAPunto(u)).filter((p) => p.nivel === "falta" && p.n > 0).length;
+      const alertas = await alertasRecientes(u);
+      add({ id: "seguridad", titulo: "Alertas de seguridad", detalle: `${plural(alertas, "alerta o error", "alertas o errores")} en las últimas 24 h`, href: "/seguridad?vista=registro", n: alertas, tono: "danger" });
       add({ id: "puesta", titulo: "Puesta a punto", detalle: `${plural(faltan, "punto")} por configurar`, href: "/puesta-a-punto", n: faltan, tono: "neutral" });
     }
     add({ id: "retirados", titulo: "Equipos retirados sin devolver", detalle: `${plural(retiradosViejos, "equipo")} con más de 15 días en técnicos`, href: "/retirados", n: retiradosViejos, tono: "danger" });

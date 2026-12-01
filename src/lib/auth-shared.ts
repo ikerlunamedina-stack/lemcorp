@@ -80,9 +80,21 @@ export function rutaPermitidaTecnico(pathname: string, metodo: string, almacenId
 }
 
 /** Reglas mínimas de contraseña. Devuelve el motivo si no es válida. */
-export function problemaPassword(pw: string): string | null {
-  if (pw.length < 8) return "Debe tener al menos 8 caracteres";
-  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return "Debe combinar letras y números";
+// Palabras que no pueden ser la base de una contraseña (se miran solo sus letras: "Password2024" → "password")
+const PALABRAS_COMUNES = new Set([
+  "password", "contrasena", "contraseña", "clave", "qwerty", "qwertyuiop", "asdf", "asdfgh", "zxcvbn", "admin", "administrador",
+  "usuario", "user", "pirwa", "lemcorp", "almacen", "tecnico", "peru", "lima", "bienvenido", "welcome", "iloveyou", "teamo",
+  "abc", "abcd", "abcdef", "qaz", "wsx", "test", "prueba", "demo", "secret", "secreto", "login", "hola", "pass",
+]);
+
+/** Regla de contraseñas (la usan las pantallas y el servidor). `usuario`: no puede ir dentro de la contraseña. */
+export function problemaPassword(pw: string, usuario?: string | null): string | null {
+  if (pw.length < 10) return "Debe tener al menos 10 caracteres";
+  if (!/[A-Za-zÑñ]/.test(pw) || !/\d/.test(pw)) return "Debe combinar letras y números";
+  const letras = pw.toLowerCase().replace(/[^a-zñ]/g, "");
+  if (letras.length <= 2 || PALABRAS_COMUNES.has(letras) || /^(.)\1+$/.test(letras)) return "Es demasiado común o fácil de adivinar";
+  const u = (usuario ?? "").toLowerCase().split("@")[0];
+  if (u.length >= 4 && pw.toLowerCase().includes(u)) return "No puede contener tu nombre de usuario";
   return null;
 }
 

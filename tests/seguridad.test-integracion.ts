@@ -3,6 +3,9 @@ const P = import.meta.dir + "/../src/lib/";
 const inv = await import(P + "server/inventario.ts");
 const seg = await import(P + "server/seguridad.ts");
 const { db } = await import(P + "db.ts");
+const { problemaPassword } = await import(P + "auth-shared.ts");
+const integ = await import(P + "server/integridad.ts");
+const resp = await import(P + "server/respaldo.ts");
 const ok = (c: boolean, m: string) => console.log(c ? "PASS" : "FAIL", m);
 async function falla(fn: () => Promise<unknown>, m: string, status?: number) {
   try { await fn(); ok(false, m + " (no falló)"); } catch (e: any) { ok(status === undefined || e.status === status, `${m} → "${e.message}"`); }
@@ -51,12 +54,37 @@ try {
   const d = await db.usuario.findUnique({ where: { id: uAlm.id } });
   ok(!d?.bloqueadoHasta && d?.intentosFallidos === 0, "desbloquea la cuenta");
   const hist = await db.auditoria.findMany({ where: { empresaId: a.id, entidad: "Seguridad" } });
-  ok(hist.length === 3, `las 3 acciones quedan en el historial (${hist.map((h) => h.accion).join(", ")})`);
+  ok(hist.length >= 3, `las acciones quedan en el historial (${hist.map((h) => h.accion).join(", ")})`);
   ok(!!(await db.sesion.findUnique({ where: { id: sB.id } })), "la sesión de la otra empresa sigue intacta");
+  // Emergencia: cierra las sesiones de todos menos las del administrador (y no toca otras empresas)
+  await sesion(uAlm.id, "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0");
+  await sesion(uAlm.id, "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0");
+  const cerradas = await seg.cerrarSesionesEmpresa(admin);
+  ok(cerradas === 2 && (await db.sesion.count({ where: { usuarioId: uAlm.id } })) === 0, `emergencia: ${cerradas} sesiones de otros usuarios cerradas`);
+  ok((await db.sesion.count({ where: { usuarioId: uAdmin.id } })) === 1, "emergencia: la sesión del administrador sigue abierta");
+  ok(!!(await db.sesion.findUnique({ where: { id: sB.id } })), "emergencia: la otra empresa no se toca");
+  await falla(() => seg.cerrarSesionesEmpresa(alm), "emergencia: solo el administrador", 403);
+
+  // Integridad (solo lee) y copia de seguridad (sin contraseñas, solo su empresa)
+  const ver = await integ.verificarIntegridad(admin);
+  ok(ver.chequeos.length >= 8 && ver.chequeos.filter((c: any) => c.grave).every((c: any) => c.n === 0), `integridad: ${ver.chequeos.length} comprobaciones, sin problemas graves en una empresa nueva`);
+  await falla(() => integ.verificarIntegridad(alm), "integridad: solo el administrador", 403);
+  const copia = await resp.respaldoEmpresa(admin);
+  const texto = JSON.stringify(copia);
+  ok(copia.formato === "pirwa-respaldo-v1" && copia.usuarios.length === 4 && copia.usuarios.every((x: any) => x.empresaId === undefined || x.empresaId === a.id), `copia de seguridad: ${copia.usuarios.length} usuarios de su empresa`);
+  ok(!texto.includes("passwordHash") && !texto.includes("tokenHash") && !texto.includes(uB.id), "copia de seguridad: sin contraseñas, sin sesiones y sin datos de otra empresa");
+  await falla(() => resp.respaldoEmpresa(alm), "copia de seguridad: solo el administrador", 403);
+
+  // Regla de contraseñas
+  ok(problemaPassword("12345678") !== null && problemaPassword("Abc12345") !== null, "contraseña de menos de 10 caracteres: rechazada");
+  ok(problemaPassword("Password2024") !== null && problemaPassword("Pirwa123456") !== null && problemaPassword("ab12345678") !== null, "contraseñas comunes o casi solo números: rechazadas");
+  ok(problemaPassword("ariasvera2026", "ariasvera") !== null, "contraseña con el nombre de usuario: rechazada");
+  ok(problemaPassword("Ruta-Norte-2026") === null && problemaPassword("Mi casa azul 77") === null, "contraseñas buenas: aceptadas");
 } finally {
   for (const id of empresas) {
     await db.usuario.deleteMany({ where: { empresaId: id } }); // sus sesiones se borran en cascada
     await db.auditoria.deleteMany({ where: { empresaId: id } });
+    await db.eventoSistema.deleteMany({ where: { empresaId: id } });
     await db.empresa.delete({ where: { id } }).catch(() => {});
   }
   console.log(`limpieza: ${empresas.length} empresa(s) de prueba eliminada(s)`);

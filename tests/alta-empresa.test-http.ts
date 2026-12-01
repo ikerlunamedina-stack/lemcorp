@@ -128,6 +128,21 @@ try {
   r = await pedir(admin, "/api/auth/login", { usuario: alta.admin.usuario, password: nueva });
   ok(r.status === 200, "reactivada: vuelve a entrar");
 
+  // ── Entrada desde un equipo nuevo: queda en el registro y la campana le avisa ──
+  const conEquipo = async (ua: string) => {
+    const x = await fetch(BASE + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": ua }, body: JSON.stringify({ usuario: alta.admin.usuario, password: nueva }) });
+    const c = x.headers.getSetCookie().map((v) => v.split(";")[0]).find((v) => v.startsWith(`${COOKIE_SESION}=`)) ?? "";
+    return { status: x.status, cookie: c };
+  };
+  await conEquipo("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36");
+  await Bun.sleep(800);
+  const celu = await conEquipo("Mozilla/5.0 (Linux; Android 14; SM-A54) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+  await Bun.sleep(1200);
+  const nuevoEq = await db.eventoSistema.findFirst({ where: { empresaId, tipo: "Entrada desde un equipo nuevo" }, orderBy: { createdAt: "desc" } });
+  ok(celu.status === 200 && !!nuevoEq?.detalle?.includes("Celular Android"), `entrada desde un equipo nuevo: anotada (${nuevoEq?.detalle})`);
+  r = await pedir({ cookie: celu.cookie }, "/api/v1/avisos");
+  ok(r.status === 200 && (r.json?.avisos ?? []).some((a: { id: string }) => a.id === "equipo-nuevo"), "la campana le avisa de la entrada desde un equipo nuevo");
+
   // ── Nuevo acceso (el dueño le genera otra contraseña temporal) ──
   const acceso = await plataforma.nuevoAccesoAdmin(empresaId);
   r = await pedir(admin, "/api/v1/primeros-pasos");
@@ -146,6 +161,7 @@ try {
     await db.producto.deleteMany({ where: { empresaId: id } });
     await db.usuario.deleteMany({ where: { empresaId: id } }); // sus sesiones se borran en cascada
     await db.auditoria.deleteMany({ where: { empresaId: id } });
+    await db.eventoSistema.deleteMany({ where: { empresaId: id } });
     await db.socio.deleteMany({ where: { empresaId: id } });
     await db.persona.updateMany({ where: { empresaId: id }, data: { almacenId: null } });
     await db.persona.deleteMany({ where: { empresaId: id } });

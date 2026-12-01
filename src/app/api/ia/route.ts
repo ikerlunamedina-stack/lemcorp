@@ -4,6 +4,8 @@
 //   Sin clave o si el modelo falla, responde las preguntas frecuentes con los mismos datos reales.
 import { NextRequest, NextResponse } from "next/server";
 import { requerirUsuario } from "@/lib/server/auth";
+import { registrarEvento } from "@/lib/server/eventos";
+import { excedeUso } from "@/lib/server/limite-intentos";
 import { respuestaError } from "@/lib/server/inventario";
 import { construirContextoIA, type ResumenIA } from "@/lib/server/contexto-ia";
 import { buscarConocimiento, buscarContextoConocimiento } from "@/lib/warehouse-knowledge";
@@ -54,6 +56,10 @@ export async function POST(req: NextRequest) {
   const inicio = Date.now();
   try {
     const u = await requerirUsuario();
+    if (excedeUso(`ia:${u.id}`, 30, 10 * 60_000)) {
+      registrarEvento({ nivel: "aviso", tipo: "Límite de uso de Alana", estado: 429, detalle: "Más de 30 preguntas en 10 min" }, u, 10 * 60_000);
+      return NextResponse.json({ ok: false, error: "Hiciste muchas preguntas seguidas. Espera unos minutos." }, { status: 429 });
+    }
     const body = await req.json().catch(() => ({}));
     const mensaje = typeof body.mensaje === "string" ? body.mensaje.slice(0, 2000) : "";
     if (!mensaje.trim()) return NextResponse.json({ ok: false, error: "Escribe una pregunta" }, { status: 400 });

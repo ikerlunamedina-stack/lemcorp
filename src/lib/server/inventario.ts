@@ -2,13 +2,15 @@
 // Todas las escrituras de stock pasan por `registrarMovimiento`, dentro de una
 // transacción: el stock nunca queda negativo y las transferencias siempre
 // restan en el origen y suman en el destino.
+import { codigoError, registrarEvento } from "@/lib/server/eventos";
 import { dniValido, limpiarDni } from "@/lib/dni";
 import { Prisma, type TipoAlmacen, type TipoMovimiento, type TipoPersona } from "@prisma/client";
 import { db } from "@/lib/db";
 import { limpiarNombre, normalizarNombre } from "@/lib/normalizar";
 
 export class ErrorNegocio extends Error {
-  constructor(message: string, public status = 400) {
+  /** `registrado`: quien lo lanza ya lo anotó en el registro del sistema (respuestaError no lo repite) */
+  constructor(message: string, public status = 400, public registrado = false) {
     super(message);
   }
 }
@@ -794,7 +796,13 @@ export async function listarMovimientos(filtro: { empresaId: string; almacenId?:
 // ─────────── Respuesta de error común para las rutas API ───────────
 
 export function respuestaError(e: unknown) {
-  if (e instanceof ErrorNegocio) return Response.json({ ok: false, error: e.message }, { status: e.status });
+  if (e instanceof ErrorNegocio) {
+    // Al registro del sistema: accesos negados y demasiados intentos (lo demás son validaciones normales)
+    if ((e.status === 403 || e.status === 429) && !e.registrado) {
+      registrarEvento({ nivel: e.status === 429 ? "alerta" : "aviso", tipo: e.status === 429 ? "Demasiados intentos" : "Acceso negado", estado: e.status, detalle: e.message }, null, 60_000);
+    }
+    return Response.json({ ok: false, error: e.message }, { status: e.status });
+  }
   if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
     return Response.json({ ok: false, error: "Registro no encontrado" }, { status: 404 });
   }
@@ -802,6 +810,9 @@ export function respuestaError(e: unknown) {
   if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2021") {
     return Response.json({ ok: false, error: "Esta sección aún no está activada en Pirwa. El dueño de la plataforma debe pulsar \"Preparar sección Personal\" en Empresas clientes." }, { status: 503 });
   }
-  console.error("[api/v1]", e);
-  return Response.json({ ok: false, error: "Error interno del servidor" }, { status: 500 });
+  // Error inesperado: queda en el registro con un código que la persona puede dictar a soporte
+  const codigo = codigoError();
+  const err = e instanceof Error ? e : new Error(String(e));
+  registrarEvento({ nivel: "error", tipo: "Error del servidor", estado: 500, detalle: `${codigo} · ${err.message} · ${(err.stack ?? "").split("\n").slice(1, 4).map((l) => l.trim()).join(" | ")}` });
+  return Response.json({ ok: false, error: `Error interno del servidor (código ${codigo})` }, { status: 500 });
 }

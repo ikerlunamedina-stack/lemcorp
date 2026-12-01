@@ -1,12 +1,15 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // API route para importar pedidos de material (PDF o Excel)
 import { NextRequest, NextResponse } from "next/server";
+import { bloqueoImportacion } from "@/lib/server/guardia-importacion";
 import { execSync } from "child_process";
 import * as fs from "fs";
 
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const bloqueo = await bloqueoImportacion(req);
+  if (bloqueo) return bloqueo;
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File;

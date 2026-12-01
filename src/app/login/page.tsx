@@ -99,7 +99,7 @@ function FormSetup() {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  const problema = password ? problemaPassword(password) : null;
+  const problema = password ? problemaPassword(password, usuario) : null;
   const noCoincide = confirmar.length > 0 && confirmar !== password;
 
   const enviar = async (e: React.FormEvent) => {
@@ -123,7 +123,7 @@ function FormSetup() {
         <CampoAuth label="Empresa" placeholder="Nombre de tu empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)} autoFocus required />
         <CampoAuth label="Tu nombre" placeholder="Nombre y apellido" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
         <CampoAuth label="Usuario para entrar" placeholder="ej: iker.luna" value={usuario} onChange={(e) => setUsuario(e.target.value.toLowerCase())} autoCapitalize="none" autoComplete="username" spellCheck={false} required />
-        <CampoPasswordAuth label="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" error={problema} ayuda="Mínimo 8 caracteres, con letras y números" required />
+        <CampoPasswordAuth label="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" error={problema} ayuda="Mínimo 10 caracteres, con letras y números; nada fácil de adivinar" required />
         <CampoPasswordAuth label="Repite la contraseña" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" error={noCoincide ? "No coincide" : null} required />
         {error && <p role="alert" className="text-[12px] text-[#e2725b]">{error}</p>}
         <BotonAuth type="submit" cargando={enviando} disabled={!!problema || noCoincide || !confirmar || !nombre || !usuario || !empresa}>

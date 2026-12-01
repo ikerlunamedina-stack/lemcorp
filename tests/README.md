@@ -19,6 +19,7 @@ bun run test:integracion
 | `reglas` | Reglas del dueño: recepción solo a almacenes, salida solo desde almacenes, sin ajustes, estado del equipo por ubicación, DNI del técnico |
 | `roles-empresa` | Roles a medida e invitaciones: rol base, pantallas permitidas, rutas y documentos bloqueados, correo único, mensaje de invitación |
 | `auditoria` | Historial de cambios: registro, cada empresa ve solo el suyo, filtros por tipo y fecha, permisos |
+| `eventos` | Registro del sistema: cada empresa ve lo suyo, el dueño ve lo sin cuenta, errores con código, campana, permisos |
 | `seguridad` | Panel de seguridad: sesiones y cuentas solo de su empresa, cerrar sesiones, desbloquear, historial, permisos |
 | `personal` | Bloc de notas y horario personales: cada usuario solo ve y cambia lo suyo, validaciones, borrado con el usuario, precio en el stock |
 | `alta-empresa` | Alta de empresas: dueño de la plataforma, alta completa con su administrador, validaciones sin dejar nada a medias, suspender/reactivar, Primeros pasos, zonas y técnicos/usuarios en lote |

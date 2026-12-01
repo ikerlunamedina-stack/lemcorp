@@ -12,6 +12,7 @@
 // efectivamente trae series válidas en el Excel.
 
 import { NextRequest, NextResponse } from "next/server";
+import { bloqueoImportacion } from "@/lib/server/guardia-importacion";
 import * as XLSX from "xlsx";
 import { requiereSeriePorNombre } from "@/lib/types";
 
@@ -95,6 +96,8 @@ function splitSeries(value: any): string[] {
 }
 
 export async function POST(req: NextRequest) {
+  const bloqueo = await bloqueoImportacion(req);
+  if (bloqueo) return bloqueo;
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;

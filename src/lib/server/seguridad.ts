@@ -4,9 +4,11 @@
 import type { UsuarioSesion } from "@/lib/auth-shared";
 import { db } from "@/lib/db";
 import { registrar } from "@/lib/server/auditoria";
+import { alertasRecientes, registrarEvento } from "@/lib/server/eventos";
 import { invalidarCacheSesiones } from "@/lib/server/auth";
 import { correoConfigurado } from "@/lib/server/correo";
 import { ErrorNegocio } from "@/lib/server/inventario";
+import { dispositivo } from "@/lib/dispositivo";
 
 const DIA = 86_400_000;
 
@@ -14,13 +16,7 @@ function exigirAdmin(u: UsuarioSesion) {
   if (u.rol !== "ADMIN") throw new ErrorNegocio("Solo el administrador ve el panel de seguridad", 403);
 }
 
-/** "Mozilla/5.0 (Linux; Android 14…) Chrome/…" → "Celular Android · Chrome" */
-export function dispositivo(ua: string | null): string {
-  if (!ua) return "Desconocido";
-  const so = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Celular Android" : "Tablet Android") : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Otro";
-  const nav = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : /bun|node|curl/i.test(ua) ? "Programa" : "Navegador";
-  return `${so} · ${nav}`;
-}
+export { dispositivo };
 
 export async function panelSeguridad(u: UsuarioSesion) {
   exigirAdmin(u);
@@ -56,6 +52,7 @@ export async function panelSeguridad(u: UsuarioSesion) {
       entradas7: entradas.filter((e) => e.createdAt > new Date(Date.now() - 7 * DIA)).length,
       pendientes: pendientes.length,
       sinEntrar: sinEntrar.length,
+      alertas24: await alertasRecientes(u),
     },
     sesiones: sesiones.map((s) => ({ id: s.id, usuarioId: s.usuarioId, usuario: s.usuario.nombre, rol: s.usuario.rol, ip: s.ip, dispositivo: dispositivo(s.userAgent), desde: s.createdAt, vence: s.expiresAt, actual: s.usuarioId === u.id })),
     fallidos: fallidos.slice(0, 100),
@@ -83,6 +80,7 @@ export async function cerrarSesion(u: UsuarioSesion, sesionId: string) {
   await db.sesion.delete({ where: { id: s.id } });
   invalidarCacheSesiones();
   await registrar(u, "Cerró una sesión", "Seguridad", { id: s.usuario.id, ref: s.usuario.nombre });
+  registrarEvento({ nivel: "info", tipo: "Administrador cerró una sesión", detalle: `De ${s.usuario.nombre}` }, u);
 }
 
 export async function cerrarSesionesDe(u: UsuarioSesion, usuarioId: string) {
@@ -91,6 +89,7 @@ export async function cerrarSesionesDe(u: UsuarioSesion, usuarioId: string) {
   const r = await db.sesion.deleteMany({ where: { usuarioId: x.id } });
   invalidarCacheSesiones();
   await registrar(u, "Cerró todas sus sesiones", "Seguridad", { id: x.id, ref: x.nombre, detalle: `${r.count} sesión(es)` });
+  registrarEvento({ nivel: "info", tipo: "Administrador cerró sesiones", detalle: `${r.count} de ${x.nombre}` }, u);
   return r.count;
 }
 
@@ -99,4 +98,18 @@ export async function desbloquear(u: UsuarioSesion, usuarioId: string) {
   const x = await usuarioDeEmpresa(u, usuarioId);
   await db.usuario.update({ where: { id: x.id }, data: { bloqueadoHasta: null, intentosFallidos: 0 } });
   await registrar(u, "Desbloqueó la cuenta", "Seguridad", { id: x.id, ref: x.nombre });
+  registrarEvento({ nivel: "info", tipo: "Administrador desbloqueó una cuenta", detalle: x.nombre }, u);
+}
+
+/**
+ * Emergencia (p. ej. sospecha de que alguien entró con una contraseña robada): cierra las sesiones de TODOS los
+ * usuarios de la empresa menos las del propio administrador. Todos tendrán que volver a entrar.
+ */
+export async function cerrarSesionesEmpresa(u: UsuarioSesion) {
+  exigirAdmin(u);
+  const r = await db.sesion.deleteMany({ where: { usuario: { empresaId: u.empresaId }, usuarioId: { not: u.id } } });
+  invalidarCacheSesiones();
+  await registrar(u, "Cerró todas las sesiones de la empresa", "Seguridad", { detalle: `${r.count} sesión(es) · emergencia` });
+  registrarEvento({ nivel: "alerta", tipo: "Cierre de emergencia de sesiones", detalle: `${r.count} sesión(es) cerradas por el administrador` }, u);
+  return r.count;
 }

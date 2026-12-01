@@ -1,4 +1,6 @@
 // Gestión de usuarios (solo administradores) y cambio de contraseña.
+import { anotarFallo, superaLimite } from "@/lib/server/limite-intentos";
+import { registrarEvento } from "@/lib/server/eventos";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { problemaPassword, type RolUsuario, type UsuarioSesion } from "@/lib/auth-shared";
@@ -17,8 +19,8 @@ function validarUsuario(u: string) {
   return n;
 }
 
-function validarPassword(pw: string) {
-  const p = problemaPassword(pw);
+function validarPassword(pw: string, usuario?: string) {
+  const p = problemaPassword(pw, usuario);
   if (p) throw new ErrorNegocio(`Contraseña no válida: ${p}`);
 }
 
@@ -155,8 +157,14 @@ export async function restablecerPassword(admin: UsuarioSesion, id: string) {
 export async function cambiarPassword(usuarioId: string, actual: string, nueva: string, req: Request) {
   const u = await db.usuario.findUnique({ where: { id: usuarioId } });
   if (!u) throw new ErrorNegocio("Usuario no encontrado", 404);
-  if (!(await verificarPassword(actual, u.passwordHash))) throw new ErrorNegocio("La contraseña actual no es correcta", 400);
-  validarPassword(nueva);
+  // Quien tome un equipo con la sesión abierta no puede probar contraseñas sin fin
+  if (superaLimite(`pw:${u.id}`, 5)) throw new ErrorNegocio("Demasiados intentos con la contraseña actual equivocada. Espera 15 minutos.", 429);
+  if (!(await verificarPassword(actual, u.passwordHash))) {
+    anotarFallo(`pw:${u.id}`);
+    registrarEvento({ nivel: "aviso", tipo: "Contraseña actual equivocada al cambiarla", estado: 400 }, u);
+    throw new ErrorNegocio("La contraseña actual no es correcta", 400);
+  }
+  validarPassword(nueva, u.usuario);
   if (actual === nueva) throw new ErrorNegocio("La nueva contraseña debe ser distinta de la actual");
   await db.$transaction([
     db.usuario.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(nueva), debeCambiarPassword: false } }),
@@ -164,6 +172,7 @@ export async function cambiarPassword(usuarioId: string, actual: string, nueva: 
   ]);
   invalidarCacheSesiones();
   await crearSesion(u.id, req); // y abre una nueva en este dispositivo
+  registrarEvento({ nivel: "info", tipo: "Cambió su contraseña", detalle: "Se cerraron sus demás sesiones" }, u);
 }
 
 /**
@@ -181,7 +190,7 @@ export async function crearPrimerAdmin(
   const nombre = limpiarNombre(input.nombre);
   if (!nombre) throw new ErrorNegocio("Tu nombre es obligatorio");
   const usuario = validarUsuario(input.usuario);
-  validarPassword(input.password);
+  validarPassword(input.password, input.usuario);
 
   const passwordHash = await hashPassword(input.password);
   const creado = await db.$transaction(async (tx) => {

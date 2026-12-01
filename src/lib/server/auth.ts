@@ -2,6 +2,9 @@
 // httpOnly (solo se guarda el sha256 del token) y comprobación de roles.
 import { esEmpresaDuena, esUsuarioPlataforma } from "@/lib/server/plataforma";
 import { registrar } from "@/lib/server/auditoria";
+import { registrarEvento } from "@/lib/server/eventos";
+import { dispositivo } from "@/lib/dispositivo";
+import { anotarFallo, ipBloqueada, ipDe, MAX_FALLOS_IP, MINUTOS_VENTANA_IP } from "@/lib/server/limite-intentos";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
@@ -184,25 +187,39 @@ export async function requerirUsuario(...roles: RolUsuario[]): Promise<UsuarioSe
 
 // ─────────── Login ───────────
 
+/** "ariasvera@gmail.com" → "ari…(19)": se reconoce el intento sin guardar lo tecleado (puede ser una contraseña) */
+export function enmascarar(texto: string): string {
+  const t = texto.trim();
+  return t.length <= 3 ? `…(${t.length})` : `${t.slice(0, 3)}…(${t.length})`;
+}
+
 export async function login(usuario: string, password: string, req: Request) {
   const generico = new ErrorNegocio("Usuario o contraseña incorrectos", 401);
   // Se puede entrar con el nombre de usuario o con el correo
   const id = normalizarUsuario(usuario);
+  // Para el panel de Seguridad y el límite por conexión: desde dónde se intenta entrar
+  const ip = ipDe(req);
+  if (await ipBloqueada(ip)) {
+    registrarEvento({ nivel: "alerta", tipo: "IP bloqueada por intentos", estado: 429, detalle: `${MAX_FALLOS_IP} o más intentos fallidos en ${MINUTOS_VENTANA_IP} min; ahora intentó con "${enmascarar(id)}"` }, null, 5 * 60_000);
+    throw new ErrorNegocio(`Demasiados intentos fallidos desde esta conexión. Espera ${MINUTOS_VENTANA_IP} minutos e inténtalo de nuevo.`, 429, true);
+  }
   const u = id.includes("@")
     ? await db.usuario.findFirst({ where: { email: { equals: id, mode: "insensitive" } }, include: { empresa: true } })
     : await db.usuario.findUnique({ where: { usuario: id }, include: { empresa: true } });
   if (!u) {
     await hashPassword(password); // igualar tiempos para no revelar si el usuario existe
+    if (ip) anotarFallo(`ip:${ip}`);
+    registrarEvento({ nivel: "aviso", tipo: "Usuario inexistente", estado: 401, detalle: `Intentó entrar con "${enmascarar(id)}"` });
     throw generico;
   }
   if (u.bloqueadoHasta && u.bloqueadoHasta > new Date()) {
     const min = Math.ceil((u.bloqueadoHasta.getTime() - Date.now()) / 60_000);
-    throw new ErrorNegocio(`Cuenta bloqueada por intentos fallidos. Inténtalo en ${min} min.`, 429);
+    registrarEvento({ nivel: "alerta", tipo: "Intento con cuenta bloqueada", estado: 429, detalle: `Falta ${min} min de bloqueo` }, u, 60_000);
+    throw new ErrorNegocio(`Cuenta bloqueada por intentos fallidos. Inténtalo en ${min} min.`, 429, true);
   }
   const ok = await verificarPassword(password, u.passwordHash);
-  // Para el panel de Seguridad: desde dónde se intentó entrar
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
   if (!ok) {
+    if (ip) anotarFallo(`ip:${ip}`);
     const intentos = u.intentosFallidos + 1;
     await db.usuario.update({
       where: { id: u.id },
@@ -210,17 +227,34 @@ export async function login(usuario: string, password: string, req: Request) {
         ? { intentosFallidos: 0, bloqueadoHasta: new Date(Date.now() + MINUTOS_BLOQUEO * 60_000) }
         : { intentosFallidos: intentos },
     });
+    registrarEvento({ nivel: intentos >= MAX_INTENTOS ? "alerta" : "aviso", tipo: intentos >= MAX_INTENTOS ? "Cuenta bloqueada" : "Contraseña incorrecta", estado: 401, detalle: `Intento ${intentos} de ${MAX_INTENTOS}` }, u);
     await registrar(u, intentos >= MAX_INTENTOS ? "Cuenta bloqueada por intentos fallidos" : "Intento fallido de entrada", "Sesión", { id: u.id, ref: u.nombre, detalle: [ip, `intento ${intentos} de ${MAX_INTENTOS}`].filter(Boolean).join(" · ") });
     throw generico;
   }
-  if (!u.empresa.activo) throw new ErrorNegocio("El acceso de tu empresa a Pirwa está suspendido. Comunícate con Pirwa para reactivarlo.", 403);
-  if (!u.activo) throw new ErrorNegocio("Tu usuario está desactivado. Contacta con el administrador.", 403);
+  if (!u.empresa.activo) {
+    registrarEvento({ nivel: "aviso", tipo: "Entrada de empresa suspendida", estado: 403 }, u);
+    throw new ErrorNegocio("El acceso de tu empresa a Pirwa está suspendido. Comunícate con Pirwa para reactivarlo.", 403, true);
+  }
+  if (!u.activo) {
+    registrarEvento({ nivel: "aviso", tipo: "Entrada de usuario desactivado", estado: 403 }, u);
+    throw new ErrorNegocio("Tu usuario está desactivado. Contacta con el administrador.", 403, true);
+  }
   await db.usuario.update({
     where: { id: u.id },
     data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: new Date() },
   });
+  // ¿Equipo nuevo? Se compara con los equipos de sus entradas de los últimos 90 días (si ya tiene historial)
+  const ua = req.headers.get("user-agent");
+  const previas = await db.eventoSistema.findMany({
+    where: { usuarioId: u.id, tipo: "Inicio de sesión", createdAt: { gte: new Date(Date.now() - 90 * 86_400_000) } },
+    select: { userAgent: true }, orderBy: { createdAt: "desc" }, take: 100,
+  }).catch(() => []);
+  if (previas.length && !previas.some((p) => dispositivo(p.userAgent) === dispositivo(ua))) {
+    registrarEvento({ nivel: "aviso", tipo: "Entrada desde un equipo nuevo", estado: 200, detalle: `${dispositivo(ua)}${ip ? ` · IP ${ip}` : ""}` }, u);
+  }
   await crearSesion(u.id, req);
   await registrar(u, "Inició sesión", "Sesión", { id: u.id, ref: u.nombre, detalle: ip });
+  registrarEvento({ nivel: "info", tipo: "Inicio de sesión", estado: 200 }, u);
   return { debeCambiarPassword: u.debeCambiarPassword };
 }
 

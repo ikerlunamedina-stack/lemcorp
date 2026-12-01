@@ -191,6 +191,26 @@ for (const [nombre, c] of [["logística", logistica], ["almacenero", almacen], [
   ok(r.status === 403, `${nombre}: no puede cerrar sesiones ni desbloquear`);
 }
 const cab = await fetch(`${BASE}/login`, { redirect: "manual" });
+// Peticiones desde otro sitio (CSRF): se rechazan aunque haya sesión
+const csrf = await fetch(`${BASE}/api/v1/seguridad`, { method: "POST", headers: { "Content-Type": "application/json", cookie: admin, Origin: "https://sitio-malo.example" }, body: JSON.stringify({ accion: "desbloquear", usuarioId: "x" }) });
+ok(csrf.status === 403 && String((await csrf.json()).error).includes("no viene de Pirwa"), "petición desde otro sitio: bloqueada aunque haya sesión abierta");
+const mismo = await fetch(`${BASE}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json", Origin: BASE }, body: JSON.stringify({ usuario: "usuario.inexistente", password: "x" }) });
+ok(mismo.status === 401, "petición desde Pirwa mismo: pasa (y responde lo normal)");
+// Lectores de archivos del sistema anterior: solo admin, logística y almacenero
+for (const ruta of ["/api/import-excel", "/api/import-stock-excel", "/api/import-operaciones", "/api/import-pedido", "/api/import-inventario", "/api/import-recepcion-pdf"]) {
+  r = await pedir(yola, ruta, { method: "POST", body: "{}" });
+  ok(r.status === 403, `técnico: no puede subir archivos a ${ruta}`);
+}
+// Límite por conexión: 20 intentos fallidos desde una misma IP bloquean esa IP 15 minutos
+const ipFalsa = `198.51.100.${Math.floor(Math.random() * 250) + 1}`;
+let ultimo = 0;
+for (let i = 0; i < 21; i++) {
+  const x = await fetch(`${BASE}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": ipFalsa }, body: JSON.stringify({ usuario: `no.existe.${i}`, password: "Incorrecta123" }) });
+  ultimo = x.status;
+}
+ok(ultimo === 429, `21.º intento fallido desde la misma IP: bloqueado (${ultimo})`);
+const otraIp = await fetch(`${BASE}/api/auth/login`, { method: "POST", headers: { "Content-Type": "application/json", "x-forwarded-for": "203.0.113.250" }, body: JSON.stringify({ usuario: "no.existe", password: "Incorrecta123" }) });
+ok(otraIp.status === 401, "desde otra IP se sigue pudiendo intentar");
 ok(cab.headers.get("x-frame-options") === "DENY" && !!cab.headers.get("strict-transport-security") && cab.headers.get("x-content-type-options") === "nosniff" && !cab.headers.get("x-powered-by"), "cabeceras de seguridad presentes (sin X-Powered-By)");
 
 // ── Separación entre empresas: datos del sistema anterior y buzón (30/11) ──
@@ -202,6 +222,62 @@ r = await pedir(admin, "/api/correo");
 ok(r.status === 403, "otra empresa (DEMO): no lee el buzón del dueño");
 r = await pedir(admin, "/api/auth/me");
 ok(r.json?.usuario?.empresaDuena === false, "la sesión de DEMO dice que no es la empresa del dueño");
+
+// ── Estado del sistema (para monitores) y cabeceras de aislamiento ──
+const salud = await fetch(`${BASE}/api/salud`);
+const sj = await salud.json();
+ok(salud.status === 200 && sj.ok === true && sj.base === "ok" && Object.keys(sj).length <= 6, `estado del sistema público y sin datos (${sj.ms} ms)`);
+ok(cab.headers.get("cross-origin-opener-policy") === "same-origin" && cab.headers.get("x-permitted-cross-domain-policies") === "none", "cabeceras de aislamiento presentes");
+r = await pedir(admin, "/api/v1/seguridad?vista=integridad");
+ok(r.status === 200 && Array.isArray(r.json.chequeos), `admin: verificación de integridad (${(r.json?.chequeos ?? []).filter((c: { n: number }) => c.n > 0).length} con observaciones)`);
+for (const [nombre, c] of [["logística", logistica], ["almacenero", almacen], ["técnico", yola]] as const) {
+  r = await pedir(c, "/api/v1/seguridad?vista=respaldo");
+  ok(r.status === 403, `${nombre}: no puede descargar la copia de seguridad`);
+}
+const copiaHttp = await fetch(`${BASE}/api/v1/seguridad?vista=respaldo`, { headers: { cookie: admin } });
+const copiaTexto = await copiaHttp.text();
+ok(copiaHttp.status === 200 && (copiaHttp.headers.get("content-disposition") ?? "").includes("attachment") && !copiaTexto.includes("passwordHash"), "admin: descarga la copia de seguridad (archivo, sin contraseñas)");
+
+// ── Política de contenido (CSP en modo reporte): los avisos del navegador quedan en el registro ──
+ok(!!cab.headers.get("content-security-policy-report-only")?.includes("report-uri /api/csp-report"), "política de contenido en modo reporte presente");
+const csp = await fetch(`${BASE}/api/csp-report`, { method: "POST", headers: { "Content-Type": "application/csp-report" }, body: JSON.stringify({ "csp-report": { "document-uri": `${BASE}/stock`, "violated-directive": "script-src", "blocked-uri": `https://qa-script-malo.example/${Date.now()}.js` } }) });
+ok(csp.status === 204, "el aviso del navegador se recibe sin pedir sesión");
+// ── Tamaño máximo de los datos ──
+const gigante = await fetch(`${BASE}/api/v1/socios`, { method: "POST", headers: { "Content-Type": "application/json", cookie: admin }, body: JSON.stringify({ nombre: "x".repeat(6 * 1024 * 1024) }) });
+ok(gigante.status === 413, `datos de más de 5 MB: rechazados (${gigante.status})`);
+
+// ── Registro del sistema: lo de arriba quedó anotado (y no se puede falsear el usuario con cabeceras) ──
+const { db } = await import(import.meta.dir + "/../src/lib/db.ts");
+const desde = new Date(Date.now() - 10 * 60_000);
+const demoId = (await pedir(admin, "/api/auth/me")).json?.usuario?.empresaId as string;
+await fetch(`${BASE}/api/v1/usuarios`, { headers: { cookie: yola, "x-pirwa-usuario": "Usuario%20Falso", "x-pirwa-uid": "falso" } });
+await Bun.sleep(1500);
+const evs = await db.eventoSistema.findMany({ where: { createdAt: { gte: desde } } });
+ok(evs.some((e) => e.tipo === "Petición desde otro sitio" && e.detalle?.includes("sitio-malo.example")), "registro: la petición desde otro sitio quedó anotada");
+ok(evs.some((e) => e.tipo === "IP bloqueada por intentos" && e.ip === ipFalsa), "registro: la IP bloqueada quedó anotada");
+ok(evs.some((e) => e.tipo === "Usuario inexistente" && e.detalle?.includes("no.…(")) && !evs.some((e) => e.detalle?.includes("no.existe")), "registro: los intentos con usuarios que no existen quedaron anotados, sin guardar lo tecleado completo");
+ok(evs.some((e) => e.tipo === "Descarga de copia de seguridad"), "registro: la descarga de la copia de seguridad quedó anotada");
+ok(evs.some((e) => e.tipo === "Contenido fuera de la política (CSP)" && e.detalle?.includes("qa-script-malo.example")), "registro: el aviso de la política de contenido quedó anotado");
+const negado = evs.find((e) => e.tipo === "Acceso negado" && e.ruta === "/api/v1/usuarios");
+ok(!!negado && negado.usuario !== "Usuario Falso" && negado.usuarioId !== "falso", `registro: acceso negado con el usuario real, no el de cabeceras falsas (${negado?.usuario})`);
+r = await pedir(admin, "/api/v1/seguridad?vista=registro&dias=1");
+ok(r.status === 200 && Array.isArray(r.json.eventos), "admin: ve el registro del sistema");
+r = await pedir(logistica, "/api/v1/seguridad?vista=registro");
+ok(r.status === 403, "logística: no ve el registro del sistema");
+// Limpieza de lo que generó esta prueba
+await db.eventoSistema.deleteMany({ where: { createdAt: { gte: desde }, OR: [
+  { ip: { in: [ipFalsa, "203.0.113.250"] } }, { detalle: { contains: "sitio-malo.example" } }, { detalle: { contains: "no.…(" } },
+  { detalle: { contains: "usuario.inexistente" } }, { detalle: { contains: "qa-script-malo.example" } }, { empresaId: demoId }, { empresaId: null, ip: null },
+] } });
+// ── Tope de peticiones por usuario (al final: deja a ese usuario esperando un minuto) ──
+const rafaga = await sesion("demo.almacen");
+const respuestas: number[] = [];
+for (let i = 0; i < 8; i++) respuestas.push(...await Promise.all(Array.from({ length: 40 }, () => fetch(`${BASE}/api/auth/me`, { headers: { cookie: rafaga } }).then((x) => x.status))));
+ok(respuestas.includes(429) && respuestas.filter((x) => x === 200).length <= 300, `más de 300 peticiones por minuto: se frenan (${respuestas.filter((x) => x === 429).length} rechazadas)`);
+await Bun.sleep(1500);
+ok(!!(await db.eventoSistema.findFirst({ where: { tipo: "Demasiadas peticiones", createdAt: { gte: desde } } })), "registro: la ráfaga de peticiones quedó anotada");
+await db.eventoSistema.deleteMany({ where: { createdAt: { gte: desde }, empresaId: demoId } });
+await db.$disconnect();
 
 console.log(fallos ? `\n${fallos} FALLO(S)` : "\nTodo correcto");
 process.exit(fallos ? 1 : 0);

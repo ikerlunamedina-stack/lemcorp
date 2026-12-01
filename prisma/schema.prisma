@@ -806,3 +806,26 @@ model Workspace {
   updatedAt DateTime
   Company   Company  @relation(fields: [companyId], references: [id])
 }
+
+/// Registro técnico y de seguridad del sistema (30/11, aprobado por el dueño): errores del servidor, accesos negados,
+/// peticiones desde otros sitios, IP o cuentas bloqueadas, intentos con usuarios inexistentes… también de gente sin
+/// cuenta (empresaId vacío). Sin claves foráneas, como Auditoria. Se limpia solo a los 180 días.
+model EventoSistema {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  /// info · aviso · alerta · error
+  nivel     String
+  tipo      String
+  empresaId String?
+  usuarioId String?
+  usuario   String?
+  ip        String?
+  metodo    String?
+  ruta      String?
+  estado    Int?
+  detalle   String?
+  userAgent String?
+
+  @@index([createdAt])
+  @@index([empresaId, createdAt])
+}

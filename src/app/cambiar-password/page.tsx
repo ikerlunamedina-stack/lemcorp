@@ -13,7 +13,7 @@ export default function CambiarPasswordPage() {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
 
-  const problema = nueva ? problemaPassword(nueva) : null;
+  const problema = nueva ? problemaPassword(nueva, usuario?.usuario) : null;
   const noCoincide = confirmar.length > 0 && confirmar !== nueva;
   const obligatorio = usuario?.debeCambiarPassword;
 
@@ -59,7 +59,7 @@ export default function CambiarPasswordPage() {
             onChange={(e) => setNueva(e.target.value)}
             autoComplete="new-password"
             error={problema}
-            ayuda="Mínimo 8 caracteres, con letras y números"
+            ayuda="Mínimo 10 caracteres, con letras y números; nada fácil de adivinar"
             required
           />
           <CampoPasswordAuth

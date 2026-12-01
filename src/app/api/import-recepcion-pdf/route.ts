@@ -7,6 +7,7 @@
 // Usa unpdf (serverless-friendly, sin dependencia de 'canvas') para extraer texto.
 
 import { NextRequest, NextResponse } from "next/server";
+import { bloqueoImportacion } from "@/lib/server/guardia-importacion";
 import { extractTextItems, getDocumentProxy } from "unpdf";
 import { requiereSeriePorNombre } from "@/lib/types";
 
@@ -266,6 +267,8 @@ function parsearMateriales(lines: string[]): MaterialRecepcion[] {
 }
 
 export async function POST(req: NextRequest) {
+  const bloqueo = await bloqueoImportacion(req);
+  if (bloqueo) return bloqueo;
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;

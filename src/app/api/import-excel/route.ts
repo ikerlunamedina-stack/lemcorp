@@ -1,10 +1,13 @@
 // API route para importar Excel de despachos (formato SpaceCom/operaciones)
 // Recibe un archivo .xlsx, lo parsea y devuelve los despachos en JSON
 import { NextRequest, NextResponse } from "next/server";
+import { bloqueoImportacion } from "@/lib/server/guardia-importacion";
 
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const bloqueo = await bloqueoImportacion(req);
+  if (bloqueo) return bloqueo;
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File;
