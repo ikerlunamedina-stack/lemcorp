@@ -3,6 +3,7 @@
 //  POST  { nombre, usuario, rol, almacenId?, email?, rolEmpresaId?, enviarCorreo? }
 //        → crea, devuelve la contraseña temporal (una sola vez) y, si hay correo y está configurado, envía la invitación
 //  PATCH { id, nombre?, rol?, almacenId?, activo?, email?, rolEmpresaId? }
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { ROL_USUARIO_META } from "@/lib/auth-shared";
 import { ASUNTO_INVITACION, mensajeInvitacion } from "@/lib/invitacion";
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
       });
       correoEnviado = await enviarCorreo(r.usuario.email, ASUNTO_INVITACION, texto);
     }
+    await registrar(admin, "Invitó", "Usuario", { id: r.usuario.id, ref: r.usuario.nombre, detalle: `${r.usuario.rolEmpresa?.nombre ?? r.usuario.rol}${r.usuario.email ? ` · ${r.usuario.email}` : ""}` });
     return Response.json({ ok: true, ...r, correoEnviado, correoConfigurado: correoConfigurado() }, { status: 201 });
   } catch (e) {
     return respuestaError(e);
@@ -67,7 +69,10 @@ export async function PATCH(req: Request) {
       email: z.string().max(160).nullable().optional(),
       rolEmpresaId: z.string().max(80).nullable().optional(),
     }));
-    return Response.json({ ok: true, usuario: await actualizarUsuario(admin, d) });
+    const usuario = await actualizarUsuario(admin, d);
+    const que = [d.rol || d.rolEmpresaId !== undefined ? `rol: ${usuario.rolEmpresa?.nombre ?? usuario.rol}` : "", d.almacenId !== undefined ? `almacén: ${usuario.almacen?.nombre ?? "ninguno"}` : "", d.activo !== undefined ? (d.activo ? "activado" : "desactivado") : "", d.email !== undefined ? "correo" : "", d.nombre !== undefined ? "nombre" : ""].filter(Boolean).join(" · ");
+    await registrar(admin, "Cambió", "Usuario", { id: usuario.id, ref: usuario.nombre, detalle: que });
+    return Response.json({ ok: true, usuario });
   } catch (e) {
     return respuestaError(e);
   }

@@ -1,6 +1,7 @@
 // /api/v1/ordenes — órdenes de trabajo (liquidaciones)
 //  GET  ?estado=&almacenId=&obraId=   → { ordenes, contadores }   (cualquier rol)
 //  POST { ...ot }                     → crea una SOT en PENDIENTE (para que el técnico la rellene)
+import { registrar } from "@/lib/server/auditoria";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { ErrorNegocio, respuestaError } from "@/lib/server/inventario";
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
     const d = await leerCuerpo(req, otSchema);
     exigirPermisoOT(u, d.almacenId);
     const orden = await crearOT({ ...d, fechaAtencion: fechaAtencion(d.fechaAtencion), empresaId: u.empresaId, usuario: u.nombre });
+    await registrar(u, "Creó", "SOT", { id: orden.id, ref: orden.numero });
     return Response.json({ ok: true, orden }, { status: 201 });
   } catch (e) {
     return respuestaError(e);

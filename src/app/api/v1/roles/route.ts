@@ -3,6 +3,7 @@
 //  POST   { nombre, descripcion?, base, modulos[] } → { rol }
 //  PATCH  { id, ...campos }                    → { rol }   (si cambia el rol base, cambian sus usuarios)
 //  DELETE ?id=…                                → solo si nadie activo lo tiene
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo, paramObligatorio } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -31,7 +32,9 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN");
-    return Response.json({ ok: true, rol: await crearRol(u, await leerCuerpo(req, z.object(campos))) }, { status: 201 });
+    const rol = await crearRol(u, await leerCuerpo(req, z.object(campos)));
+    await registrar(u, "Creó", "Rol", { id: rol.id, ref: rol.nombre, detalle: `${rol.base} · ${rol.modulos.length} pantalla(s)` });
+    return Response.json({ ok: true, rol }, { status: 201 });
   } catch (e) {
     return respuestaError(e);
   }
@@ -41,7 +44,9 @@ export async function PATCH(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN");
     const { id, ...d } = await leerCuerpo(req, z.object({ id: z.string().min(1).max(80) }).extend(z.object(campos).partial().shape));
-    return Response.json({ ok: true, rol: await actualizarRol(u, id, d) });
+    const rol = await actualizarRol(u, id, d);
+    await registrar(u, "Cambió", "Rol", { id, ref: rol.nombre, detalle: `${rol.base} · ${rol.modulos.length} pantalla(s)` });
+    return Response.json({ ok: true, rol });
   } catch (e) {
     return respuestaError(e);
   }
@@ -50,7 +55,9 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN");
-    await eliminarRol(u, paramObligatorio(req, "id"));
+    const id = paramObligatorio(req, "id");
+    await eliminarRol(u, id);
+    await registrar(u, "Borró", "Rol", { id });
     return Response.json({ ok: true });
   } catch (e) {
     return respuestaError(e);

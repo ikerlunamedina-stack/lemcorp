@@ -4,8 +4,9 @@
 import { EsqueletoFilas } from "@/components/lem/esqueleto";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Columns3, Info, Search,
+  ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Columns3, Download, Info, Search,
 } from "lucide-react";
+import { descargarCsv } from "@/lib/documentos-meta";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -156,11 +157,15 @@ export interface Columna<T> {
   hideable?: boolean;
   /** Oculta por defecto */
   hidden?: boolean;
+  /** Valor al exportar a Excel (si falta se usa sortValue; sin ninguno, la columna no se exporta) */
+  exportValue?: (row: T) => string | number | null | undefined;
+  /** Título de la columna al exportar (si `header` no es texto) */
+  exportHeader?: string;
 }
 
 export function DataTable<T>({
   columns, rows, getRowId, onRowClick, search, toolbar, emptyMessage = "Sin registros", pageSizes = [25, 50, 100],
-  defaultSort, dense, className, loading, seleccion,
+  defaultSort, dense, className, loading, seleccion, exportar,
 }: {
   columns: Columna<T>[];
   rows: T[];
@@ -176,6 +181,8 @@ export function DataTable<T>({
   loading?: boolean;
   /** Selección múltiple de filas (casillas a la izquierda) */
   seleccion?: { ids: Set<string>; onChange: (ids: Set<string>) => void };
+  /** Nombre del archivo: muestra "Exportar" y baja a Excel (CSV) lo que se ve (búsqueda, orden y columnas visibles) */
+  exportar?: string;
 }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState(defaultSort ?? null);
@@ -216,12 +223,20 @@ export function DataTable<T>({
     setPage(0);
   };
 
+  const descargar = () => {
+    const cols = visibles
+      .map((c) => ({ c, titulo: c.exportHeader ?? (typeof c.header === "string" ? c.header : ""), valor: c.exportValue ?? c.sortValue }))
+      .filter((x): x is { c: Columna<T>; titulo: string; valor: NonNullable<Columna<T>["sortValue"]> } => !!x.valor && !!x.titulo);
+    const fecha = new Date().toISOString().slice(0, 10);
+    descargarCsv(`${exportar}-${fecha}.csv`, cols.map((x) => x.titulo), ordenadas.map((r) => cols.map((x) => x.valor(r))));
+  };
+
   const alinear = (a?: string) => (a === "right" ? "text-right" : a === "center" ? "text-center" : "text-left");
   const btnPag = "flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40";
 
   return (
     <div className={cn("flex min-w-0 flex-col rounded-lg border border-border bg-card", className)}>
-      {(search || toolbar || columns.some((c) => c.hideable !== false)) && (
+      {(search || toolbar || exportar || columns.some((c) => c.hideable !== false)) && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
           {search && (
             <div className="relative w-full sm:w-72">
@@ -236,9 +251,18 @@ export function DataTable<T>({
             </div>
           )}
           {toolbar}
+          {exportar && (
+            <button
+              type="button" onClick={descargar} disabled={!ordenadas.length}
+              className="ml-auto flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-[12.5px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+              title="Bajar a Excel lo que se ve (búsqueda y orden incluidos)"
+            >
+              <Download className="h-4 w-4" /><span className="hidden sm:inline">Exportar</span>
+            </button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" className="ml-auto flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Columnas visibles">
+              <button type="button" className={cn(exportar ? "" : "ml-auto", "flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground")} aria-label="Columnas visibles">
                 <Columns3 className="h-4 w-4" />
               </button>
             </DropdownMenuTrigger>

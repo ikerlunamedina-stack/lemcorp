@@ -2,6 +2,7 @@
 //  GET                → detalle (cualquier rol)
 //  PUT  { ...ot }     → edita (PENDIENTE: el técnico · LISTA/en aprobación: logística corrige). La SOT no cambia.
 //  POST { accion }    → enviar | devolver | liquidar | cancelar | reabrir (reabrir: ADMIN o SUPERVISOR)
+import { ACCION_OT, registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -42,6 +43,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     }
     exigirPermisoOT(u, d.almacenId);
     const orden = await actualizarOT(id, { ...d, fechaAtencion: fechaAtencion(d.fechaAtencion), empresaId: u.empresaId });
+    await registrar(u, u.rol === "TECNICO" ? "Llenó" : "Editó", "SOT", { id, ref: actual.numero });
     return Response.json({ ok: true, orden });
   } catch (e) {
     return respuestaError(e);
@@ -59,7 +61,9 @@ export async function POST(req: Request, { params }: Ctx) {
     if (accion !== "enviar" && !esLogistica(u.rol)) {
       throw new ErrorNegocio("Solo logística (supervisor o administrador) puede hacer esto", 403);
     }
-    return Response.json({ ok: true, orden: await accionOT(id, u.empresaId, accion, u.nombre) });
+    const orden = await accionOT(id, u.empresaId, accion, u.nombre);
+    await registrar(u, ACCION_OT[accion] ?? accion, "SOT", { id, ref: orden.numero });
+    return Response.json({ ok: true, orden });
   } catch (e) {
     return respuestaError(e);
   }

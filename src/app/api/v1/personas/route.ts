@@ -1,6 +1,7 @@
 // /api/v1/personas — técnicos / contratistas de la empresa del usuario
 //  GET                                   (cualquier rol)
 //  POST { nombre, documento?, tipo? }    (ADMIN o SUPERVISOR)
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { crearPersona, listarPersonas, respuestaError } from "@/lib/server/inventario";
 import { leerCuerpo } from "@/lib/server/api";
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
     const creado = await crearPersona({ ...(await leerCuerpo(req, schema)), empresaId: u.empresaId });
+    await registrar(u, "Creó", "Técnico", { id: creado.id, ref: creado.nombre });
     return Response.json({ ok: true, creado }, { status: 201 });
   } catch (e) {
     return respuestaError(e);

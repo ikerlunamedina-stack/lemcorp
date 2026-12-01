@@ -234,6 +234,7 @@ export default function UsuariosPage() {
                   {invitacion && <MensajeInvitacion inv={invitacion} empresa={yo?.empresaNombre ?? ""} onCerrar={() => setInvitacion(null)} />}
                 </div>
                 <DataTable
+                  exportar="usuarios"
                   columns={columnas}
                   rows={usuarios ?? []}
                   loading={usuarios === null}

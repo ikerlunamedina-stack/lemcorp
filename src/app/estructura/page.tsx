@@ -744,6 +744,7 @@ function PanelAlmacen({
       </div>
 
       <DataTable
+        exportar="stock-del-almacen"
         columns={columnasStock}
         rows={filasStock}
         loading={stock === null}
@@ -953,6 +954,7 @@ function PanelPersonas({
       </div>
       {perm.admin && <BotonesTecnicosLote onCambio={onCambio} />}
       <DataTable
+        exportar="tecnicos"
         columns={columnas}
         rows={visibles}
         getRowId={(p) => p.id}

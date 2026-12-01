@@ -111,6 +111,7 @@ export const MODULOS: ModuloPermiso[] = [
   { id: "consumo", label: "Consumo por SOT", grupo: "Reportes", paginas: ["/consumo"], apis: ["/api/v1/consumo"] },
   { id: "herramientas", label: "Herramientas y EPP", grupo: "Reportes", paginas: ["/herramientas"], apis: ["/api/v1/herramientas"] },
   { id: "horario", label: "Horario", grupo: "Herramientas", paginas: ["/horario"] },
+  { id: "historial", label: "Historial de cambios", grupo: "Herramientas", paginas: ["/historial"], apis: ["/api/v1/historial"] },
   { id: "ia", label: "Alana (asistente IA)", grupo: "Herramientas", paginas: ["/ia"], apis: ["/api/ia"] },
 ];
 export const IDS_MODULOS = MODULOS.map((m) => m.id);

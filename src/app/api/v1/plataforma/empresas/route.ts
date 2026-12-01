@@ -3,6 +3,7 @@
 //  POST { empresa, proyecto, zonas[], admin }   → alta completa de una contrata (contraseña temporal del admin, UNA vez)
 //  PATCH { id, activo }                         → suspender / reactivar una empresa
 //  PATCH { id, accion: "nuevo_acceso" }          → otra contraseña temporal para su administrador (UNA vez)
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
     const u = await requerirUsuario();
     await exigirPlataforma(u);
     const r = await crearEmpresaCompleta(await leerCuerpo(req, alta));
+    await registrar(u, "Dio de alta", "Empresa cliente", { id: r.empresa.id, ref: r.empresa.nombre, detalle: `Administrador: ${r.admin.usuario}` });
     return Response.json({ ok: true, ...r }, { status: 201 });
   } catch (e) {
     return respuestaError(e);
@@ -48,8 +50,14 @@ export async function PATCH(req: Request) {
       z.object({ id: z.string().min(1).max(80), activo: z.boolean() }),
       z.object({ id: z.string().min(1).max(80), accion: z.literal("nuevo_acceso") }),
     ]));
-    if ("accion" in d) return Response.json({ ok: true, ...(await nuevoAccesoAdmin(d.id)) });
-    return Response.json({ ok: true, empresa: await cambiarEstadoEmpresa(d.id, d.activo) });
+    if ("accion" in d) {
+      const r = await nuevoAccesoAdmin(d.id);
+      await registrar(u, "Generó nuevo acceso del administrador", "Empresa cliente", { id: d.id, ref: r.empresa.nombre });
+      return Response.json({ ok: true, ...r });
+    }
+    const empresa = await cambiarEstadoEmpresa(d.id, d.activo);
+    await registrar(u, d.activo ? "Reactivó" : "Suspendió", "Empresa cliente", { id: d.id, ref: empresa.nombre });
+    return Response.json({ ok: true, empresa });
   } catch (e) {
     return respuestaError(e);
   }

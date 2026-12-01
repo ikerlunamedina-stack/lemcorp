@@ -2,6 +2,7 @@
 //  GET   [?conStock=1 → con stock total por producto]                        (cualquier rol)
 //  POST  { sku, nombre, udm?, categoria?, precio?, requiereSerie?, propiedad?, stockMin? } (ADMIN o SUPERVISOR)
 //  PATCH { id, nombre?, udm?, categoria?, precio?, requiereSerie?, propiedad?, stockMin?, activo? } (ADMIN o SUPERVISOR)
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { crearProducto, listarProductos, respuestaError } from "@/lib/server/inventario";
 import { leerCuerpo } from "@/lib/server/api";
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
     const creado = await crearProducto({ ...(await leerCuerpo(req, schema)), empresaId: u.empresaId });
+    await registrar(u, "Creó", "Producto", { id: creado.id, ref: `${creado.sku} · ${creado.nombre}` });
     return Response.json({ ok: true, creado }, { status: 201 });
   } catch (e) {
     return respuestaError(e);
@@ -58,7 +60,9 @@ export async function PATCH(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
     const { id, ...d } = await leerCuerpo(req, patchSchema);
-    return Response.json({ ok: true, producto: await actualizarProducto(u.empresaId, id, d) });
+    const producto = await actualizarProducto(u.empresaId, id, d);
+    await registrar(u, d.activo === false ? "Desactivó" : d.activo === true ? "Activó" : "Cambió", "Producto", { id, ref: `${producto.sku} · ${producto.nombre}`, detalle: Object.keys(d).join(", ") });
+    return Response.json({ ok: true, producto });
   } catch (e) {
     return respuestaError(e);
   }

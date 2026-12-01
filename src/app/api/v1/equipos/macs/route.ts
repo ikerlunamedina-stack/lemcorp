@@ -1,6 +1,7 @@
 // /api/v1/equipos/macs  POST { filas: [{ serie, mac?, cmMac?, mtaMac?, ua? }], guardar }
 //   Completa MAC / CM MAC / MTA MAC / UA de equipos que ya existen (desde el Excel del operador).
 //   guardar=false → solo revisa y devuelve qué pasaría con cada fila. ADMIN, SUPERVISOR o ALMACENERO.
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -19,7 +20,9 @@ export async function POST(req: Request) {
       filas: z.array(z.object({ serie: z.string().min(1).max(80), mac: txt, cmMac: txt, mtaMac: txt, ua: txt })).min(1).max(5000),
       guardar: z.boolean(),
     }));
-    return Response.json({ ok: true, ...(await completarMacs(u.empresaId, filas, guardar)) });
+    const r = await completarMacs(u.empresaId, filas, guardar);
+    if (guardar) await registrar(u, "Completó MAC desde Excel", "Equipo", { detalle: `${filas.length} fila(s)` });
+    return Response.json({ ok: true, ...r });
   } catch (e) {
     return respuestaError(e);
   }

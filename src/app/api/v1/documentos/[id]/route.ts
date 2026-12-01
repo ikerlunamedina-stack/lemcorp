@@ -5,6 +5,7 @@
 //  POST { accion }           → revision | aprobar | borrador | validar | cancelar
 //     aprobar: ADMIN o SUPERVISOR (o el almacenero de origen si es un pedido del técnico: "despachar")
 //     validar: si el destino es un técnico con usuario, solo él confirma desde su celular (/api/v1/reabastecimiento)
+import { ACCION_DOC, ENTIDAD_DOC, registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -39,6 +40,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     const d = await leerCuerpo(req, documentoSchema);
     exigirPermisoDocumento(u, actual.tipo, d);
     const documento = await actualizarDocumento(id, { ...d, tipo: actual.tipo, fechaTraslado: fechaONull(d.fechaTraslado), empresaId: u.empresaId });
+    await registrar(u, "Editó", ENTIDAD_DOC[actual.tipo], { id, ref: actual.referencia });
     return Response.json({ ok: true, documento });
   } catch (e) {
     return respuestaError(e);
@@ -58,7 +60,9 @@ export async function POST(req: Request, { params }: Ctx) {
     if (accion === "validar" && actual.confirmaTecnico) {
       throw new ErrorNegocio(`Este material lo confirma ${actual.confirmaTecnico} desde su celular cuando lo recibe. Así nadie le carga material sin su confirmación.`, 403);
     }
-    return Response.json({ ok: true, documento: await accionDocumento(id, u.empresaId, accion) });
+    const resultado = await accionDocumento(id, u.empresaId, accion);
+    await registrar(u, ACCION_DOC[accion] ?? accion, ENTIDAD_DOC[actual.tipo], { id, ref: actual.referencia });
+    return Response.json({ ok: true, documento: resultado });
   } catch (e) {
     return respuestaError(e);
   }
@@ -71,7 +75,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const { documento } = await leerCuerpo(req, z.object({ documento: z.string().max(60) }));
     const actual = await obtenerDocumento(id, u.empresaId);
     exigirPermisoDocumento(u, actual.tipo, actual);
-    return Response.json({ ok: true, documento: await actualizarGuia(id, u.empresaId, documento) });
+    const resultado = await actualizarGuia(id, u.empresaId, documento);
+    await registrar(u, "Completó la guía", ENTIDAD_DOC[actual.tipo], { id, ref: actual.referencia, detalle: `Guía ${documento}` });
+    return Response.json({ ok: true, documento: resultado });
   } catch (e) {
     return respuestaError(e);
   }

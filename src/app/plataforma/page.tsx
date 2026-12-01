@@ -119,6 +119,7 @@ export default function PlataformaPage() {
             </div>
             {error && <p className="mb-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12.5px]">No se pudo cargar: {error}</p>}
             <DataTable
+              exportar="empresas-clientes"
               columns={columnas} rows={datos?.empresas ?? []} getRowId={(e) => e.id} loading={cargando}
               defaultSort={{ id: "acc", dir: "desc" }} dense emptyMessage="Todavía no hay empresas."
               search={{ placeholder: "Buscar empresa o RUC…", match: (e, q) => `${e.nombre} ${e.ruc ?? ""}`.toLowerCase().includes(q) }}

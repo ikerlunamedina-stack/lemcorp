@@ -1,6 +1,7 @@
 // /api/v1/documentos?clase=recepciones|transferencias|salidas|ajustes
 //  GET  &estado=...        → documentos de esa clase (cualquier rol)
 //  POST { ...documento }   → crea en BORRADOR
+import { ENTIDAD_DOC, registrar } from "@/lib/server/auditoria";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { crearDocumento, listarDocumentos } from "@/lib/server/documentos";
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
     const d = await leerCuerpo(req, documentoSchema);
     exigirPermisoDocumento(u, tipo, d);
     const documento = await crearDocumento({ ...d, tipo, fechaTraslado: fechaONull(d.fechaTraslado), empresaId: u.empresaId, usuario: u.nombre });
+    await registrar(u, "Creó", ENTIDAD_DOC[tipo], { id: documento.id, ref: documento.referencia });
     return Response.json({ ok: true, documento }, { status: 201 });
   } catch (e) {
     return respuestaError(e);

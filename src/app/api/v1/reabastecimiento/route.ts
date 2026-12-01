@@ -1,6 +1,7 @@
 // /api/v1/reabastecimiento   (el TÉCNICO sobre SU almacén; logística o el almacenero de la zona indicando ?almacenId= del técnico)
 //  GET  [?almacenId=]                 → productos del técnico, lo disponible en su zona y sus solicitudes/entregas
 //  POST { items:[{productoId,cantidad}], nota?, almacenId? } → crea la solicitud (transferencia zona → técnico, en revisión)
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
       almacenId: z.string().max(80).optional(),
     }));
     const documento = await crearPedidoTecnico(u, items, nota, almacenId);
+    await registrar(u, "Pidió material", "Transferencia", { id: documento.id, ref: documento.referencia, detalle: `${items.length} producto(s)` });
     return Response.json({ ok: true, documento: { id: documento.id, referencia: documento.referencia } }, { status: 201 });
   } catch (e) {
     return respuestaError(e);

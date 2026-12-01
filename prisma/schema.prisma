@@ -490,6 +490,23 @@ model RolEmpresa {
   @@index([empresaId])
 }
 
+/// Historial de cambios (auditoría): quién hizo qué y cuándo, por empresa. Sin claves foráneas para que el
+/// registro se conserve aunque luego se borre el usuario o el documento.
+model Auditoria {
+  id         String   @id @default(cuid())
+  empresaId  String
+  usuarioId  String?
+  usuario    String
+  accion     String
+  entidad    String
+  entidadId  String?
+  referencia String?
+  detalle    String?
+  createdAt  DateTime @default(now())
+
+  @@index([empresaId, createdAt])
+}
+
 /// Bloc de notas personal: cada usuario ve y cambia solo las suyas (p. ej. el técnico en su celular).
 model NotaPersonal {
   id        String   @id @default(cuid())

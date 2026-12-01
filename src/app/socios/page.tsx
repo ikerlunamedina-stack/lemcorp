@@ -114,6 +114,7 @@ export default function SociosPage() {
           ))}
         </div>
         <DataTable
+          exportar="socios"
           columns={columnas}
           rows={filas}
           loading={socios === null}

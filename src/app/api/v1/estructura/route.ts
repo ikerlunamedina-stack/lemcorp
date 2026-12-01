@@ -6,6 +6,7 @@
 //  PATCH { tipo, id, nombre?, activo?, padreId?, documento? }   → renombrar / activar / desactivar / cambiar zona / DNI del técnico
 //        obra/almacén/empresa: ADMIN · persona (técnico): ADMIN o SUPERVISOR
 // La empresa SIEMPRE se toma de la sesión, nunca del cliente.
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { actualizarEntidad, asignarZona, crearAlmacen, crearObra, crearUbicacion, ErrorNegocio, obtenerEstructura, respuestaError } from "@/lib/server/inventario";
 import { leerCuerpo } from "@/lib/server/api";
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
               empresaId: u.empresaId, obraId: d.obraId, nombre: d.nombre, tipo: d.tipoAlmacen,
               codigo: d.codigo, ruc: d.ruc, razonSocial: d.razonSocial, padreId: d.padreId,
             });
+    await registrar(u, "Creó", d.tipo === "obra" ? "Proyecto" : d.tipo === "ubicacion" ? "Ubicación" : "Almacén", { id: creado.id, ref: "nombre" in creado ? creado.nombre : d.codigo });
     return Response.json({ ok: true, creado }, { status: 201 });
   } catch (e) {
     return respuestaError(e);
@@ -77,7 +79,9 @@ export async function PATCH(req: Request) {
       await asignarZona({ empresaId: u.empresaId, almacenId: d.id, padreId: d.padreId });
     }
     if (d.nombre === undefined && d.activo === undefined && d.documento === undefined) return Response.json({ ok: true });
-    return Response.json({ ok: true, actualizado: await actualizarEntidad({ ...d, empresaId: u.empresaId }) });
+    const actualizado = await actualizarEntidad({ ...d, empresaId: u.empresaId });
+    await registrar(u, d.activo === false ? "Desactivó" : d.activo === true ? "Activó" : "Cambió", d.tipo === "obra" ? "Proyecto" : d.tipo === "persona" ? "Técnico" : d.tipo === "ubicacion" ? "Ubicación" : d.tipo === "empresa" ? "Empresa" : "Almacén", { id: d.id, ref: d.nombre ?? null, detalle: [d.nombre !== undefined ? "nombre" : "", d.documento !== undefined ? "DNI" : ""].filter(Boolean).join(", ") || null });
+    return Response.json({ ok: true, actualizado });
   } catch (e) {
     return respuestaError(e);
   }

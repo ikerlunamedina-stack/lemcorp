@@ -2,6 +2,7 @@
 //  POST { accion: "completar", filas: [{ tecnico, dni?, zona? }], guardar, crearNuevos? } → DNI y zona (y alta de los que no existen)
 //  POST { accion: "usuarios", guardar }                                    → usuarios para técnicos sin usuario (usuario = DNI)
 //  guardar=false solo revisa. Las contraseñas temporales se devuelven UNA sola vez.
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     const u = await requerirUsuario("ADMIN");
     const d = await leerCuerpo(req, schema);
     const r = d.accion === "completar" ? await completarTecnicos(u, d.filas, d.guardar, d.crearNuevos) : await crearUsuariosTecnicos(u, d.guardar);
+    if (d.guardar) await registrar(u, d.accion === "completar" ? "Cargó desde Excel" : "Creó usuarios en lote", "Técnico", { detalle: d.accion === "completar" ? `${d.filas.length} fila(s)` : null });
     return Response.json({ ok: true, ...r });
   } catch (e) {
     return respuestaError(e);

@@ -2,6 +2,7 @@
 //  GET   ?categoria=CLIENTE|PROVEEDOR|TRANSPORTISTA       (cualquier rol)
 //  POST  { nombre, ruc?, razonSocial?, categoria, email?, telefono? }   (ADMIN o SUPERVISOR)
 //  PATCH { id, ...campos, activo? }                                    (ADMIN o SUPERVISOR)
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
@@ -35,7 +36,9 @@ export async function POST(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
     const d = await leerCuerpo(req, z.object({ nombre: z.string().min(1).max(160), categoria, ...campos }));
-    return Response.json({ ok: true, socio: await crearSocio(u.empresaId, d) }, { status: 201 });
+    const socio = await crearSocio(u.empresaId, d);
+    await registrar(u, "Creó", "Socio", { id: socio.id, ref: socio.nombre, detalle: d.categoria });
+    return Response.json({ ok: true, socio }, { status: 201 });
   } catch (e) {
     return respuestaError(e);
   }
@@ -45,7 +48,9 @@ export async function PATCH(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
     const { id, ...d } = await leerCuerpo(req, z.object({ id: z.string().min(1), nombre: z.string().max(160).optional(), categoria: categoria.optional(), activo: z.boolean().optional(), ...campos }));
-    return Response.json({ ok: true, socio: await actualizarSocio(u.empresaId, id, d) });
+    const socio = await actualizarSocio(u.empresaId, id, d);
+    await registrar(u, d.activo === false ? "Desactivó" : "Cambió", "Socio", { id, ref: socio.nombre });
+    return Response.json({ ok: true, socio });
   } catch (e) {
     return respuestaError(e);
   }

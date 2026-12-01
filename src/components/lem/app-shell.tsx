@@ -164,6 +164,7 @@ function Marco({ children, isChat = false }: AppShellProps) {
       "/puesta-a-punto": "Puesta a punto",
       "/plataforma": "Empresas clientes",
       "/primeros-pasos": "Primeros pasos",
+      "/historial": "Historial de cambios",
       "/equipos-anterior": "Equipos (sistema anterior)",
       "/series": "Series",
       "/despachos": "Despachos",

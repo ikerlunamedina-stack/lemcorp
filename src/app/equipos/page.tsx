@@ -131,6 +131,7 @@ export default function EquiposPage() {
         {error && <p className="mb-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12.5px]">No se pudo cargar: {error}</p>}
 
         <DataTable
+          exportar="equipos-y-series"
           columns={columnas}
           rows={datos?.equipos ?? []}
           getRowId={(e) => e.id}

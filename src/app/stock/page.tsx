@@ -167,7 +167,7 @@ export default function CentrosDistribucionPage() {
         ) : filtrados.length === 0 ? (
           <p className="py-12 text-center text-[13px] text-muted-foreground">{q ? "Ningún almacén coincide con la búsqueda." : "Aún no hay almacenes."}</p>
         ) : vista === "lista" ? (
-          <DataTable columns={columnas} rows={filtrados} getRowId={(a) => a.id} defaultSort={{ id: "nombre", dir: "asc" }} pageSizes={[50, 100, 200]} dense />
+          <DataTable exportar="stock-por-almacen" columns={columnas} rows={filtrados} getRowId={(a) => a.id} defaultSort={{ id: "nombre", dir: "asc" }} pageSizes={[50, 100, 200]} dense />
         ) : bloques()}
       </PageBody>
     </AppShell>

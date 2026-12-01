@@ -95,6 +95,11 @@ try {
   r = await pedir(admin, "/api/v1/primeros-pasos");
   ok(r.status === 200 && r.json.listos === r.json.total, `empresa lista: ${r.json?.listos} de ${r.json?.total}`);
 
+  // ── Historial de cambios: lo que se hizo quedó registrado ──
+  r = await pedir(admin, "/api/v1/historial?dias=1");
+  const acciones = (r.json?.registros ?? []).map((x: { accion: string; entidad: string }) => `${x.accion} ${x.entidad}`);
+  ok(r.status === 200 && ["Creó Recepción", "Envió a revisión Recepción", "Aprobó Recepción", "Validó Recepción", "Creó Socio", "Creó Producto", "Cargó desde Excel Técnico", "Creó usuarios en lote Técnico"].every((a) => acciones.includes(a)), `historial con lo que hizo el administrador (${acciones.length} registros)`);
+
   // ── Un técnico creado en lote entra ──
   const tecnico: Sesion = { cookie: "" };
   r = await pedir(tecnico, "/api/auth/login", { usuario: creados[0]?.usuario ?? "", password: creados[0]?.password ?? "" });
@@ -132,6 +137,7 @@ try {
     await db.stock.deleteMany({ where: { almacen: { empresaId: id } } });
     await db.producto.deleteMany({ where: { empresaId: id } });
     await db.usuario.deleteMany({ where: { empresaId: id } }); // sus sesiones se borran en cascada
+    await db.auditoria.deleteMany({ where: { empresaId: id } });
     await db.socio.deleteMany({ where: { empresaId: id } });
     await db.persona.updateMany({ where: { empresaId: id }, data: { almacenId: null } });
     await db.persona.deleteMany({ where: { empresaId: id } });

@@ -3,6 +3,7 @@
 //  POST { almacenId, equipoIds[], socioId? }   → crea en borrador la devolución de esos equipos:
 //       de un técnico → transferencia a su almacén de zona · de un almacén → salida al operador (socioId)
 //  Mismos permisos que los documentos (el almacenero solo desde su almacén; consulta y técnico, no).
+import { registrar } from "@/lib/server/auditoria";
 import { z } from "zod";
 import { exigirPermisoDocumento } from "@/app/api/v1/documentos/esquema";
 import { leerCuerpo } from "@/lib/server/api";
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
     const esTecnico = !!alm.padreId || !!alm.persona;
     exigirPermisoDocumento(u, esTecnico ? "TRANSFERENCIA" : "SALIDA", { almacenOrigenId: d.almacenId });
     const documento = await crearDevolucion(u, d);
+    await registrar(u, "Creó devolución de equipos", documento.clase === "salidas" ? "Salida" : "Transferencia", { id: documento.id, ref: documento.referencia, detalle: `${d.equipoIds.length} equipo(s)` });
     return Response.json({ ok: true, documento }, { status: 201 });
   } catch (e) {
     return respuestaError(e);
