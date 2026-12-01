@@ -34,7 +34,9 @@ try {
   const duena = (await db.empresa.findFirst({ orderBy: { createdAt: "asc" }, select: { id: true } }))!;
   const envAntes = process.env.PIRWA_PLATAFORMA;
   delete process.env.PIRWA_PLATAFORMA;
-  ok(await plataforma.esUsuarioPlataforma({ usuario: "cualquiera", rol: "ADMIN", empresaId: duena.id }), "sin PIRWA_PLATAFORMA: el administrador de la empresa más antigua es el dueño");
+  const primerAdmin = (await db.usuario.findFirst({ where: { empresaId: duena.id, rol: "ADMIN", activo: true }, orderBy: { createdAt: "asc" }, select: { usuario: true } }))!.usuario;
+  ok(await plataforma.esUsuarioPlataforma({ usuario: primerAdmin, rol: "ADMIN", empresaId: duena.id }), "sin PIRWA_PLATAFORMA: el primer administrador de la empresa más antigua es el dueño");
+  ok(!(await plataforma.esUsuarioPlataforma({ usuario: "otro.admin.cualquiera", rol: "ADMIN", empresaId: duena.id })), "… otro administrador de esa empresa no");
   ok(!(await plataforma.esUsuarioPlataforma({ usuario: "cualquiera", rol: "SUPERVISOR", empresaId: duena.id })), "… logística de esa empresa no");
 
   // ── Alta completa ──
@@ -63,7 +65,7 @@ try {
   await falla(() => plataforma.exigirPlataforma({ usuario: USUARIO, rol: "ADMIN", empresaId }), "gestionar empresas desde una empresa cliente", 403);
   process.env.PIRWA_PLATAFORMA = " Qa.Dueno , otro";
   ok(await plataforma.esUsuarioPlataforma({ usuario: "qa.dueno", rol: "CONSULTA", empresaId }), "con PIRWA_PLATAFORMA manda la lista (sin importar mayúsculas ni espacios)");
-  ok(!(await plataforma.esUsuarioPlataforma({ usuario: "cualquiera", rol: "ADMIN", empresaId: duena.id })), "con PIRWA_PLATAFORMA el administrador de la empresa más antigua ya no lo es");
+  ok(!(await plataforma.esUsuarioPlataforma({ usuario: primerAdmin, rol: "ADMIN", empresaId: duena.id })), "con PIRWA_PLATAFORMA el administrador de la empresa más antigua ya no lo es");
   if (envAntes === undefined) delete process.env.PIRWA_PLATAFORMA; else process.env.PIRWA_PLATAFORMA = envAntes;
 
   // ── Validaciones: nada a medias ──

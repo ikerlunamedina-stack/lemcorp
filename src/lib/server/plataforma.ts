@@ -1,6 +1,6 @@
 // Dueño de la plataforma Pirwa: quien da de alta y suspende empresas clientes (contratas).
 //   PIRWA_PLATAFORMA=usuario1,usuario2 (en .env / Vercel) → esos usuarios.
-//   Si no está configurado → los administradores de la empresa más antigua (la del dueño).
+//   Si no está configurado → el PRIMER administrador activo de la empresa más antigua (el dueño), no todos sus administradores.
 // Las empresas clientes nunca ven a las demás: todo lo demás sigue filtrado por empresaId.
 import type { RolUsuario } from "@/lib/auth-shared";
 import { db } from "@/lib/db";
@@ -17,6 +17,16 @@ async function empresaDuena() {
 }
 
 /** ¿Es la empresa del dueño (la más antigua, LEMCORP)? Solo ella usa los datos del sistema anterior (blob compartido). */
+let primerAdminCache: { usuario: string | null; hasta: number } | null = null;
+/** Usuario del primer administrador activo de la empresa del dueño (cache de 5 minutos). */
+async function primerAdminDuena() {
+  if (primerAdminCache && primerAdminCache.hasta > Date.now()) return primerAdminCache.usuario;
+  const e = await empresaDuena();
+  const a = e ? await db.usuario.findFirst({ where: { empresaId: e, rol: "ADMIN", activo: true }, orderBy: { createdAt: "asc" }, select: { usuario: true } }) : null;
+  primerAdminCache = { usuario: a?.usuario.toLowerCase() ?? null, hasta: Date.now() + 5 * 60_000 };
+  return primerAdminCache.usuario;
+}
+
 export async function esEmpresaDuena(empresaId: string) {
   return empresaId === (await empresaDuena());
 }
@@ -24,7 +34,8 @@ export async function esEmpresaDuena(empresaId: string) {
 export async function esUsuarioPlataforma(u: { usuario: string; rol: RolUsuario | string; empresaId: string }) {
   const lista = (process.env.PIRWA_PLATAFORMA ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (lista.length) return lista.includes(u.usuario.toLowerCase());
-  return u.rol === "ADMIN" && u.empresaId === (await empresaDuena());
+  if (u.rol !== "ADMIN" || u.empresaId !== (await empresaDuena())) return false;
+  return u.usuario.toLowerCase() === (await primerAdminDuena());
 }
 
 export async function exigirPlataforma(u: { usuario: string; rol: RolUsuario | string; empresaId: string }) {

@@ -3,7 +3,7 @@
 // empresa activa, avisos y menú de usuario. En el celular: barra inferior con lo más usado
 // (según el rol) y "Menú", que abre el menú lateral con todo lo demás.
 import { CampanaAvisos } from "@/components/lem/campana-avisos";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -21,6 +21,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
   DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
+
+const sinSuscripcion = () => () => {};
 
 function iniciales(nombre: string): string {
   const partes = (nombre || "").trim().split(/\s+/).filter(Boolean);
@@ -75,6 +77,7 @@ export function Navbar() {
   const enSuRol = (href: string) => rutaPermitidaModulos(href, auth.usuario?.modulos) && (href !== "/horario" || !!auth.usuario?.empresaDuena);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const montado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   // Deslizar el menú lateral hacia la izquierda con el dedo lo cierra (como en las apps)
   const toqueX = useRef<number | null>(null);
 
@@ -228,6 +231,17 @@ export function Navbar() {
               </Link>
             )}
 
+            {/* El menú desplegable se arma recién en el navegador (antes, el mismo botón): así el servidor y el navegador
+                dibujan lo mismo y no hay aviso de "hidratación" por el identificador interno del menú */}
+            {!montado ? (
+              <button
+                    type="button"
+                    className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-foreground ring-1 ring-border transition-colors hover:bg-accent/70"
+                    aria-label={`Menú de usuario${nombreUsuario ? `: ${nombreUsuario}` : ""}`}
+                  >
+                    {iniciales(nombreUsuario)}
+                  </button>
+            ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -286,6 +300,7 @@ export function Navbar() {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
 
           </div>
         </div>

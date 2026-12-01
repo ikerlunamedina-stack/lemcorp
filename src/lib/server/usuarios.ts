@@ -86,8 +86,10 @@ async function emailLibre(empresaId: string, email: string | null | undefined, m
   const e = email?.trim().toLowerCase() || null;
   if (!e) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new ErrorNegocio("Correo no válido");
-  const otro = await db.usuario.findFirst({ where: { email: { equals: e, mode: "insensitive" }, activo: true, ...(menosId ? { id: { not: menosId } } : {}) }, select: { empresaId: true } });
-  if (otro) throw new ErrorNegocio(otro.empresaId === empresaId ? "Ese correo ya lo usa otro usuario de tu empresa" : "Ese correo ya está registrado en Pirwa", 409);
+  // Mismo aviso sea de tu empresa o de otra: no se revela si un correo existe en otra empresa
+  const otro = await db.usuario.findFirst({ where: { email: { equals: e, mode: "insensitive" }, activo: true, ...(menosId ? { id: { not: menosId } } : {}) }, select: { id: true } });
+  if (otro) throw new ErrorNegocio("Ese correo ya está en uso: elige otro", 409);
+  void empresaId;
   return e;
 }
 

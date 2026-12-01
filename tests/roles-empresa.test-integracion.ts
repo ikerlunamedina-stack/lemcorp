@@ -35,7 +35,7 @@ try {
   const correo = `qa.analista.${sufijo}@ejemplo.com`;
   const r = await usuarios.crearUsuario(admin, { nombre: "Ana Analista", usuario: `qa.analista.${sufijo}`, rol: "CONSULTA", email: ` ${correo.toUpperCase()} `, rolEmpresaId: analista.id });
   ok(r.usuario.rol === "SUPERVISOR" && r.usuario.rolEmpresaId === analista.id && r.usuario.email === correo && r.passwordTemporal.length >= 8, "invitado con rol a medida: su rol base manda (Logística), correo en minúsculas, contraseña temporal");
-  await falla(() => usuarios.crearUsuario(admin, { nombre: "Otro", usuario: `qa.otro.${sufijo}`, rol: "CONSULTA", email: correo }), "correo repetido", 409);
+  await falla(() => usuarios.crearUsuario(admin, { nombre: "Otro", usuario: `qa.otro.${sufijo}`, rol: "CONSULTA", email: correo }), "correo repetido (mismo aviso sea de tu empresa o de otra)", 409);
   await falla(() => usuarios.crearUsuario(admin, { nombre: "Otro", usuario: `qa.otro.${sufijo}`, rol: "CONSULTA", email: "no-es-correo" }), "correo no válido");
   await falla(() => usuarios.crearUsuario(admin2, { nombre: "Intruso", usuario: `qa.intruso.${sufijo}`, rol: "CONSULTA", rolEmpresaId: analista.id }), "otra empresa no usa un rol ajeno", 404);
   const texto = mensajeInvitacion({ nombre: "Ana Analista", empresa: "QA", usuario: r.usuario.usuario, email: correo, password: r.passwordTemporal, url: "https://pirwa.test", rol: analista.nombre });
