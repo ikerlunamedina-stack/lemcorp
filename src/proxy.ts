@@ -60,5 +60,6 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   // Todo excepto archivos estáticos de Next y archivos con extensión (imágenes, manifest, sw.js…)
-  matcher: ["/((?!_next/static|_next/image|.*\\.[a-zA-Z0-9]+$).*)"],
+  // (y lo de Vercel: /_vercel/insights y /_vercel/speed-insights reciben las analíticas)
+  matcher: ["/((?!_next/static|_next/image|_vercel|.*\\.[a-zA-Z0-9]+$).*)"],
 };

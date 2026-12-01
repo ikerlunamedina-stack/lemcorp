@@ -1,6 +1,7 @@
 // Autenticación del lado del servidor: contraseñas (scrypt), sesiones con cookie
 // httpOnly (solo se guarda el sha256 del token) y comprobación de roles.
 import { esEmpresaDuena, esUsuarioPlataforma } from "@/lib/server/plataforma";
+import { registrar } from "@/lib/server/auditoria";
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
@@ -199,6 +200,8 @@ export async function login(usuario: string, password: string, req: Request) {
     throw new ErrorNegocio(`Cuenta bloqueada por intentos fallidos. Inténtalo en ${min} min.`, 429);
   }
   const ok = await verificarPassword(password, u.passwordHash);
+  // Para el panel de Seguridad: desde dónde se intentó entrar
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
   if (!ok) {
     const intentos = u.intentosFallidos + 1;
     await db.usuario.update({
@@ -207,6 +210,7 @@ export async function login(usuario: string, password: string, req: Request) {
         ? { intentosFallidos: 0, bloqueadoHasta: new Date(Date.now() + MINUTOS_BLOQUEO * 60_000) }
         : { intentosFallidos: intentos },
     });
+    await registrar(u, intentos >= MAX_INTENTOS ? "Cuenta bloqueada por intentos fallidos" : "Intento fallido de entrada", "Sesión", { id: u.id, ref: u.nombre, detalle: [ip, `intento ${intentos} de ${MAX_INTENTOS}`].filter(Boolean).join(" · ") });
     throw generico;
   }
   if (!u.empresa.activo) throw new ErrorNegocio("El acceso de tu empresa a Pirwa está suspendido. Comunícate con Pirwa para reactivarlo.", 403);
@@ -216,6 +220,7 @@ export async function login(usuario: string, password: string, req: Request) {
     data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoAcceso: new Date() },
   });
   await crearSesion(u.id, req);
+  await registrar(u, "Inició sesión", "Sesión", { id: u.id, ref: u.nombre, detalle: ip });
   return { debeCambiarPassword: u.debeCambiarPassword };
 }
 

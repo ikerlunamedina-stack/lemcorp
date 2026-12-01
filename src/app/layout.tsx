@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "@/components/lem/theme-provider";
 import { MarcoApp } from "@/components/lem/app-shell";
@@ -72,6 +74,9 @@ export default function RootLayout({
           <AuthProvider><MarcoApp>{children}</MarcoApp></AuthProvider>
         </ThemeProvider>
         <Toaster />
+        {/* Visitas y velocidad reales (panel de Vercel → Analytics / Speed Insights); sin cookies ni datos personales */}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

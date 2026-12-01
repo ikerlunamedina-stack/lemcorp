@@ -134,6 +134,7 @@ export const SECCIONES: SeccionNav[] = [
           { href: "/puesta-a-punto", label: "Puesta a punto", icon: ListChecks, permiso: "gestionar_personal", desc: "Lo que falta configurar para usar Pirwa al 100 %" },
           { href: "/usuarios", label: "Usuarios y roles", icon: UserCog, permiso: "gestionar_permisos" },
           { href: "/historial", label: "Historial de cambios", icon: History, permiso: "gestionar_personal", desc: "Quién hizo qué y cuándo" },
+          { href: "/seguridad", label: "Seguridad", icon: ShieldCheck, permiso: "gestionar_permisos", desc: "Sesiones abiertas, intentos fallidos y cuentas a revisar" },
           { href: "/empresa", label: "Empresa", icon: Building2, permiso: "ver_empresa", heredado: true },
           { href: "/config", label: "Configuración", icon: Settings, permiso: "ver_config" },
         ],

@@ -100,6 +100,12 @@ try {
   const acciones = (r.json?.registros ?? []).map((x: { accion: string; entidad: string }) => `${x.accion} ${x.entidad}`);
   ok(r.status === 200 && ["Creó Recepción", "Envió a revisión Recepción", "Aprobó Recepción", "Validó Recepción", "Creó Socio", "Creó Producto", "Cargó desde Excel Técnico", "Creó usuarios en lote Técnico"].every((a) => acciones.includes(a)), `historial con lo que hizo el administrador (${acciones.length} registros)`);
 
+  // ── Seguridad: un intento fallido queda registrado y el administrador lo ve en su panel ──
+  r = await pedir({ cookie: "" }, "/api/auth/login", { usuario: alta.admin.usuario, password: "Incorrecta-QA-1" });
+  ok(r.status === 401, "contraseña equivocada: no entra");
+  r = await pedir(admin, "/api/v1/seguridad");
+  ok(r.status === 200 && r.json.resumen.fallidos30 >= 1 && r.json.resumen.entradas7 >= 1 && r.json.sesiones.some((x: { actual: boolean }) => x.actual), `panel de seguridad: ${r.json?.resumen?.fallidos30} intento(s) fallido(s), ${r.json?.resumen?.entradas7} entrada(s), su sesión abierta`);
+
   // ── Un técnico creado en lote entra ──
   const tecnico: Sesion = { cookie: "" };
   r = await pedir(tecnico, "/api/auth/login", { usuario: creados[0]?.usuario ?? "", password: creados[0]?.password ?? "" });
@@ -109,6 +115,8 @@ try {
   ok(r.location.endsWith("/tecnico"), "técnico: tras cambiar la contraseña va a su vista");
   r = await pedir(tecnico, "/api/v1/primeros-pasos");
   ok(r.status === 403, "técnico: no ve los primeros pasos");
+  r = await pedir(tecnico, "/api/v1/seguridad");
+  ok(r.status === 403, "técnico: no ve el panel de seguridad");
 
   // ── Suspender la empresa ──
   await plataforma.cambiarEstadoEmpresa(empresaId, false);

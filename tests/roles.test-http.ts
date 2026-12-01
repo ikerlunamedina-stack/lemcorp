@@ -182,6 +182,16 @@ r = await pedir(almacen, "/api/v1/historial");
 ok(r.status === 403, "almacenero: no ve el historial");
 r = await pedir(yola, "/api/v1/historial");
 ok(r.status === 403, "técnico: no ve el historial");
+r = await pedir(admin, "/api/v1/seguridad");
+ok(r.status === 200 && typeof r.json.resumen?.sesiones === "number", "admin: ve el panel de seguridad");
+for (const [nombre, c] of [["logística", logistica], ["almacenero", almacen], ["técnico", yola]] as const) {
+  r = await pedir(c, "/api/v1/seguridad");
+  ok(r.status === 403, `${nombre}: no ve el panel de seguridad`);
+  r = await pedir(c, "/api/v1/seguridad", { method: "POST", body: JSON.stringify({ accion: "desbloquear", usuarioId: "x" }), headers: { "Content-Type": "application/json" } });
+  ok(r.status === 403, `${nombre}: no puede cerrar sesiones ni desbloquear`);
+}
+const cab = await fetch(`${BASE}/login`, { redirect: "manual" });
+ok(cab.headers.get("x-frame-options") === "DENY" && !!cab.headers.get("strict-transport-security") && cab.headers.get("x-content-type-options") === "nosniff" && !cab.headers.get("x-powered-by"), "cabeceras de seguridad presentes (sin X-Powered-By)");
 
 // ── Separación entre empresas: datos del sistema anterior y buzón (30/11) ──
 r = await pedir(admin, "/api/sync?deviceId=lemcorp-shared");
