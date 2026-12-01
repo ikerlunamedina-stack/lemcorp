@@ -65,7 +65,7 @@ export const SECCIONES: SeccionNav[] = [
         titulo: "Registro rápido",
         items: [
           { href: "/despachos", label: "Despachos a técnicos", icon: Truck, permiso: "ver_despachos", heredado: true },
-          { href: "/pistolear", label: "Pistolear series", icon: ScanLine, permiso: "pistolear", heredado: true },
+          { href: "/pistolear", label: "Pistolear series", icon: ScanLine, permiso: "pistolear", desc: "Escanear series con lector o cámara" },
           { href: "/dashboard", label: "Dashboard (sistema anterior)", icon: LayoutDashboard, permiso: "ver_dashboard", heredado: true },
           { href: "/movimientos", label: "Historial (sistema anterior)", icon: TrendingDown, permiso: "ver_despachos", heredado: true },
         ],
