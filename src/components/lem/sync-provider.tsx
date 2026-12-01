@@ -10,6 +10,7 @@
 //   2. Subscribe to store changes and push a debounced snapshot to the server
 //      every ~900ms after the last change.
 
+import { useAuth } from "@/components/lem/auth-provider";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/lib/store";
 import {
@@ -53,6 +54,8 @@ function buildPayload(state: any): SyncPayload {
 }
 
 export function SyncProvider({ children }: { children: React.ReactNode }) {
+  // El técnico no usa los datos del sistema anterior (su API le está cerrada): no se le muestra el estado de sincronización
+  const esTecnico = useAuth().usuario?.rol === "TECNICO";
   const [status, setStatus] = useState<SyncStatus>("idle");
   const [lastSync, setLastSync] = useState<number | null>(null);
   // ready=true means initial pull has completed and we can start subscribing.
@@ -219,7 +222,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <SyncIndicator status={status} lastSync={lastSync} />
+      {!esTecnico && <SyncIndicator status={status} lastSync={lastSync} />}
     </>
   );
 }

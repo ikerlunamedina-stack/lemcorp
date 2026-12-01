@@ -250,15 +250,22 @@ export function ListaSolicitudes({ entregas, onCambio }: { entregas: Entrega[]; 
 }
 
 /** Bloque para /tecnico: botón de pedir, lo que hay por recibir y enlace a Mis solicitudes. */
-export function PanelReabastecimiento() {
+/** `sinBoton`: el botón "Pedir reabastecimiento" está en otro lado (cabecera del Inicio del técnico); al enviar desde ahí
+ *  se avisa con el evento "pirwa-reabastecimiento" para refrescar la lista. */
+export function PanelReabastecimiento({ sinBoton = false }: { sinBoton?: boolean } = {}) {
   const { datos, cargar } = useReabastecimiento();
   const [abierto, setAbierto] = useState(false);
+  useEffect(() => {
+    const f = () => { void cargar(); };
+    window.addEventListener("pirwa-reabastecimiento", f);
+    return () => window.removeEventListener("pirwa-reabastecimiento", f);
+  }, [cargar]);
   const porRecibir = (datos?.entregas ?? []).filter((e) => e.estado === "LISTO");
   const enRevision = (datos?.entregas ?? []).filter((e) => e.estado === "EN_REVISION" || e.estado === "BORRADOR").length;
   return (
-    <section className="mb-5">
-      <Button className="h-11 w-full text-[14px]" onClick={() => setAbierto(true)}><PackagePlus className="h-4 w-4" /> Pedir reabastecimiento</Button>
-      <Link href="/solicitudes" className="mt-2 flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-[13px] font-medium hover:bg-muted">
+    <section className={sinBoton ? undefined : "mb-5"}>
+      {!sinBoton && <Button className="h-11 w-full text-[14px]" onClick={() => setAbierto(true)}><PackagePlus className="h-4 w-4" /> Pedir reabastecimiento</Button>}
+      <Link href="/solicitudes" className={cn(!sinBoton && "mt-2", "flex items-center justify-between rounded-md bg-muted/60 px-3 py-2 text-[13px] font-medium hover:bg-muted")}>
         <span>Mis solicitudes{enRevision ? <span className="ml-1.5 text-[12px] font-normal text-muted-foreground">· {enRevision} en revisión</span> : null}</span>
         <ChevronRight className="h-4 w-4 text-muted-foreground" />
       </Link>

@@ -9,6 +9,7 @@ import { AppShell } from "@/components/lem/app-shell";
 import { PanelReabastecimiento } from "@/components/lem/reabastecimiento-tecnico";
 import { MisEquiposTecnico } from "@/components/lem/mis-equipos-tecnico";
 import { BlocNotas, HoyHorario, MiStockResumen } from "@/components/lem/inicio-tecnico";
+import { PanelTecnico } from "@/components/lem/panel-tecnico";
 import { useAuth } from "@/components/lem/auth-provider";
 import { StatusPill, selectCorp } from "@/components/lem/corp";
 import { toast } from "@/hooks/use-toast";
@@ -52,7 +53,16 @@ function Tarjeta({ o }: { o: OTFila }) {
   );
 }
 
+// El técnico ve su Inicio con el mismo diseño que el Inicio de la empresa (panel-tecnico.tsx);
+// logística y administración ven aquí "Ver como técnico" para revisar las SOT y el stock de cualquiera.
 export default function VistaTecnicoPage() {
+  const { usuario, cargando } = useAuth();
+  if (cargando) return <AppShell><div className="mx-auto w-full max-w-md px-4 pt-6 lg:max-w-6xl"><EsqueletoLista filas={4} alto="h-24" /></div></AppShell>;
+  if (usuario?.rol === "TECNICO") return <AppShell><PanelTecnico /></AppShell>;
+  return <VerComoTecnico />;
+}
+
+function VerComoTecnico() {
   const { usuario } = useAuth();
   const esTecnico = usuario?.rol === "TECNICO";
   const [almacenes, setAlmacenes] = useState<AlmacenOpt[]>([]);

@@ -48,7 +48,7 @@ interface DatosPanel {
 const soles = (n: number) => `S/ ${Math.round(n).toLocaleString("es-PE")}`;
 
 /** Tarjeta de la fila principal: título en mayúsculas pequeñas, ayuda opcional y contenido. */
-function Tarjeta({ titulo, info, className, children }: { titulo: string; info?: string; className?: string; children: React.ReactNode }) {
+export function Tarjeta({ titulo, info, className, children }: { titulo: string; info?: string; className?: string; children: React.ReactNode }) {
   return (
     <section className={cn("flex min-h-[250px] flex-col rounded-xl border border-border bg-card p-4", className)}>
       <h3 className="mb-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -60,7 +60,7 @@ function Tarjeta({ titulo, info, className, children }: { titulo: string; info?:
   );
 }
 
-const ESTADOS_EQUIPO = [
+export const ESTADOS_EQUIPO = [
   { k: "DISPONIBLE", label: "Disponibles", color: "var(--ok)" },
   { k: "DESPACHADO", label: "Instalados", color: "var(--chart-2)" },
   { k: "EN_RETIRO", label: "Por devolver", color: "var(--warn)" },

@@ -100,7 +100,8 @@ function textoDias(dias: number[]) {
   return seguidos ? `${DIAS[orden[0]]} a ${DIAS[orden[orden.length - 1]]}` : orden.map((d) => DIAS[d]).join(", ");
 }
 
-export function HoyHorario() {
+/** `enTarjeta`: dentro de una tarjeta del Inicio (que ya pone el título): solo la lista y el botón "Mi horario". */
+export function HoyHorario({ enTarjeta = false }: { enTarjeta?: boolean } = {}) {
   const { datos, error, recargar } = useDatos<{ ok: boolean; error?: string; actividades: Actividad[] }>(URL_HORARIO);
   const [abierto, setAbierto] = useState(false);
   const ahora = new Date();
@@ -113,10 +114,10 @@ export function HoyHorario() {
   const refrescar = () => { olvidarDatos(URL_HORARIO); recargar(); window.dispatchEvent(new Event("pirwa-horario-personal")); };
 
   return (
-    <section className={cn(tarjeta, "mb-4 p-3.5")}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground"><CalendarClock className="h-3.5 w-3.5" /> Hoy · {DIAS_LARGO[hoy]}</p>
-        <button type="button" onClick={() => setAbierto(true)} className="text-[12.5px] font-medium text-primary hover:underline">Mi horario</button>
+    <section className={enTarjeta ? "flex flex-1 flex-col" : cn(tarjeta, "mb-4 p-3.5")}>
+      <div className={cn("flex items-center gap-2", enTarjeta ? "order-last mt-auto justify-end border-t border-border pt-2" : "justify-between")}>
+        {!enTarjeta && <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground"><CalendarClock className="h-3.5 w-3.5" /> Hoy · {DIAS_LARGO[hoy]}</p>}
+        <button type="button" onClick={() => setAbierto(true)} className="text-[12.5px] font-medium text-primary hover:underline">{enTarjeta ? "Mi horario →" : "Mi horario"}</button>
       </div>
       {error ? (
         <p className="mt-2 text-[12.5px] text-muted-foreground">No se pudo cargar tu horario.</p>

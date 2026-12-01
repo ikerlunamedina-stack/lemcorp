@@ -37,7 +37,7 @@ export function AvisoDestacado({ avisos }: { avisos: AvisoGrande[] }) {
   const a = n ? avisos[i % n] : null;
   return (
     <div className="flex h-full flex-col rounded-xl border border-border bg-card p-3" onMouseEnter={() => setPausa(true)} onMouseLeave={() => setPausa(false)}>
-      <div className="flex min-h-[150px] flex-1 flex-col justify-center rounded-lg border border-border/70 bg-accent/40 px-5 py-6" role="status" aria-live="polite">
+      <div className="flex min-h-[96px] flex-1 flex-col justify-center rounded-lg border border-border/70 bg-accent/40 px-4 py-4 lg:min-h-[150px] lg:px-5 lg:py-6" role="status" aria-live="polite">
         {a && (
           <div key={a.id} className="anim-aparecer">
             <p className={cn("text-[11.5px] font-semibold uppercase tracking-wider", TONO_TITULO[a.tono ?? "neutral"])}>{a.titulo}</p>
@@ -96,7 +96,13 @@ function claveDia(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-export function VelocidadOperativa({ serie }: { serie: { dia: string; unidades: number; valor: number }[] }) {
+export function VelocidadOperativa({ serie, etiqueta = "Despachado a cuadrillas", nombre = "Unidades", total }: {
+  serie: { dia: string; unidades: number; valor: number }[];
+  /** Texto arriba del gráfico y nombre de la serie en la ayuda (el Inicio del técnico muestra sus SOT liquidadas) */
+  etiqueta?: string; nombre?: string;
+  /** Texto del total abajo a la derecha (por defecto "N und · S/ X") */
+  total?: (unidades: number, valor: number) => string;
+}) {
   const [rango, setRango] = useState<Rango>("30D");
   const dias = RANGOS.find((r) => r.k === rango)?.dias ?? 30;
   const porDia = new Map(serie.map((s) => [s.dia, s]));
@@ -123,7 +129,7 @@ export function VelocidadOperativa({ serie }: { serie: { dia: string; unidades: 
   return (
     <div className="flex h-full flex-col">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11.5px] text-muted-foreground">Despachado a cuadrillas</span>
+        <span className="text-[11.5px] text-muted-foreground">{etiqueta}</span>
         <div className="flex gap-1">
           {RANGOS.map((r) => (
             <button
@@ -151,7 +157,7 @@ export function VelocidadOperativa({ serie }: { serie: { dia: string; unidades: 
             <Tooltip
               contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12, color: "var(--foreground)" }}
               labelStyle={{ color: "var(--muted-foreground)" }}
-              formatter={(v) => [Number(v).toLocaleString("es-PE"), "Unidades"]}
+              formatter={(v) => [Number(v).toLocaleString("es-PE"), nombre]}
             />
             <Area type="monotone" dataKey="unidades" stroke="var(--chart-1)" strokeWidth={2} fill="url(#velGrad)" animationDuration={500} />
           </AreaChart>
@@ -159,7 +165,7 @@ export function VelocidadOperativa({ serie }: { serie: { dia: string; unidades: 
       </div>
       <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-[12px]">
         <span className="text-muted-foreground">{rango === "1A" ? "Último año" : `Últimos ${dias} días`}</span>
-        <span className="font-semibold tabular-nums">{totU.toLocaleString("es-PE")} und · S/ {Math.round(totV).toLocaleString("es-PE")}</span>
+        <span className="font-semibold tabular-nums">{total ? total(totU, totV) : `${totU.toLocaleString("es-PE")} und · S/ ${Math.round(totV).toLocaleString("es-PE")}`}</span>
       </div>
     </div>
   );
