@@ -110,7 +110,7 @@ export async function usuarioDeToken(token: string | undefined): Promise<Usuario
   if (!token) return null;
   const sesion = await db.sesion.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { usuario: { include: { empresa: true, almacen: true } } },
+    include: { usuario: { include: { empresa: true, almacen: true, rolEmpresa: { select: { nombre: true, modulos: true, empresaId: true } } } } },
   });
   if (!sesion || sesion.expiresAt < new Date()) return null;
   const u = sesion.usuario;
@@ -127,6 +127,10 @@ export async function usuarioDeToken(token: string | undefined): Promise<Usuario
     almacenNombre: u.almacen?.nombre ?? null,
     debeCambiarPassword: u.debeCambiarPassword,
     esPlataforma: await esUsuarioPlataforma(u),
+    // Rol a medida: limita las pantallas (solo si es de su misma empresa; el administrador nunca queda limitado)
+    ...(u.rolEmpresa && u.rolEmpresa.empresaId === u.empresaId && u.rol !== "ADMIN" && u.rol !== "TECNICO"
+      ? { rolNombre: u.rolEmpresa.nombre, modulos: u.rolEmpresa.modulos }
+      : { rolNombre: null, modulos: null }),
   };
 }
 

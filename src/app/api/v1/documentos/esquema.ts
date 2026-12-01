@@ -1,7 +1,7 @@
 // Validación compartida de documentos de operaciones y reglas por rol.
 import { z } from "zod";
 import type { TipoMovimiento } from "@prisma/client";
-import type { UsuarioSesion } from "@/lib/auth-shared";
+import { MODULO_DE_DOCUMENTO, MODULOS, type UsuarioSesion } from "@/lib/auth-shared";
 import { ErrorNegocio } from "@/lib/server/inventario";
 
 export const CLASES = { recepciones: "ENTRADA", transferencias: "TRANSFERENCIA", salidas: "SALIDA", ajustes: "AJUSTE" } as const satisfies Record<string, TipoMovimiento>;
@@ -59,11 +59,20 @@ export function fechaONull(s?: string | null) {
  *  - CONSULTA: nunca.  - Ajustes: solo ADMIN o SUPERVISOR.
  *  - ALMACENERO: el almacén que "pierde" (o el que recibe, en recepciones/ajustes de ingreso) debe ser el suyo.
  */
+/** Rol a medida: solo los tipos de documento de sus pantallas (recepciones, transferencias, salidas). */
+export function exigirModuloDocumento(u: UsuarioSesion, tipo: TipoMovimiento) {
+  const m = MODULO_DE_DOCUMENTO[tipo];
+  if (u.modulos && m && !u.modulos.includes(m)) {
+    throw new ErrorNegocio(`Tu rol no tiene acceso a ${MODULOS.find((x) => x.id === m)?.label ?? m}`, 403);
+  }
+}
+
 export function exigirPermisoDocumento(
   u: UsuarioSesion,
   tipo: TipoMovimiento,
   d: { almacenOrigenId?: string | null; almacenDestinoId?: string | null },
 ) {
+  exigirModuloDocumento(u, tipo);
   if (u.rol === "CONSULTA") throw new ErrorNegocio("Tu rol es de solo lectura", 403);
   // Pirwa no usa ajustes de inventario (decisión del dueño): lo recibido por error se corrige con una salida y una nueva recepción
   if (tipo === "AJUSTE") throw new ErrorNegocio("Pirwa no usa ajustes de inventario: corrige con una salida y una nueva recepción", 403);

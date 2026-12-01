@@ -3,7 +3,7 @@
 // - Con contraseña temporal: solo se permite /cambiar-password hasta cambiarla.
 // Las rutas /api/v1/* además comprueban el rol en el servidor (requerirUsuario).
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_SESION, rutaPermitidaTecnico } from "@/lib/auth-shared";
+import { COOKIE_SESION, paginaInicial, rutaPermitidaModulos, rutaPermitidaTecnico } from "@/lib/auth-shared";
 import { loginDesactivado, usuarioDeTokenConCache } from "@/lib/server/auth";
 
 const PUBLICAS = new Set(["/inicio", "/login", "/terminos", "/privacidad", "/api/auth/estado", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"]);
@@ -47,6 +47,12 @@ export async function proxy(req: NextRequest) {
     url.pathname = "/cambiar-password";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // Rol a medida: solo las pantallas elegidas (y sus APIs); si entra a otra, va a la primera que sí puede abrir
+  if (usuario.modulos && !rutaPermitidaModulos(pathname, usuario.modulos)) {
+    if (esApi) return NextResponse.json({ ok: false, error: "Tu rol no tiene acceso a esta pantalla" }, { status: 403 });
+    return NextResponse.redirect(new URL(paginaInicial(usuario.modulos), req.url));
   }
 
   return NextResponse.next();

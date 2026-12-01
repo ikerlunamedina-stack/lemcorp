@@ -5,6 +5,7 @@ import { problemaPassword, type RolUsuario, type UsuarioSesion } from "@/lib/aut
 import { hashPassword, hayUsuarios, invalidarCacheSesiones, normalizarUsuario, passwordTemporal, verificarPassword, crearSesion } from "@/lib/server/auth";
 import { ErrorNegocio } from "@/lib/server/inventario";
 import { limpiarNombre, normalizarNombre } from "@/lib/normalizar";
+import { rolParaUsuario } from "@/lib/server/roles";
 
 const FORMATO_USUARIO = /^[a-z0-9._-]{3,40}$/;
 
@@ -34,8 +35,8 @@ async function validarAlmacen(empresaId: string, rol: RolUsuario, almacenId: str
 
 const SELECCION = {
   id: true, nombre: true, usuario: true, email: true, rol: true, activo: true, almacenId: true,
-  debeCambiarPassword: true, ultimoAcceso: true, bloqueadoHasta: true, createdAt: true,
-  almacen: { select: { nombre: true } },
+  debeCambiarPassword: true, ultimoAcceso: true, bloqueadoHasta: true, createdAt: true, rolEmpresaId: true,
+  almacen: { select: { nombre: true } }, rolEmpresa: { select: { nombre: true } },
 } satisfies Prisma.UsuarioSelect;
 
 export async function listarUsuarios(empresaId: string) {
@@ -44,12 +45,16 @@ export async function listarUsuarios(empresaId: string) {
 
 export async function crearUsuario(
   admin: UsuarioSesion,
-  input: { nombre: string; usuario: string; rol: RolUsuario; almacenId?: string | null; email?: string },
+  input: { nombre: string; usuario: string; rol: RolUsuario; almacenId?: string | null; email?: string; rolEmpresaId?: string | null },
 ) {
   const nombre = limpiarNombre(input.nombre);
   if (!nombre) throw new ErrorNegocio("El nombre es obligatorio");
   const usuario = validarUsuario(input.usuario);
-  const almacenId = await validarAlmacen(admin.empresaId, input.rol, input.almacenId);
+  // Con rol a medida, lo que puede hacer sale de su rol base
+  const aMedida = input.rolEmpresaId ? await rolParaUsuario(admin.empresaId, input.rolEmpresaId) : null;
+  const rol = aMedida?.rol ?? input.rol;
+  const almacenId = await validarAlmacen(admin.empresaId, rol, input.almacenId);
+  const email = await emailLibre(admin.empresaId, input.email);
   const temporal = passwordTemporal();
   try {
     const creado = await db.usuario.create({
@@ -57,8 +62,9 @@ export async function crearUsuario(
         empresaId: admin.empresaId,
         nombre,
         usuario,
-        email: input.email?.trim() || null,
-        rol: input.rol,
+        email,
+        rol,
+        rolEmpresaId: aMedida?.rolEmpresaId ?? null,
         almacenId,
         passwordHash: await hashPassword(temporal),
         debeCambiarPassword: true,
@@ -75,23 +81,35 @@ export async function crearUsuario(
   }
 }
 
+/** Correo opcional: válido y sin repetirse entre usuarios activos (con él también se entra). */
+async function emailLibre(empresaId: string, email: string | null | undefined, menosId?: string) {
+  const e = email?.trim().toLowerCase() || null;
+  if (!e) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new ErrorNegocio("Correo no válido");
+  const otro = await db.usuario.findFirst({ where: { email: { equals: e, mode: "insensitive" }, activo: true, ...(menosId ? { id: { not: menosId } } : {}) }, select: { empresaId: true } });
+  if (otro) throw new ErrorNegocio(otro.empresaId === empresaId ? "Ese correo ya lo usa otro usuario de tu empresa" : "Ese correo ya está registrado en Pirwa", 409);
+  return e;
+}
+
 async function adminsActivosRestantes(empresaId: string, excluirId: string) {
   return db.usuario.count({ where: { empresaId, rol: "ADMIN", activo: true, id: { not: excluirId } } });
 }
 
 export async function actualizarUsuario(
   admin: UsuarioSesion,
-  input: { id: string; nombre?: string; rol?: RolUsuario; almacenId?: string | null; activo?: boolean },
+  input: { id: string; nombre?: string; rol?: RolUsuario; almacenId?: string | null; activo?: boolean; email?: string | null; rolEmpresaId?: string | null },
 ) {
   const u = await db.usuario.findUnique({ where: { id: input.id } });
   if (!u || u.empresaId !== admin.empresaId) throw new ErrorNegocio("Usuario no encontrado", 404);
 
-  const rol = input.rol ?? (u.rol as RolUsuario);
+  // Elegir un rol a medida fija el rol base; elegir un rol fijo quita el rol a medida
+  const aMedida = input.rolEmpresaId ? await rolParaUsuario(admin.empresaId, input.rolEmpresaId) : null;
+  const rol = aMedida?.rol ?? input.rol ?? (u.rol as RolUsuario);
   const quitaAdmin = u.rol === "ADMIN" && (rol !== "ADMIN" || input.activo === false);
   if (quitaAdmin && (await adminsActivosRestantes(admin.empresaId, u.id)) === 0) {
     throw new ErrorNegocio("Debe quedar al menos un administrador activo en la empresa");
   }
-  if (u.id === admin.id && (input.activo === false || (input.rol && input.rol !== "ADMIN"))) {
+  if (u.id === admin.id && (input.activo === false || rol !== "ADMIN")) {
     throw new ErrorNegocio("No puedes desactivarte ni quitarte el rol de administrador a ti mismo");
   }
 
@@ -101,7 +119,9 @@ export async function actualizarUsuario(
     if (!nombre) throw new ErrorNegocio("El nombre es obligatorio");
     data.nombre = nombre;
   }
-  if (input.rol !== undefined || input.almacenId !== undefined) {
+  if (input.rolEmpresaId !== undefined || input.rol !== undefined) data.rolEmpresaId = aMedida?.rolEmpresaId ?? null;
+  if (input.email !== undefined) data.email = await emailLibre(admin.empresaId, input.email, u.id);
+  if (input.rol !== undefined || input.almacenId !== undefined || aMedida) {
     data.rol = rol;
     data.almacenId = await validarAlmacen(admin.empresaId, rol, input.almacenId !== undefined ? input.almacenId : u.almacenId);
   }

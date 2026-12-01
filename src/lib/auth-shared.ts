@@ -31,6 +31,9 @@ export interface UsuarioSesion {
   sinLogin?: boolean;
   /** Dueño de la plataforma: da de alta y suspende empresas clientes (ver src/lib/server/plataforma.ts) */
   esPlataforma?: boolean;
+  /** Rol a medida (RolEmpresa): su nombre y las pantallas que puede abrir. null = sin rol a medida. */
+  rolNombre?: string | null;
+  modulos?: string[] | null;
 }
 
 /** Permisos de las pantallas antiguas (menú) según el rol real del servidor. */
@@ -76,3 +79,65 @@ export function problemaPassword(pw: string): string | null {
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return "Debe combinar letras y números";
   return null;
 }
+
+// ─────────── Roles a medida: pantallas que se pueden permitir ───────────
+// Un rol a medida (tabla RolEmpresa) parte de un rol fijo (`base`: lo que puede HACER) y solo puede abrir los módulos
+// elegidos. El proxy bloquea las páginas y APIs propias de los módulos no permitidos; los documentos (recepciones,
+// transferencias, salidas) se comprueban además por tipo en exigirPermisoDocumento. Lo que no es de ningún módulo
+// (sesión, avisos, notas, catálogos que usan los formularios) queda libre.
+
+/** Roles fijos que pueden ser base de un rol a medida (el administrador y el técnico tienen su propio mundo). */
+export const BASES_ROL_A_MEDIDA: RolUsuario[] = ["SUPERVISOR", "ALMACENERO", "CONSULTA"];
+
+export interface ModuloPermiso { id: string; label: string; grupo: string; paginas: string[]; apis?: string[] }
+
+export const MODULOS: ModuloPermiso[] = [
+  { id: "inicio", label: "Inicio (tablero)", grupo: "General", paginas: ["/"], apis: ["/api/v1/panel"] },
+  { id: "recepciones", label: "Recepciones", grupo: "Operaciones", paginas: ["/recepciones"] },
+  { id: "transferencias", label: "Transferencias", grupo: "Operaciones", paginas: ["/transferencias"] },
+  { id: "salidas", label: "Salidas", grupo: "Operaciones", paginas: ["/salidas"] },
+  { id: "retirados", label: "Equipos por devolver", grupo: "Operaciones", paginas: ["/retirados"], apis: ["/api/v1/retirados"] },
+  { id: "liquidaciones", label: "Liquidaciones (SOT)", grupo: "Operaciones", paginas: ["/liquidaciones", "/tecnico"], apis: ["/api/v1/ordenes", "/api/v1/servicios"] },
+  { id: "estructura", label: "Proyectos y almacenes", grupo: "Maestros", paginas: ["/estructura"] },
+  { id: "productos", label: "Productos", grupo: "Maestros", paginas: ["/productos"] },
+  { id: "equipos", label: "Equipos y series", grupo: "Maestros", paginas: ["/equipos"], apis: ["/api/v1/equipos/lista", "/api/v1/equipos/macs"] },
+  { id: "socios", label: "Socios", grupo: "Maestros", paginas: ["/socios"] },
+  { id: "stock", label: "Stock por almacén", grupo: "Reportes", paginas: ["/stock"] },
+  { id: "kardex", label: "Kardex", grupo: "Reportes", paginas: ["/kardex"], apis: ["/api/v1/kardex"] },
+  { id: "valorizado", label: "Stock valorizado", grupo: "Reportes", paginas: ["/valorizado"], apis: ["/api/v1/valorizado"] },
+  { id: "cuadre", label: "Cuadre por técnico", grupo: "Reportes", paginas: ["/cuadre"], apis: ["/api/v1/cuadre"] },
+  { id: "consumo", label: "Consumo por SOT", grupo: "Reportes", paginas: ["/consumo"], apis: ["/api/v1/consumo"] },
+  { id: "herramientas", label: "Herramientas y EPP", grupo: "Reportes", paginas: ["/herramientas"], apis: ["/api/v1/herramientas"] },
+  { id: "horario", label: "Horario", grupo: "Herramientas", paginas: ["/horario"] },
+  { id: "ia", label: "Alana (asistente IA)", grupo: "Herramientas", paginas: ["/ia"], apis: ["/api/ia"] },
+];
+export const IDS_MODULOS = MODULOS.map((m) => m.id);
+
+const coincide = (pathname: string, base: string) => (base === "/" ? pathname === "/" : pathname === base || pathname.startsWith(base + "/"));
+
+/** Módulo al que pertenece una página o API (la coincidencia más específica), o null si no es de ninguno. */
+export function moduloDeRuta(pathname: string): string | null {
+  let mejor: { id: string; largo: number } | null = null;
+  for (const m of MODULOS) {
+    for (const r of [...m.paginas, ...(m.apis ?? [])]) {
+      if (coincide(pathname, r) && (!mejor || r.length > mejor.largo)) mejor = { id: m.id, largo: r.length };
+    }
+  }
+  return mejor?.id ?? null;
+}
+
+/** `modulos` null = sin rol a medida (manda solo su rol fijo). */
+export function rutaPermitidaModulos(pathname: string, modulos: string[] | null | undefined): boolean {
+  if (!modulos) return true;
+  const m = moduloDeRuta(pathname);
+  return !m || modulos.includes(m);
+}
+
+/** Primera página que puede abrir un usuario con rol a medida (a donde se le lleva si entra a algo no permitido). */
+export function paginaInicial(modulos: string[] | null | undefined): string {
+  if (!modulos || modulos.includes("inicio")) return "/";
+  return MODULOS.find((m) => modulos.includes(m.id))?.paginas[0] ?? "/cambiar-password";
+}
+
+/** Tipo de documento → módulo (para exigirPermisoDocumento) */
+export const MODULO_DE_DOCUMENTO: Record<string, string> = { ENTRADA: "recepciones", TRANSFERENCIA: "transferencias", SALIDA: "salidas" };

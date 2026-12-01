@@ -11,7 +11,7 @@ import { requerirUsuario } from "@/lib/server/auth";
 import { accionDocumento, actualizarDocumento, actualizarGuia, obtenerDocumento } from "@/lib/server/documentos";
 import { ErrorNegocio, respuestaError } from "@/lib/server/inventario";
 import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
-import { documentoSchema, exigirPermisoDocumento, fechaONull } from "../esquema";
+import { documentoSchema, exigirModuloDocumento, exigirPermisoDocumento, fechaONull } from "../esquema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,9 @@ export async function GET(_req: Request, { params }: Ctx) {
   try {
     const u = await requerirUsuario();
     const { id } = await params;
-    return Response.json({ ok: true, documento: await obtenerDocumento(id, u.empresaId) });
+    const documento = await obtenerDocumento(id, u.empresaId);
+    exigirModuloDocumento(u, documento.tipo);
+    return Response.json({ ok: true, documento });
   } catch (e) {
     return respuestaError(e);
   }

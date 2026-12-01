@@ -14,7 +14,7 @@ import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { ROL_META, type Permiso, type Tema } from "@/lib/types";
 import { useAuth } from "@/components/lem/auth-provider";
-import { ROL_USUARIO_META } from "@/lib/auth-shared";
+import { ROL_USUARIO_META, rutaPermitidaModulos } from "@/lib/auth-shared";
 import { PirwaMark } from "@/components/lem/pirwa-logo";
 import { MOSTRAR_HEREDADAS, SECCIONES, estaActivo, itemsDeSeccion, ubicar, visibleEnMenu, type ItemNav, type SeccionNav } from "@/lib/navegacion";
 import {
@@ -70,6 +70,8 @@ export function Navbar() {
   useStore((s) => s.permisosServidor); // re-render al llegar los permisos del servidor
   // Hasta cargar la sesión no se pinta nada que dependa del rol (HTML de servidor = primer render).
   const tienePermiso = (p: Permiso) => !auth.cargando && tienePermisoStore(p);
+  // Rol a medida: el menú muestra solo sus pantallas (el proxy además bloquea las demás)
+  const enSuRol = (href: string) => rutaPermitidaModulos(href, auth.usuario?.modulos);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   // Deslizar el menú lateral hacia la izquierda con el dedo lo cierra (como en las apps)
@@ -86,7 +88,7 @@ export function Navbar() {
   const rolLabel = auth.cargando
     ? ""
     : auth.usuario
-      ? `${ROL_USUARIO_META[auth.usuario.rol].label}${auth.usuario.almacenNombre ? ` · ${auth.usuario.almacenNombre}` : ""}`
+      ? `${auth.usuario.rolNombre ?? ROL_USUARIO_META[auth.usuario.rol].label}${auth.usuario.almacenNombre ? ` · ${auth.usuario.almacenNombre}` : ""}`
       : miembroActual ? ROL_META[miembroActual.rol].short : "";
   const empresaNombre = auth.usuario?.empresaNombre || empresaLocal?.nombre || "Pirwa";
 
@@ -98,9 +100,9 @@ export function Navbar() {
   ] : [];
   // Secciones/grupos visibles según el rol
   const visibles = tecnico ? SECCIONES_TECNICO : SECCIONES.map((s): SeccionNav | null => {
-    if (s.item) return tienePermiso(s.item.permiso) && visibleEnMenu(s.item) ? s : null;
+    if (s.item) return tienePermiso(s.item.permiso) && visibleEnMenu(s.item) && enSuRol(s.item.href) ? s : null;
     const grupos = (s.grupos ?? [])
-      .map((g) => ({ ...g, items: g.items.filter((i) => tienePermiso(i.permiso) && visibleEnMenu(i)) }))
+      .map((g) => ({ ...g, items: g.items.filter((i) => tienePermiso(i.permiso) && visibleEnMenu(i) && enSuRol(i.href)) }))
       .filter((g) => g.items.length > 0);
     return grupos.length ? { ...s, grupos } : null;
   }).filter((s): s is SeccionNav => s !== null);
@@ -114,7 +116,7 @@ export function Navbar() {
       ]
     : ACCESOS_MOVIL.flatMap((a) => {
         const item = SECCIONES.flatMap(itemsDeSeccion).find((i) => i.href === a.href);
-        return item && tienePermiso(item.permiso) && visibleEnMenu(item) ? [{ ...a, activo: estaActivo(item, pathname) }] : [];
+        return item && tienePermiso(item.permiso) && visibleEnMenu(item) && enSuRol(item.href) ? [{ ...a, activo: estaActivo(item, pathname) }] : [];
       });
 
   const salir = () => {

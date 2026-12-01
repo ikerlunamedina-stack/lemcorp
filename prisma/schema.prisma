@@ -451,6 +451,8 @@ model Usuario {
   rol                 RolUsuario @default(CONSULTA)
   /// Almacén asignado (obligatorio para ALMACENERO)
   almacenId           String?
+  /// Rol a medida de la empresa (limita las pantallas; lo que puede HACER sale de `rol`, que es su rol base)
+  rolEmpresaId        String?
   activo              Boolean    @default(true)
   debeCambiarPassword Boolean    @default(true)
   intentosFallidos    Int        @default(0)
@@ -464,7 +466,27 @@ model Usuario {
   sesiones    Sesion[]
   notas       NotaPersonal[]
   actividades ActividadPersonal[]
+  rolEmpresa  RolEmpresa?         @relation(fields: [rolEmpresaId], references: [id], onDelete: SetNull)
 
+  @@index([empresaId])
+}
+
+/// Rol a medida de una empresa (p. ej. "Analista de logística Perú"): parte de un rol fijo (`base`, lo que puede
+/// HACER: aprobar, registrar o solo ver) y limita las pantallas que puede abrir (`modulos`, ver MODULOS en auth-shared).
+model RolEmpresa {
+  id          String     @id @default(cuid())
+  empresaId   String
+  nombre      String
+  nombreNorm  String
+  descripcion String?
+  base        RolUsuario
+  modulos     String[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  usuarios Usuario[]
+
+  @@unique([empresaId, nombreNorm])
   @@index([empresaId])
 }
 

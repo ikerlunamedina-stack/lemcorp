@@ -5,7 +5,7 @@ import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { crearDocumento, listarDocumentos } from "@/lib/server/documentos";
 import { ErrorNegocio, respuestaError } from "@/lib/server/inventario";
-import { documentoSchema, exigirPermisoDocumento, fechaONull, tipoDeClase } from "./esquema";
+import { documentoSchema, exigirModuloDocumento, exigirPermisoDocumento, fechaONull, tipoDeClase } from "./esquema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     const u = await requerirUsuario();
     const url = new URL(req.url);
     const tipo = tipoDeClase(url.searchParams.get("clase"));
+    exigirModuloDocumento(u, tipo);
     const estado = url.searchParams.get("estado");
     if (estado && !ESTADOS.includes(estado as (typeof ESTADOS)[number])) throw new ErrorNegocio("Estado no válido");
     const documentos = await listarDocumentos(u.empresaId, { tipo, estado: (estado as (typeof ESTADOS)[number]) || undefined });
