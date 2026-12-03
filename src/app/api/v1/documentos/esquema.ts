@@ -40,7 +40,7 @@ export const documentoSchema = z.object({
       series: z.array(z.string().max(80)).max(5000).optional(),
       ubicacionOrigenId: z.string().optional(),
       ubicacionDestinoId: z.string().optional(),
-      precioUnitario: z.number().nonnegative().optional(),
+      // Sin precio: el precio unitario solo se cambia en Productos (si llega, se ignora)
     }))
     .max(500),
 });

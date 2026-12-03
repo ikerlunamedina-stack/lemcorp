@@ -306,7 +306,7 @@ export function DocumentoOperacion({ clase, id, inicial }: {
   const agregar = (p: Producto) => {
     if (!editable) return;
     const key = nuevaClave();
-    setLineas((ls) => [...ls, { key, productoId: p.id, cantidad: p.requiereSerie ? 0 : 1, series: [], ubicOrigenId: "", ubicDestinoId: "", precio: clase === "recepciones" && p.precio != null ? String(p.precio) : "" }]);
+    setLineas((ls) => [...ls, { key, productoId: p.id, cantidad: p.requiereSerie ? 0 : 1, series: [], ubicOrigenId: "", ubicDestinoId: "", precio: "" }]);
     if (p.requiereSerie) setSeriesDe(key);
   };
   const actualizarLinea = (key: string, cambios: Partial<Linea>) => setLineas((ls) => ls.map((l) => (l.key === key ? { ...l, ...cambios } : l)));
@@ -365,7 +365,6 @@ export function DocumentoOperacion({ clase, id, inicial }: {
       series: l.series.length ? l.series : undefined,
       ubicacionOrigenId: tieneOrigen && l.ubicOrigenId && l.ubicOrigenId !== ubicOrigenId ? l.ubicOrigenId : undefined,
       ubicacionDestinoId: tieneDestino && l.ubicDestinoId && l.ubicDestinoId !== ubicDestinoId ? l.ubicDestinoId : undefined,
-      precioUnitario: l.precio !== "" && Number.isFinite(Number(l.precio)) ? Number(l.precio) : undefined,
     })),
   });
 
@@ -415,7 +414,10 @@ export function DocumentoOperacion({ clase, id, inicial }: {
 
   const lineaSeries = seriesDe ? lineas.find((l) => l.key === seriesDe) : undefined;
   const totalUnidades = lineas.reduce((s, l) => s + l.cantidad, 0);
-  const totalValor = clase === "recepciones" ? lineas.reduce((s, l) => s + l.cantidad * (Number(l.precio) || 0), 0) : 0;
+  // Precio unitario: el del catálogo de productos (solo se cambia en Productos → Editar).
+  // Los documentos antiguos que guardaron su propio precio lo siguen mostrando.
+  const precioDe = (l: Linea) => (l.precio !== "" ? Number(l.precio) : prodPorId.get(l.productoId)?.precio ?? null);
+  const totalValor = clase === "recepciones" ? lineas.reduce((s, l) => s + l.cantidad * (precioDe(l) || 0), 0) : 0;
   const sociosDocumento = socios.filter((s) => (s.activo || s.id === socioId) && (clase === "recepciones" ? s.categoria !== "TRANSPORTISTA" : s.categoria === "CLIENTE"));
   const transportistas = socios.filter((s) => s.categoria === "TRANSPORTISTA" && (s.activo || s.id === transportistaId));
   const transportista = socios.find((s) => s.id === transportistaId);
@@ -769,9 +771,9 @@ export function DocumentoOperacion({ clase, id, inicial }: {
                         {tieneOrigen && editable && <td className={cn("px-3 py-1.5 text-right tabular-nums", l.cantidad > disp ? "text-danger" : "text-muted-foreground")}>{disp}</td>}
                         {clase === "recepciones" && (
                           <td className="px-3 py-1.5 text-right">
-                            {editable ? (
-                              <Input type="number" min={0} step="0.01" value={l.precio} onChange={(e) => actualizarLinea(l.key, { precio: e.target.value })} className="ml-auto h-7 w-24 text-right tabular-nums" aria-label={`Precio unitario de ${p.nombre}`} />
-                            ) : <span className="tabular-nums">{l.precio ? `S/ ${Number(l.precio).toFixed(2)}` : "—"}</span>}
+                            <span className="tabular-nums" title={editable ? "El precio se cambia en Maestros → Productos" : undefined}>
+                              {precioDe(l) != null ? `S/ ${precioDe(l)!.toFixed(2)}` : "—"}
+                            </span>
                           </td>
                         )}
                         <td className="px-3 py-1.5 text-right">
