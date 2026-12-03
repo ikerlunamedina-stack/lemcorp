@@ -297,7 +297,8 @@ interface StoreState {
 
   // ─── Export ───
   exportInventarioExcel: () => void;
-  exportarPistoleoExcel: () => void;
+  /** `empresa` y `usuario` de la sesión real (cada empresa ve su propio nombre en el Excel) */
+  exportarPistoleoExcel: (datos?: { empresa?: string; usuario?: string }) => void;
 
   // ─── Config ───
   setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
@@ -2147,13 +2148,13 @@ export const useStore = create<StoreState>()(
       },
 
       // ─── Export pistoleo a Excel (con MAC, CM MAC, MTA MAC, UA) ───
-      exportarPistoleoExcel: () => {
+      exportarPistoleoExcel: (datos) => {
         import("xlsx-js-style").then((XLSX: any) => {
           const filas = get().pistoleoFilas;
           const estado = get().pistoleoEstado;
-          const empresa = get().empresa;
+          const empresa = { nombre: datos?.empresa || get().empresa?.nombre || "" };
           const settings = get().settings;
-          const usuario = settings.usuario || "Iker";
+          const usuario = datos?.usuario || settings.usuario || "—";
           const ahora = new Date();
           const fechaStr = ahora.toLocaleDateString("es-PE", { timeZone: "America/Lima" });
           const horaStr = ahora.toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit" });
@@ -2202,7 +2203,7 @@ export const useStore = create<StoreState>()(
           const rows: any[][] = [];
           // Título
           rows.push(["SERIES CAPTURADAS — LEMCORP"]);
-          rows.push([`Empresa: ${empresa.nombre || "LEMCORP"}  ·  Fecha: ${fechaStr}  ·  Hora: ${horaStr}  ·  Usuario: ${usuario}`]);
+          rows.push([`Empresa: ${empresa.nombre || "—"}  ·  Fecha: ${fechaStr}  ·  Hora: ${horaStr}  ·  Usuario: ${usuario}`]);
           rows.push([`Campos: ${camposAExportar.map((c) => LABELS[c]).join(" · ")}  ·  Total: ${filas.length}  ·  Estado destino: ${estado}`]);
           rows.push([]);
           // Headers
@@ -2298,7 +2299,7 @@ export const useStore = create<StoreState>()(
 
           const wb = XLSX.utils.book_new();
           XLSX.utils.book_append_sheet(wb, ws, "Series Capturadas");
-          XLSX.writeFile(wb, `Series_Pistoleo_LEMCORP_${new Date().toISOString().slice(0, 10)}.xlsx`);
+          XLSX.writeFile(wb, `Series_Pistoleo_${(empresa.nombre || "Pirwa").replace(/[^A-Za-z0-9]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.xlsx`);
         });
       },
 

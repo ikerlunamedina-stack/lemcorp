@@ -22,6 +22,8 @@ import {
   Boxes,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useAuth } from "@/components/lem/auth-provider";
+import { useDatos } from "@/lib/hooks/use-datos";
 import {
   ESTADO_META,
   REGLAS_PREFIJO,
@@ -160,6 +162,10 @@ export function PistolearView() {
   const pistoleoCamposMarcados = useStore((s) => s.pistoleoCamposMarcados);
   const equipos = useStore((s) => s.equipos);
   const products = useStore((s) => s.products);
+  const auth = useAuth();
+  const catalogo = useDatos<{ ok: boolean; productos: { id: string; sku: string; nombre: string; categoria: string | null; requiereSerie: boolean; activo: boolean }[] }>(
+    auth.usuario ? "/api/v1/productos" : null,
+  );
   const findEquipmentBySerie = useStore((s) => s.findEquipmentBySerie);
   const setPistoleoConfig = useStore((s) => s.setPistoleoConfig);
   const addPistoleoFila = useStore((s) => s.addPistoleoFila);
@@ -445,16 +451,23 @@ export function PistolearView() {
   );
   const hayMasFilas = pistoleoFilas.length > visibleCount;
 
-  // Catálogo de productos para seleccionar el equipo/modelo
+  // Catálogo de productos para seleccionar el equipo/modelo: el catálogo de Productos (sistema nuevo) de la empresa
+  // de la sesión; primero los que requieren serie. Sin sesión del sistema nuevo se usa el catálogo anterior.
   const productosUnicos = useMemo(() => {
+    const fuente = catalogo.datos?.productos
+      ? catalogo.datos.productos
+          .filter((p) => p.activo)
+          .sort((a, b) => Number(b.requiereSerie) - Number(a.requiereSerie) || a.nombre.localeCompare(b.nombre, "es"))
+          .map((p) => ({ id: p.id, name: p.nombre, sku: p.sku, categoria: p.categoria ?? undefined }))
+      : products;
     const set = new Set<string>();
-    return products.filter((p) => {
+    return fuente.filter((p) => {
       const key = p.name.trim().toLowerCase();
       if (set.has(key)) return false;
       set.add(key);
       return true;
     });
-  }, [products]);
+  }, [products, catalogo.datos]);
 
   return (
     <div className="select-text px-6 py-4 anim-fade-in">
@@ -843,7 +856,7 @@ export function PistolearView() {
                     toast({ title: "No hay series para exportar", variant: "destructive" });
                     return;
                   }
-                  exportarPistoleoExcel();
+                  exportarPistoleoExcel({ empresa: auth.usuario?.empresaNombre, usuario: auth.usuario?.nombre });
                   toast({ title: "Excel generado", description: `${pistoleoFilas.length} serie(s) exportadas. Para ingresarlas al stock, pégalas en una recepción.` });
                 }}
                 disabled={pistoleoFilas.length === 0}

@@ -73,8 +73,8 @@ export function Navbar() {
   // Hasta cargar la sesión no se pinta nada que dependa del rol (HTML de servidor = primer render).
   const tienePermiso = (p: Permiso) => !auth.cargando && tienePermisoStore(p);
   // Rol a medida: el menú muestra solo sus pantallas (el proxy además bloquea las demás)
-  // Horario y Pistolear usan datos compartidos del sistema anterior: solo los ve la empresa del dueño
-  const SOLO_EMPRESA_DUENA = ["/horario", "/pistolear"];
+  // El Horario usa datos compartidos del sistema anterior: solo lo ve la empresa del dueño
+  const SOLO_EMPRESA_DUENA = ["/horario"];
   const enSuRol = (href: string) => rutaPermitidaModulos(href, auth.usuario?.modulos) && (!SOLO_EMPRESA_DUENA.includes(href) || !!auth.usuario?.empresaDuena);
 
   const [drawerOpen, setDrawerOpen] = useState(false);

@@ -522,8 +522,8 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   lowStockAlerts: true,
-  pistoleoPrefijoEnabled: true,
-  pistoleoPrefijo: "ZTEATV",
+  pistoleoPrefijoEnabled: false,
+  pistoleoPrefijo: "",
   tema: "oscuro",
   usuario: "Iker",
   voz: false,
