@@ -336,12 +336,6 @@ export function PistolearView() {
     }
   };
 
-  const handleConfirmar = () => {
-    if (pistoleoFilas.length === 0) return;
-    // Mostrar preview primero
-    setShowPreview(true);
-  };
-
   const handleConfirmarReal = () => {
     const r = confirmarPistoleo(nombreIngreso.trim() || undefined);
     setLastConfirmResult({ ok: r.ok, msg: r.msg, duplicados: r.duplicados });
@@ -841,33 +835,21 @@ export function PistolearView() {
               transition={{ type: "spring", stiffness: 300, damping: 15 }}
               className="inline-flex"
             >
+              {/* Pistolear ya no guarda en el sistema: el material entra solo por Recepción.
+                  Aquí se escanea y se descarga el Excel, que luego se pega en la recepción. */}
               <Button
-                onClick={handleConfirmar}
-                disabled={pistoleoFilas.length === 0}
-                className="h-9 rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background hover:bg-foreground/90 disabled:opacity-40"
-              >
-                <Save className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Guardar ({pistoleoFilas.length})
-              </Button>
-            </motion.div>
-            <motion.div
-              whileTap={{ scale: 0.97 }}
-              transition={{ type: "spring", stiffness: 300, damping: 15 }}
-              className="inline-flex"
-            >
-              <Button
-                variant="outline"
                 onClick={() => {
                   if (pistoleoFilas.length === 0) {
                     toast({ title: "No hay series para exportar", variant: "destructive" });
                     return;
                   }
                   exportarPistoleoExcel();
-                  toast({ title: "Excel generado", description: `${pistoleoFilas.length} serie(s) exportadas` });
+                  toast({ title: "Excel generado", description: `${pistoleoFilas.length} serie(s) exportadas. Para ingresarlas al stock, pégalas en una recepción.` });
                 }}
                 disabled={pistoleoFilas.length === 0}
-                className="h-9 rounded-lg border-border bg-background px-3.5 text-[13px] font-medium hover:bg-muted disabled:opacity-40"
+                className="h-9 rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background hover:bg-foreground/90 disabled:opacity-40"
               >
-                <Download className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Exportar Excel
+                <Download className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Descargar Excel ({pistoleoFilas.length})
               </Button>
             </motion.div>
             <motion.div
@@ -884,6 +866,10 @@ export function PistolearView() {
                 <Trash2 className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Descartar
               </Button>
             </motion.div>
+            <p className="basis-full text-[11.5px] text-muted-foreground">
+              Las series no se guardan en el stock desde aquí: descarga el Excel y pégalo en una{" "}
+              <a href="/recepciones/nuevo" className="font-medium text-foreground underline underline-offset-2">nueva recepción</a>.
+            </p>
           </div>
         </div>
 
