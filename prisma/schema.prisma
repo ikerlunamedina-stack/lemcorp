@@ -234,22 +234,22 @@ model Ubicacion {
 }
 
 model Producto {
-  id            String   @id @default(cuid())
+  id            String            @id @default(cuid())
   empresaId     String
   sku           String
   nombre        String
   udm           String?
   categoria     String?
   precio        Float?
-  requiereSerie Boolean  @default(false)
+  requiereSerie Boolean           @default(false)
   /// Propio de la contrata o consignado por el operador (para valorizar por separado)
   propiedad     PropiedadProducto @default(CONSIGNADO)
   stockMin      Int?
   stockBajo     Int?
   stockMax      Int?
-  activo        Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  activo        Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   empresa      Empresa          @relation(fields: [empresaId], references: [id])
   stock        Stock[]
@@ -538,6 +538,46 @@ model ActividadPersonal {
   usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId])
+}
+
+/// Horarios del equipo (sección Personal): por ROL (`rol`) o, como excepción, por PERSONA (`usuarioId`).
+/// tipo: JORNADA (entrada–salida) · DESPACHO (horario de despacho) · REFRIGERIO. Días 0 = domingo … 6 = sábado.
+/// Si una persona tiene horarios propios de un tipo, para ese tipo mandan los suyos y no los de su rol.
+model HorarioEquipo {
+  id         String   @id @default(cuid())
+  empresaId  String
+  rol        String?
+  usuarioId  String?
+  tipo       String
+  dias       Int[]
+  horaInicio String
+  horaFin    String
+  /// Minutos de tolerancia para marcar la entrada sin que cuente como tardanza (solo JORNADA)
+  tolerancia Int      @default(5)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([empresaId])
+}
+
+/// Marcas de asistencia (entrada / salida) con la ubicación del celular o la PC al marcar.
+/// Sin claves foráneas (como Auditoria): se conserva aunque se borre el usuario.
+model Asistencia {
+  id           String   @id @default(cuid())
+  empresaId    String
+  usuarioId    String
+  tipo         String
+  fecha        DateTime @default(now())
+  /// Día en hora de Perú (AAAA-MM-DD), para agrupar sin líos de zona horaria
+  dia          String
+  lat          Float?
+  lng          Float?
+  precision    Float?
+  minutosTarde Int?
+  createdAt    DateTime @default(now())
+
+  @@index([empresaId, dia])
+  @@index([usuarioId, dia])
 }
 
 model Sesion {

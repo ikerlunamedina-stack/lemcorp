@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowLeftRight, Bell, Building2, ChevronDown, ChevronRight, CircleUser, ClipboardCheck, ClipboardList, Home, KeyRound, LogOut, Menu, Monitor, Moon,
+  ArrowLeftRight, Bell, Building2, ChevronDown, ChevronRight, CircleUser, ClipboardCheck, ClipboardList, Fingerprint, Home, KeyRound, LogOut, Menu, Monitor, Moon,
   Package, PackagePlus, Smartphone, Sun, SunMoon, Warehouse, X, type LucideIcon,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -102,6 +102,7 @@ export function Navbar() {
   const SECCIONES_TECNICO: SeccionNav[] = tecnico ? [
     { label: "Mis SOT", item: { href: "/tecnico", label: "Mis SOT", icon: Smartphone, permiso: "ver_dashboard" } },
     ...(auth.usuario?.almacenId ? [{ label: "Mi stock", item: { href: `/stock/${auth.usuario.almacenId}`, label: "Mi stock", icon: Package, permiso: "ver_dashboard" as Permiso } }] : []),
+    { label: "Mi asistencia", item: { href: "/asistencia", label: "Mi asistencia", icon: Fingerprint, permiso: "ver_dashboard" } },
   ] : [];
   // Secciones/grupos visibles según el rol
   const visibles = tecnico ? SECCIONES_TECNICO : SECCIONES.map((s): SeccionNav | null => {

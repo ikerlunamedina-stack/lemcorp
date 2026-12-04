@@ -68,6 +68,8 @@ export function rutaPermitidaTecnico(pathname: string, metodo: string, almacenId
   // Pedir reabastecimiento y confirmar lo que recibe (la API comprueba que sea de SU almacén)
   // Su bloc de notas y su horario personales (cada API filtra por el propio usuario)
   if (pathname === "/api/v1/mis-notas" || pathname === "/api/v1/mi-horario") return true;
+  // Su asistencia: marca entrada/salida y ve su horario (la API solo toca lo del propio usuario)
+  if (pathname === "/asistencia" || pathname === "/api/v1/asistencia") return true;
   if (pathname === "/api/v1/reabastecimiento") return metodo === "GET" || metodo === "POST";
   if (/^\/api\/v1\/reabastecimiento\/[^/]+$/.test(pathname)) return metodo === "POST";
   if (/^\/api\/v1\/ordenes(\/[^/]+)?$/.test(pathname) && pathname !== "/api/v1/ordenes/carga") return metodo !== "POST" || pathname !== "/api/v1/ordenes";
@@ -110,6 +112,7 @@ export const MODULOS: ModuloPermiso[] = [
   { id: "cuadre", label: "Cuadre por técnico", grupo: "Reportes", paginas: ["/cuadre"], apis: ["/api/v1/cuadre"] },
   { id: "consumo", label: "Consumo por SOT", grupo: "Reportes", paginas: ["/consumo"], apis: ["/api/v1/consumo"] },
   { id: "herramientas", label: "Herramientas y EPP", grupo: "Reportes", paginas: ["/herramientas"], apis: ["/api/v1/herramientas"] },
+  { id: "personal", label: "Horarios y asistencia del equipo", grupo: "Personal", paginas: ["/personal"], apis: ["/api/v1/personal"] },
   { id: "pistolear", label: "Pistolear series", grupo: "Herramientas", paginas: ["/pistolear"] },
   { id: "horario", label: "Horario", grupo: "Herramientas", paginas: ["/horario"] },
   { id: "historial", label: "Historial de cambios", grupo: "Herramientas", paginas: ["/historial"], apis: ["/api/v1/historial"] },

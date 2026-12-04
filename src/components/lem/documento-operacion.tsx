@@ -399,8 +399,10 @@ export function DocumentoOperacion({ clase, id, inicial }: {
     if (estado !== "BORRADOR" && docId && guia.trim() !== (doc?.documento ?? "")) {
       await api(`/api/v1/documentos/${docId}`, { method: "PATCH", body: JSON.stringify({ documento: guia }) });
     }
-    const r = await api<{ documento: DocServidor }>(`/api/v1/documentos/${docId}`, { method: "POST", body: JSON.stringify({ accion }) });
+    const r = await api<{ documento: DocServidor; aviso?: string }>(`/api/v1/documentos/${docId}`, { method: "POST", body: JSON.stringify({ accion }) });
     toast({ title: MENSAJE_ACCION[accion], description: r.documento.referencia ?? undefined });
+    // Despacho fuera del horario de despacho: se hizo igual, pero se avisa (queda en el historial)
+    if (r.aviso) toast({ title: "Fuera de horario", description: r.aviso, variant: "destructive" });
     if (!id) { MEMORIA.docs.set(r.documento.id, r.documento); router.replace(`/${clase}/${docId}`); }
     else cargarDoc(r.documento);
   });

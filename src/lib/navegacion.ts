@@ -1,6 +1,6 @@
 // Estructura de navegación única: la usan la barra superior, el menú móvil y las migas de pan.
 import {
-  ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Coins, Cpu,
+  ArrowDownToLine, ArrowLeftRight, Clock, Fingerprint, Users, ArrowUpFromLine, BarChart3, Bell, Boxes, Building2, Calendar, ClipboardCheck, ClipboardList, Coins, Cpu,
   FileText, Flag, Gauge, Handshake, HardHat, Scale, Hash, History, LayoutDashboard, ListChecks, ListTree, Network, Package, ScanLine, Settings, ShieldCheck, Sparkles,
   Smartphone, StickyNote, Tags, TrendingDown, Truck, Undo2, Upload, UserCog, Warehouse, type LucideIcon,
 } from "lucide-react";
@@ -106,6 +106,18 @@ export const SECCIONES: SeccionNav[] = [
           { href: "/alertas", label: "Alertas de stock", icon: Bell, permiso: "ver_notificaciones", heredado: true },
           { href: "/auditoria", label: "Auditoría", icon: ShieldCheck, permiso: "ver_config", heredado: true },
           { href: "/exportar", label: "Exportar datos", icon: FileText, permiso: "ver_inventario", heredado: true },
+        ],
+      },
+    ],
+  },
+  {
+    label: "Personal",
+    grupos: [
+      {
+        items: [
+          { href: "/asistencia", label: "Mi asistencia", icon: Fingerprint, permiso: "ver_dashboard", desc: "Marcar entrada y salida; mi horario" },
+          { href: "/personal", label: "Asistencia del equipo", icon: Users, permiso: "gestionar_personal", desc: "Quién llegó, tardanzas, horas y ubicación" },
+          { href: "/personal/horarios", label: "Horarios por rol", icon: Clock, permiso: "gestionar_personal", desc: "Entrada, despacho y refrigerio de cada rol" },
         ],
       },
     ],

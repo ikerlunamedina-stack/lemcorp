@@ -12,6 +12,7 @@ import { requerirUsuario } from "@/lib/server/auth";
 import { accionDocumento, actualizarDocumento, actualizarGuia, obtenerDocumento } from "@/lib/server/documentos";
 import { ErrorNegocio, respuestaError } from "@/lib/server/inventario";
 import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
+import { avisoDespacho } from "@/lib/server/personal-equipo";
 import { documentoSchema, exigirModuloDocumento, exigirPermisoDocumento, fechaONull } from "../esquema";
 
 export const runtime = "nodejs";
@@ -61,8 +62,10 @@ export async function POST(req: Request, { params }: Ctx) {
       throw new ErrorNegocio(`Este material lo confirma ${actual.confirmaTecnico} desde su celular cuando lo recibe. Así nadie le carga material sin su confirmación.`, 403);
     }
     const resultado = await accionDocumento(id, u.empresaId, accion);
-    await registrar(u, ACCION_DOC[accion] ?? accion, ENTIDAD_DOC[actual.tipo], { id, ref: actual.referencia });
-    return Response.json({ ok: true, documento: resultado });
+    // Despacho (aprobar o validar material que sale) fuera del horario de despacho de la persona: se deja, pero se avisa y se anota
+    const aviso = (accion === "aprobar" || accion === "validar") && (actual.tipo === "TRANSFERENCIA" || actual.tipo === "SALIDA") ? await avisoDespacho(u) : null;
+    await registrar(u, ACCION_DOC[accion] ?? accion, ENTIDAD_DOC[actual.tipo], { id, ref: actual.referencia, detalle: aviso ? "Fuera del horario de despacho" : null });
+    return Response.json({ ok: true, documento: resultado, ...(aviso ? { aviso } : {}) });
   } catch (e) {
     return respuestaError(e);
   }

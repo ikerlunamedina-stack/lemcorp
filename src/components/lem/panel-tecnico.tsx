@@ -11,6 +11,7 @@ import { PageBody, Panel, StatusPill } from "@/components/lem/corp";
 import { Esqueleto, EsqueletoLista } from "@/components/lem/esqueleto";
 import { AvisoDestacado, Dona, RelojFecha, VelocidadOperativa, type AvisoGrande } from "@/components/lem/inicio-piezas";
 import { BlocNotas, HoyHorario } from "@/components/lem/inicio-tecnico";
+import { TarjetaAsistencia } from "@/components/lem/marcar-asistencia";
 import { MisEquiposTecnico } from "@/components/lem/mis-equipos-tecnico";
 import { Tarjeta } from "@/components/lem/panel-inicio";
 import { DialogoReabastecimiento, PanelReabastecimiento } from "@/components/lem/reabastecimiento-tecnico";
@@ -131,6 +132,9 @@ export function PanelTecnico() {
           </ul>
         </section>
       </div>
+
+      {/* Asistencia: marcar entrada / salida con ubicación (solo el propio técnico, no "Ver como técnico") */}
+      {usuario?.rol === "TECNICO" && <TarjetaAsistencia compacta className="mt-4 lg:max-w-xl" />}
 
       {/* Fila de tarjetas (mismo diseño que el Inicio) */}
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-6">
