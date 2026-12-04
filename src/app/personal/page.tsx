@@ -3,7 +3,7 @@
 // Periodo: hoy / 7 días / este mes / fechas. Exporta a Excel. Las horas son de Perú.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlarmClock, Clock, MapPin, UserCheck, UserX, Users } from "lucide-react";
+import { AlarmClock, Clock, FileCheck, MapPin, UserCheck, UserX, Users } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
 import { useAuth } from "@/components/lem/auth-provider";
 import { DataTable, KpiCard, PageBody, StatusPill, selectCorp, type Columna, type Tono } from "@/components/lem/corp";
@@ -15,13 +15,13 @@ import { useDatos } from "@/lib/hooks/use-datos";
 import { DIAS_CORTOS, diaSemanaDe, duracion, enlaceMapa, horaPeru } from "@/lib/personal-meta";
 import { cn } from "@/lib/utils";
 
-type Estado = "PRESENTE" | "TARDE" | "FALTA" | "SIN_MARCAR" | "TRABAJO_EXTRA";
+type Estado = "PRESENTE" | "TARDE" | "FALTA" | "SIN_MARCAR" | "TRABAJO_EXTRA" | "JUSTIFICADA";
 interface Punto { lat: number; lng: number; precision: number | null }
 interface Fila {
   id: string; usuarioId: string; nombre: string; usuario: string; rol: RolUsuario; rolNombre: string | null; almacen: string | null; dia: string;
   horario: string | null; entrada: string | null; salida: string | null; enTurno: boolean;
   minutosTarde: number; minutosSalioAntes: number; minutosTrabajados: number; marcas: number;
-  ubicacionEntrada: Punto | null; ubicacionSalida: Punto | null; estado: Estado;
+  ubicacionEntrada: Punto | null; ubicacionSalida: Punto | null; estado: Estado; justificacion: string | null;
 }
 interface Respuesta { ok: boolean; error?: string; desde: string; hasta: string; hoy: string; filas: Fila[] }
 
@@ -31,6 +31,7 @@ const ESTADO: Record<Estado, { label: string; tono: Tono }> = {
   FALTA: { label: "Faltó", tono: "danger" },
   SIN_MARCAR: { label: "Aún no marca", tono: "neutral" },
   TRABAJO_EXTRA: { label: "Fuera de horario", tono: "info" },
+  JUSTIFICADA: { label: "Justificada", tono: "primary" },
 };
 
 const sumarDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -86,7 +87,16 @@ export default function AsistenciaEquipoPage() {
     { id: "horas", header: "Horas", align: "right", sortValue: (f) => f.minutosTrabajados, exportValue: (f) => Math.round(f.minutosTrabajados / 6) / 10, exportHeader: "Horas trabajadas", cell: (f) => f.minutosTrabajados ? <span className="tabular-nums">{duracion(f.minutosTrabajados)}</span> : <span className="text-muted-foreground">—</span> },
     { id: "lugarE", header: "Lugar entrada", exportValue: (f) => (f.ubicacionEntrada ? enlaceMapa(f.ubicacionEntrada.lat, f.ubicacionEntrada.lng) : ""), cell: (f) => f.entrada ? lugar(f.ubicacionEntrada) : <span className="text-muted-foreground">—</span> },
     { id: "lugarS", header: "Lugar salida", hidden: true, exportValue: (f) => (f.ubicacionSalida ? enlaceMapa(f.ubicacionSalida.lat, f.ubicacionSalida.lng) : ""), cell: (f) => f.salida ? lugar(f.ubicacionSalida) : <span className="text-muted-foreground">—</span> },
-    { id: "estado", header: "Estado", sortValue: (f) => ESTADO[f.estado].label, cell: (f) => <StatusPill tone={ESTADO[f.estado].tono}>{ESTADO[f.estado].label}</StatusPill> },
+    {
+      id: "estado", header: "Estado", sortValue: (f) => ESTADO[f.estado].label,
+      exportValue: (f) => `${ESTADO[f.estado].label}${f.justificacion === "PENDIENTE" ? " (justificación por revisar)" : ""}`,
+      cell: (f) => (
+        <span className="flex flex-wrap gap-1">
+          <StatusPill tone={ESTADO[f.estado].tono}>{ESTADO[f.estado].label}</StatusPill>
+          {f.justificacion === "PENDIENTE" && <Link href="/personal/justificaciones"><StatusPill tone="warn">Justificación por revisar</StatusPill></Link>}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -98,7 +108,12 @@ export default function AsistenciaEquipoPage() {
             <h1 className="flex items-center gap-2 text-[18px] font-bold tracking-tight"><Users className="h-5 w-5 text-muted-foreground" /> Asistencia del equipo</h1>
             <p className="text-[12px] text-muted-foreground">Quién llegó, a qué hora, con cuánta tardanza, cuántas horas trabajó y desde dónde marcó.</p>
           </div>
-          {puede && <Button asChild variant="outline"><Link href="/personal/horarios"><Clock className="h-4 w-4" /> Horarios por rol</Link></Button>}
+          {puede && (
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline"><Link href="/personal/justificaciones"><FileCheck className="h-4 w-4" /> Justificaciones</Link></Button>
+              <Button asChild variant="outline"><Link href="/personal/horarios"><Clock className="h-4 w-4" /> Horarios por rol</Link></Button>
+            </div>
+          )}
         </div>
 
         {usuario && !puede ? (

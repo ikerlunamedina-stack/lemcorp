@@ -6,6 +6,7 @@
 import type { RolUsuario, UsuarioSesion } from "@/lib/auth-shared";
 import { db } from "@/lib/db";
 import { ErrorNegocio } from "@/lib/server/inventario";
+import { justificadasEntre } from "@/lib/server/tareas-justificaciones";
 import {
   HORA_VALIDA, ROLES_HORARIO, TIPOS_HORARIO, aMinutos, bloquesDe, dentroDe, diaSemanaDe, horaPeru, minutosTarde, minutosTrabajados,
   textoBloques, tieneHorario, type BloqueHorario, type TipoHorario, type TipoMarca,
@@ -162,7 +163,7 @@ function diasEntre(desde: string, hasta: string) {
   return out;
 }
 
-export type EstadoDia = "PRESENTE" | "TARDE" | "FALTA" | "SIN_MARCAR" | "LIBRE" | "TRABAJO_EXTRA";
+export type EstadoDia = "PRESENTE" | "TARDE" | "FALTA" | "SIN_MARCAR" | "LIBRE" | "TRABAJO_EXTRA" | "JUSTIFICADA";
 
 /**
  * Una fila por persona y día del periodo: primera entrada, última salida, horas trabajadas, tardanza, ubicación y estado.
@@ -177,10 +178,11 @@ export async function asistenciaEquipo(u: Quien, desdeTxt?: string | null, hasta
   const dias = diasEntre(desde, hasta);
   if (dias.length > 62) throw new ErrorNegocio("Elige un periodo de hasta 62 días");
 
-  const [personas, bloques, marcas] = await Promise.all([
+  const [personas, bloques, marcas, justificaciones] = await Promise.all([
     personasDeEmpresa(u.empresaId),
     horariosDeEmpresa(u.empresaId),
     db.asistencia.findMany({ where: { empresaId: u.empresaId, dia: { gte: desde, lte: hasta } }, select: { ...CAMPOS_MARCA, usuarioId: true }, orderBy: { fecha: "asc" } }),
+    justificadasEntre(u.empresaId, desde, hasta),
   ]);
   const porPersonaDia = new Map<string, typeof marcas>();
   for (const m of marcas) {
@@ -194,7 +196,8 @@ export async function asistenciaEquipo(u: Quien, desdeTxt?: string | null, hasta
     for (const dia of dias) {
       const jornada = bloquesDe(bloques, persona, "JORNADA", diaSemanaDe(dia));
       const ms = porPersonaDia.get(`${p.id}|${dia}`) ?? [];
-      if (!jornada.length && !ms.length) continue;
+      const js = justificaciones.get(`${p.id}|${dia}`) ?? [];
+      if (!jornada.length && !ms.length && !js.length) continue;
       const entradas = ms.filter((m) => m.tipo === "ENTRADA"), salidas = ms.filter((m) => m.tipo === "SALIDA");
       const primera = entradas[0] ?? null, ultimaSalida = salidas.at(-1) ?? null;
       const conMin = ms.map((m) => ({ tipo: m.tipo, minutos: horaPeru(m.fecha).minutos }));
@@ -206,6 +209,9 @@ export async function asistenciaEquipo(u: Quien, desdeTxt?: string | null, hasta
       if (!ms.length) estado = esHoy ? "SIN_MARCAR" : "FALTA";
       else if (!jornada.length) estado = "TRABAJO_EXTRA";
       else estado = (primera?.minutosTarde ?? 0) > 0 ? "TARDE" : "PRESENTE";
+      // Falta o tardanza con justificación aprobada: cuenta como justificada
+      const aprobada = js.find((j) => j.estado === "APROBADA");
+      if (aprobada && (estado === "FALTA" || estado === "TARDE" || estado === "SIN_MARCAR")) estado = "JUSTIFICADA";
       filas.push({
         id: `${p.id}|${dia}`, usuarioId: p.id, nombre: p.nombre, usuario: p.usuario, rol: p.rol,
         rolNombre: p.rolEmpresa?.nombre ?? null, almacen: p.almacen?.nombre ?? null, dia,
@@ -217,6 +223,7 @@ export async function asistenciaEquipo(u: Quien, desdeTxt?: string | null, hasta
         ubicacionEntrada: primera?.lat != null && primera.lng != null ? { lat: primera.lat, lng: primera.lng, precision: primera.precision } : null,
         ubicacionSalida: ultimaSalida?.lat != null && ultimaSalida.lng != null ? { lat: ultimaSalida.lat, lng: ultimaSalida.lng, precision: ultimaSalida.precision } : null,
         estado,
+        justificacion: js.find((j) => j.estado === "APROBADA")?.estado ?? js.find((j) => j.estado === "PENDIENTE")?.estado ?? (js[0]?.estado ?? null),
       });
     }
   }

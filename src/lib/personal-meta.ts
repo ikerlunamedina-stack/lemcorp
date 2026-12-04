@@ -99,3 +99,31 @@ export function minutosTrabajados(marcas: { tipo: string; minutos: number }[], h
 
 /** Enlace a Google Maps con el punto donde marcó */
 export const enlaceMapa = (lat: number, lng: number) => `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+
+// ─────────── Tareas ───────────
+
+export type EstadoTarea = "PENDIENTE" | "EN_CURSO" | "HECHA" | "CANCELADA";
+export type PrioridadTarea = "BAJA" | "MEDIA" | "ALTA";
+export const ESTADO_TAREA: Record<EstadoTarea, string> = { PENDIENTE: "Pendiente", EN_CURSO: "En curso", HECHA: "Hecha", CANCELADA: "Cancelada" };
+export const PRIORIDAD_TAREA: Record<PrioridadTarea, string> = { BAJA: "Baja", MEDIA: "Media", ALTA: "Alta" };
+
+/** Situación del plazo de una tarea abierta: vencida, vence hoy, vence pronto (≤ 2 días) o a tiempo. */
+export function plazoTarea(fechaLimite: string | Date | null, estado: string, ahora = new Date()) {
+  if (!fechaLimite || estado === "HECHA" || estado === "CANCELADA") return null;
+  const limite = new Date(fechaLimite);
+  const diaLimite = horaPeru(limite).dia, hoy = horaPeru(ahora).dia;
+  const dias = Math.round((Date.parse(`${diaLimite}T12:00:00Z`) - Date.parse(`${hoy}T12:00:00Z`)) / 86_400_000);
+  if (limite.getTime() < ahora.getTime()) return { tipo: "VENCIDA" as const, dias, texto: dias < 0 ? `Venció hace ${-dias} día${dias === -1 ? "" : "s"}` : "Venció hoy" };
+  if (dias === 0) return { tipo: "HOY" as const, dias, texto: "Vence hoy" };
+  if (dias <= 2) return { tipo: "PRONTO" as const, dias, texto: dias === 1 ? "Vence mañana" : `Vence en ${dias} días` };
+  return { tipo: "A_TIEMPO" as const, dias, texto: `Vence en ${dias} días` };
+}
+
+// ─────────── Justificaciones ───────────
+
+export type TipoJustificacion = "TARDANZA" | "FALTA" | "SALIDA_TEMPRANA" | "OLVIDO_MARCA" | "OTRO";
+export const TIPO_JUSTIFICACION: Record<TipoJustificacion, string> = {
+  TARDANZA: "Tardanza", FALTA: "Falta", SALIDA_TEMPRANA: "Salida temprana", OLVIDO_MARCA: "Olvidé marcar", OTRO: "Otro",
+};
+export type EstadoJustificacion = "PENDIENTE" | "APROBADA" | "RECHAZADA";
+export const ESTADO_JUSTIFICACION: Record<EstadoJustificacion, string> = { PENDIENTE: "Por revisar", APROBADA: "Aprobada", RECHAZADA: "Rechazada" };

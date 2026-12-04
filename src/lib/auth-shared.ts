@@ -70,6 +70,8 @@ export function rutaPermitidaTecnico(pathname: string, metodo: string, almacenId
   if (pathname === "/api/v1/mis-notas" || pathname === "/api/v1/mi-horario") return true;
   // Su asistencia: marca entrada/salida y ve su horario (la API solo toca lo del propio usuario)
   if (pathname === "/asistencia" || pathname === "/api/v1/asistencia") return true;
+  // Sus tareas y sus justificaciones (cada API filtra lo del propio usuario)
+  if (pathname === "/tareas" || pathname === "/api/v1/tareas" || pathname === "/api/v1/justificaciones") return true;
   if (pathname === "/api/v1/reabastecimiento") return metodo === "GET" || metodo === "POST";
   if (/^\/api\/v1\/reabastecimiento\/[^/]+$/.test(pathname)) return metodo === "POST";
   if (/^\/api\/v1\/ordenes(\/[^/]+)?$/.test(pathname) && pathname !== "/api/v1/ordenes/carga") return metodo !== "POST" || pathname !== "/api/v1/ordenes";

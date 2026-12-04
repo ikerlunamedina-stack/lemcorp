@@ -7,13 +7,29 @@ import type { UsuarioSesion } from "@/lib/auth-shared";
 import { db } from "@/lib/db";
 import { MARCA_PEDIDO_TECNICO } from "@/lib/reabastecimiento-meta";
 import { puestaAPunto } from "@/lib/server/puesta-a-punto";
+import { contarPendientesPersonal } from "@/lib/server/tareas-justificaciones";
 
 export interface Aviso { id: string; titulo: string; detalle: string; href: string; n: number; tono: "warn" | "info" | "danger" | "neutral" }
 
 const MARCAS = [MARCA_PEDIDO_TECNICO, "PEDIDO DEL TÉCNICO"];
 const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n === 1 ? s : p}`;
 
+/** Avisos de la sección Personal (todos los roles): mis tareas y, para logística, justificaciones por revisar y tareas vencidas. */
+async function avisosPersonal(u: UsuarioSesion): Promise<Aviso[]> {
+  const c = await contarPendientesPersonal(u);
+  const out: Aviso[] = [];
+  if (c.mias > 0) out.push({ id: "tareas", titulo: c.miasVencidas ? "Tareas vencidas" : "Mis tareas", detalle: c.miasVencidas ? `${plural(c.miasVencidas, "tarea")} pasó su plazo · ${plural(c.mias, "abierta")}` : plural(c.mias, "tarea abierta", "tareas abiertas"), href: "/tareas", n: c.mias, tono: c.miasVencidas ? "danger" : "info" });
+  if (c.porRevisar > 0) out.push({ id: "justificaciones", titulo: "Justificaciones por revisar", detalle: plural(c.porRevisar, "justificación", "justificaciones"), href: "/personal/justificaciones", n: c.porRevisar, tono: "warn" });
+  if (c.vencidasEquipo > 0) out.push({ id: "tareas-equipo", titulo: "Tareas del equipo vencidas", detalle: plural(c.vencidasEquipo, "tarea"), href: "/tareas?vista=equipo", n: c.vencidasEquipo, tono: "warn" });
+  return out;
+}
+
 export async function avisosDe(u: UsuarioSesion): Promise<Aviso[]> {
+  const [personal, operacion] = await Promise.all([avisosPersonal(u), avisosOperacion(u)]);
+  return [...personal, ...operacion];
+}
+
+async function avisosOperacion(u: UsuarioSesion): Promise<Aviso[]> {
   const e = u.empresaId;
   const avisos: Aviso[] = [];
   const add = (a: Aviso) => { if (a.n > 0) avisos.push(a); };

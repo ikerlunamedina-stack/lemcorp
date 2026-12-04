@@ -580,6 +580,53 @@ model Asistencia {
   @@index([usuarioId, dia])
 }
 
+/// Tareas del equipo (sección Personal): el ADMIN / logística las asigna a una persona con un plazo aproximado.
+/// estado: PENDIENTE → EN_CURSO → HECHA (o CANCELADA). prioridad: BAJA · MEDIA · ALTA.
+/// Sin claves foráneas (como Auditoria): se conserva aunque se borre el usuario.
+model Tarea {
+  id          String    @id @default(cuid())
+  empresaId   String
+  titulo      String
+  descripcion String?
+  asignadoId  String
+  creadoPorId String
+  creadoPor   String
+  prioridad   String    @default("MEDIA")
+  estado      String    @default("PENDIENTE")
+  fechaLimite DateTime?
+  /// Lo que anota quien la hace al terminar (o el motivo al cancelarla)
+  nota        String?
+  iniciadaEn  DateTime?
+  terminadaEn DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([empresaId, estado])
+  @@index([asignadoId, estado])
+}
+
+/// Justificaciones de asistencia: la persona explica una tardanza, falta o salida temprana de un día y el ADMIN /
+/// logística la aprueba o la rechaza. Si el ADMIN la registra él mismo, queda aprobada. estado: PENDIENTE · APROBADA · RECHAZADA.
+model Justificacion {
+  id            String    @id @default(cuid())
+  empresaId     String
+  usuarioId     String
+  /// Día justificado en hora de Perú (AAAA-MM-DD)
+  dia           String
+  tipo          String
+  motivo        String
+  estado        String    @default("PENDIENTE")
+  revisadoPorId String?
+  revisadoPor   String?
+  revisadoEn    DateTime?
+  respuesta     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([empresaId, estado])
+  @@index([usuarioId, dia])
+}
+
 model Sesion {
   id        String   @id @default(cuid())
   /// sha256 del token de la cookie (el token en claro nunca se guarda)

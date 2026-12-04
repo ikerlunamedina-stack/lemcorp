@@ -168,6 +168,8 @@ function Marco({ children, isChat = false }: AppShellProps) {
       "/asistencia": "Mi asistencia",
       "/personal": "Asistencia del equipo",
       "/personal/horarios": "Horarios por rol",
+      "/personal/justificaciones": "Justificaciones",
+      "/tareas": "Tareas",
       "/equipos-anterior": "Equipos (sistema anterior)",
       "/series": "Series",
       "/despachos": "Despachos",
