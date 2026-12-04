@@ -251,7 +251,7 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
       const p = prodPorSku.get(it.sku.trim().toUpperCase());
       if (!it.sku && !it.producto) { l.estado = "sin_sku"; l.detalle = "Sin SKU"; continue; }
       if (!Number.isInteger(it.cantidad) || it.cantidad <= 0) { l.estado = "sin_cantidad"; l.detalle = "Cantidad vacía o no válida"; continue; }
-      if (!p) { l.estado = "producto_no_existe"; l.detalle = `El SKU ${it.sku || "(vacío)"} no está registrado: los productos se añaden en Recepciones`; continue; }
+      if (!p) { l.estado = "producto_no_existe"; l.detalle = `El SKU ${it.sku || "(vacío)"} no está registrado: créalo primero en Maestros → Productos y recíbelo con una Recepción`; continue; }
       l.productoId = p.id;
       l.producto = p.nombre;
       l.requiereSerie = p.requiereSerie || series.length > 0;
@@ -338,7 +338,7 @@ export async function crearDesdeImportacion(u: UsuarioSesion, ops: OperacionExce
 
 /**
  * Crea de una vez lo que el Excel menciona y no existe (SOLO ADMIN): almacenes de zona y técnicos con su almacén
- * móvil dentro de la zona de origen. NO crea productos, stock ni series: eso entra solo por Recepciones (decisión del dueño).
+ * móvil dentro de la zona de origen. NO crea productos, stock ni series (decisión del dueño): el producto se crea en Maestros → Productos y el material entra por Recepciones.
  */
 export async function crearFaltantes(u: UsuarioSesion, ops: OperacionExcel[]) {
   if (u.rol !== "ADMIN") throw new ErrorNegocio("Solo el administrador puede crear almacenes desde el Excel", 403);

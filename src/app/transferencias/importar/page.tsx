@@ -169,7 +169,7 @@ export default function ImportarTransferenciasPage() {
                     </ul>
                     <p className="mt-1.5 max-w-2xl text-[12px] text-muted-foreground">
                       {esAdmin
-                        ? "Solo se crean almacenes, con los datos del Excel (nombre, código y, para cada técnico, su nombre y DNI). Los productos, el stock y las series no se crean aquí: entran solo por Recepciones."
+                        ? "Solo se crean almacenes, con los datos del Excel (nombre, código y, para cada técnico, su nombre y DNI). Los productos no se crean aquí: se crean en Maestros → Productos y el material entra con una Recepción."
                         : "Solo el administrador puede crearlos. Pídele que suba este mismo Excel y pulse «Crear almacenes que faltan»."}
                     </p>
                     <button type="button" className="mt-1 text-[12px] text-primary underline" onClick={() => setVerFaltantes((v) => !v)}>{verFaltantes ? "Ocultar detalle" : "Ver qué se va a crear"}</button>
