@@ -22,6 +22,8 @@ export interface RespuestaAsistencia {
   marcasHoy: Marca[];
   marcas: Marca[];
   horarioPropio: boolean;
+  /** Si su rol (o él) marca asistencia en su empresa. Por defecto, todos menos el administrador. */
+  debeMarcar?: boolean;
 }
 
 export const URL_ASISTENCIA = "/api/v1/asistencia";
@@ -92,6 +94,18 @@ export function TarjetaAsistencia({ compacta, className }: { compacta?: boolean;
   if (cargando) return <div className={cn("h-40 animate-pulse rounded-xl border border-border bg-card", className)} />;
   if (error || !datos) {
     return <div className={cn("rounded-xl border border-border bg-card p-4 text-[12.5px] text-muted-foreground", className)}>No se pudo cargar tu asistencia{error ? `: ${error}` : ""}.</div>;
+  }
+
+  // Su rol no marca asistencia (p. ej. el administrador): en el Inicio no se muestra nada; en la página, un aviso
+  if (datos.debeMarcar === false) {
+    if (compacta) return null;
+    return (
+      <div className={cn("rounded-xl border border-border bg-card p-4 text-[12.5px]", className)}>
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"><Fingerprint className="h-3.5 w-3.5" /> Mi asistencia</p>
+        <p className="mt-2 font-medium">Tu rol no marca asistencia.</p>
+        <p className="mt-1 text-muted-foreground">Lo decide el administrador en Personal → Horarios por rol.</p>
+      </div>
+    );
   }
 
   const minutosAhora = horaPeru(reloj).minutos;

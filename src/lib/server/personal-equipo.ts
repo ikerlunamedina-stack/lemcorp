@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { ErrorNegocio } from "@/lib/server/inventario";
 import { justificadasEntre } from "@/lib/server/tareas-justificaciones";
 import {
-  HORA_VALIDA, ROLES_HORARIO, TIPOS_HORARIO, aMinutos, bloquesDe, dentroDe, diaSemanaDe, horaPeru, minutosTarde, minutosTrabajados,
+  HORA_VALIDA, ROLES_HORARIO, TIPOS_HORARIO, TIPO_MARCA, debeMarcar, aMinutos, bloquesDe, dentroDe, diaSemanaDe, horaPeru, minutosTarde, minutosTrabajados,
   textoBloques, tieneHorario, type BloqueHorario, type TipoHorario, type TipoMarca,
 } from "@/lib/personal-meta";
 
@@ -76,6 +76,23 @@ export async function cambiarBloque(u: Quien, id: string, d: Partial<DatosBloque
   return db.horarioEquipo.update({ where: { id }, data: datos, select: CAMPOS_BLOQUE });
 }
 
+/** Decide si un rol (o una persona) marca asistencia. Sin tablas nuevas: una fila "MARCA" en los horarios. */
+export async function fijarMarca(u: Quien, d: { rol?: string | null; usuarioId?: string | null; marca: boolean }) {
+  exigirLogistica(u);
+  const usuarioId = d.usuarioId?.trim() || null;
+  const rol = usuarioId ? null : d.rol?.trim() || null;
+  if (!usuarioId && !rol) throw new ErrorNegocio("Elige un rol o una persona");
+  if (rol && !ROLES_HORARIO.includes(rol as RolUsuario)) throw new ErrorNegocio("Rol no válido");
+  if (usuarioId && !(await db.usuario.findFirst({ where: { id: usuarioId, empresaId: u.empresaId }, select: { id: true } }))) {
+    throw new ErrorNegocio("Persona no encontrada", 404);
+  }
+  const donde = { empresaId: u.empresaId, tipo: TIPO_MARCA, ...(usuarioId ? { usuarioId } : { rol, usuarioId: null }) };
+  const dias = d.marca ? [1] : [];
+  const actual = await db.horarioEquipo.findFirst({ where: donde, select: { id: true } });
+  if (actual) return db.horarioEquipo.update({ where: { id: actual.id }, data: { dias }, select: CAMPOS_BLOQUE });
+  return db.horarioEquipo.create({ data: { ...donde, dias, horaInicio: "00:00", horaFin: "23:59", tolerancia: 0 }, select: CAMPOS_BLOQUE });
+}
+
 export async function borrarBloque(u: Quien, id: string) {
   exigirLogistica(u);
   const b = await exigirBloque(u.empresaId, id);
@@ -120,13 +137,17 @@ export async function miAsistencia(u: Quien) {
     semana,
     marcasHoy: hoy,
     marcas,
-    horarioPropio: bloques.some((b) => b.usuarioId === u.id),
+    horarioPropio: bloques.some((b) => b.usuarioId === u.id && b.tipo !== TIPO_MARCA),
+    debeMarcar: debeMarcar(bloques, persona),
   };
 }
 
 /** Marca entrada o salida. Alterna sola: si lo último de hoy fue una entrada, toca salida (y al revés). */
 export async function marcar(u: Quien, tipo: TipoMarca, ubicacion: { lat?: number | null; lng?: number | null; precision?: number | null }) {
   if (!esUsuarioReal(u.id)) throw new ErrorNegocio("Este usuario de prueba no puede marcar asistencia");
+  if (!debeMarcar(await horariosDeEmpresa(u.empresaId), { id: u.id, rol: u.rol })) {
+    throw new ErrorNegocio(u.rol === "ADMIN" ? "Como administrador no marcas asistencia" : "Tu rol no marca asistencia en tu empresa", 403);
+  }
   const ahora = horaPeru();
   const ultima = await db.asistencia.findFirst({ where: { usuarioId: u.id, empresaId: u.empresaId, dia: ahora.dia }, orderBy: { fecha: "desc" }, select: { tipo: true, fecha: true } });
   const toca: TipoMarca = ultima?.tipo === "ENTRADA" ? "SALIDA" : "ENTRADA";
@@ -193,6 +214,8 @@ export async function asistenciaEquipo(u: Quien, desdeTxt?: string | null, hasta
   const filas: Record<string, unknown>[] = [];
   for (const p of personas) {
     const persona = { id: p.id, rol: p.rol };
+    // Quien no marca asistencia (por defecto, el administrador) no sale en el control
+    if (!debeMarcar(bloques, persona)) continue;
     for (const dia of dias) {
       const jornada = bloquesDe(bloques, persona, "JORNADA", diaSemanaDe(dia));
       const ms = porPersonaDia.get(`${p.id}|${dia}`) ?? [];

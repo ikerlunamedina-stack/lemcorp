@@ -13,7 +13,8 @@ import { toast } from "@/hooks/use-toast";
 import { ROL_USUARIO_META, type RolUsuario } from "@/lib/auth-shared";
 import { olvidarDatos, useDatos } from "@/lib/hooks/use-datos";
 import {
-  DIAS_CORTOS, ORDEN_DIAS, ROLES_HORARIO, TIPOS_HORARIO, TIPO_HORARIO_META, type BloqueHorario, type TipoHorario,
+  DIAS_CORTOS, ORDEN_DIAS, ROLES_HORARIO, TIPOS_HORARIO, TIPO_HORARIO_META, TIPO_MARCA, marcaDeRol, marcaPorDefecto,
+  type BloqueHorario, type TipoHorario,
 } from "@/lib/personal-meta";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +43,23 @@ export default function HorariosPage() {
   const [form, setForm] = useState<Form | null>(null);
   const [guardando, setGuardando] = useState(false);
 
-  const bloques = useMemo(() => datos?.bloques ?? [], [datos]);
+  const todos = useMemo(() => datos?.bloques ?? [], [datos]);
+  // Las filas "MARCA" (quién marca asistencia) no son horarios: se muestran como interruptor en cada rol
+  const bloques = useMemo(() => todos.filter((b) => b.tipo !== TIPO_MARCA), [todos]);
+  const marcaRol = (rol: string) => marcaDeRol(todos, rol) ?? marcaPorDefecto(rol);
+  const [cambiandoMarca, setCambiandoMarca] = useState<string | null>(null);
+  const alternarMarca = async (rol: string) => {
+    setCambiandoMarca(rol);
+    try {
+      const nuevo = !marcaRol(rol);
+      await llamar("PUT", { rol, marca: nuevo });
+      toast({ title: nuevo ? `${ROL_USUARIO_META[rol as RolUsuario].label}: marca asistencia` : `${ROL_USUARIO_META[rol as RolUsuario].label}: ya no marca asistencia` });
+    } catch (e) {
+      toast({ title: "No se pudo cambiar", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setCambiandoMarca(null);
+    }
+  };
   const personas = useMemo(() => datos?.personas ?? [], [datos]);
   const nombre = useMemo(() => new Map(personas.map((p) => [p.id, p])), [personas]);
   const cuantos = (rol: string) => personas.filter((p) => p.rol === rol).length;
@@ -129,6 +146,7 @@ export default function HorariosPage() {
             <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-[12px] text-muted-foreground">
               <b className="text-foreground">Cómo funciona:</b> la <b>jornada</b> marca la hora de entrada (con la tolerancia, en minutos, antes de contar tardanza) y de salida.
               El <b>horario de despacho</b> es cuándo se aprueba y valida material que sale: fuera de esa hora Pirwa deja hacerlo, pero avisa y lo anota en el Historial de cambios.
+              Con <b>Marca asistencia</b> eliges qué roles marcan entrada y salida; por defecto todos menos el administrador.
             </div>
 
             {ROLES_HORARIO.map((rol) => {
@@ -136,9 +154,22 @@ export default function HorariosPage() {
               return (
                 <Panel key={rol} flush
                   title={<><Users className="h-3.5 w-3.5" /> {ROL_USUARIO_META[rol].label} <span className="font-normal normal-case tracking-normal">· {cuantos(rol)} persona(s)</span></>}
-                  actions={<Button type="button" size="sm" variant="ghost" onClick={() => setForm({ ...NUEVO, rol, horaInicio: "08:00", horaFin: "18:00" })}><Plus className="h-3.5 w-3.5" /> Agregar</Button>}>
+                  actions={
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" role="switch" aria-checked={marcaRol(rol)} disabled={cambiandoMarca === rol} onClick={() => void alternarMarca(rol)}
+                        title={marcaRol(rol) ? "Este rol marca entrada y salida. Pulsa para quitarlo." : "Este rol no marca asistencia. Pulsa para activarlo."}
+                        className={cn("flex h-7 items-center gap-2 rounded-md border px-2 text-[11.5px] font-medium normal-case tracking-normal transition-colors",
+                          marcaRol(rol) ? "border-ok/30 bg-ok/10 text-foreground" : "border-border text-muted-foreground")}>
+                        <span className={cn("relative h-3.5 w-6 rounded-full transition-colors", marcaRol(rol) ? "bg-ok" : "bg-muted-foreground/40")}>
+                          <span className={cn("absolute top-0.5 h-2.5 w-2.5 rounded-full bg-background transition-all", marcaRol(rol) ? "left-3" : "left-0.5")} />
+                        </span>
+                        {marcaRol(rol) ? "Marca asistencia" : "No marca"}
+                      </button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setForm({ ...NUEVO, rol, horaInicio: "08:00", horaFin: "18:00" })}><Plus className="h-3.5 w-3.5" /> Agregar</Button>
+                    </div>
+                  }>
                   {delRol.length ? <ul className="divide-y divide-border">{TIPOS_HORARIO.flatMap((t) => delRol.filter((b) => b.tipo === t)).map(filaBloque)}</ul>
-                    : <p className="px-4 py-4 text-[12.5px] text-muted-foreground">Sin horario: no se controla la tardanza de este rol.</p>}
+                    : <p className="px-4 py-4 text-[12.5px] text-muted-foreground">{marcaRol(rol) ? "Sin horario: marca asistencia, pero no se controla la tardanza." : "No marca asistencia: no sale en el control del personal."}</p>}
                 </Panel>
               );
             })}

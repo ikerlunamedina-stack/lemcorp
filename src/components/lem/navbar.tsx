@@ -75,7 +75,11 @@ export function Navbar() {
   // Rol a medida: el menú muestra solo sus pantallas (el proxy además bloquea las demás)
   // El Horario usa datos compartidos del sistema anterior: solo lo ve la empresa del dueño
   const SOLO_EMPRESA_DUENA = ["/horario"];
-  const enSuRol = (href: string) => rutaPermitidaModulos(href, auth.usuario?.modulos) && (!SOLO_EMPRESA_DUENA.includes(href) || !!auth.usuario?.empresaDuena);
+  // El administrador controla al personal: no marca asistencia (cada empresa puede cambiarlo en Horarios por rol)
+  const SIN_ADMIN = ["/asistencia"];
+  const enSuRol = (href: string) => rutaPermitidaModulos(href, auth.usuario?.modulos)
+    && (!SOLO_EMPRESA_DUENA.includes(href) || !!auth.usuario?.empresaDuena)
+    && !(SIN_ADMIN.includes(href) && auth.usuario?.rol === "ADMIN");
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const montado = useSyncExternalStore(sinSuscripcion, () => true, () => false);

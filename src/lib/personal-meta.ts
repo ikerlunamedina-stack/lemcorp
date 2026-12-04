@@ -79,6 +79,26 @@ export function minutosTarde(bloquesJornada: BloqueHorario[], minutosMarca: numb
   return tarde > primero.tolerancia ? tarde : 0;
 }
 
+// ─────────── Quién marca asistencia ───────────
+// Se guarda en la misma tabla de horarios (sin tablas nuevas) como una fila de tipo "MARCA" por rol o por persona:
+// dias = [1] → sí marca · dias = [] → no marca. Sin fila: marcan todos menos el administrador (pedido del dueño:
+// el admin controla al personal, no marca). La fila de la persona manda sobre la de su rol.
+export const TIPO_MARCA = "MARCA";
+export const marcaPorDefecto = (rol: string) => rol !== "ADMIN";
+
+/** Lo configurado para un rol (o null si sigue lo de por defecto). */
+export function marcaDeRol(todos: BloqueHorario[], rol: string): boolean | null {
+  const f = todos.find((b) => b.tipo === TIPO_MARCA && !b.usuarioId && b.rol === rol);
+  return f ? f.dias.length > 0 : null;
+}
+
+/** ¿Esta persona debe marcar asistencia? */
+export function debeMarcar(todos: BloqueHorario[], persona: { id: string; rol: string }): boolean {
+  const propia = todos.find((b) => b.tipo === TIPO_MARCA && b.usuarioId === persona.id);
+  if (propia) return propia.dias.length > 0;
+  return marcaDeRol(todos, persona.rol) ?? marcaPorDefecto(persona.rol);
+}
+
 /** ¿Está dentro de alguno de los bloques? */
 export const dentroDe = (bloques: BloqueHorario[], minutos: number) =>
   bloques.some((b) => minutos >= aMinutos(b.horaInicio) && minutos <= aMinutos(b.horaFin));
