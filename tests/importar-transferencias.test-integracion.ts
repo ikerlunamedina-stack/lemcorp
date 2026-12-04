@@ -84,18 +84,19 @@ async function main() {
     const { faltantes: f } = await revisarImportacion(u, nuevas);
     ok(f.almacenes.length === 1 && f.almacenes[0].codigo === "HUBX", "falta 1 zona (HUB NUEVO, código HUBX)");
     ok(f.tecnicos.length === 2 && f.tecnicos.some((t) => t.dni === "40000003" && !t.yaExiste) && f.tecnicos.some((t) => t.dni === "40000002" && t.yaExiste), "faltan 2 técnicos (uno nuevo y uno sin almacén)");
-    ok(f.productos.length === 1 && f.productos[0].requiereSerie && f.productos[0].precio === 99, "falta 1 producto con serie y precio");
+    ok(!("productos" in f), "no propone crear productos (entran solo por Recepciones)");
     let negado = false;
     try { await crearFaltantes(alm, nuevas); } catch { negado = true; }
     ok(negado, "el almacenero no puede crear lo que falta");
     const cf = await crearFaltantes(u, nuevas);
-    ok(cf.creados.almacenes === 1 && cf.creados.tecnicos === 2 && cf.creados.productos === 1 && cf.errores.length === 0, `se crea todo (${JSON.stringify(cf)})`);
+    ok(cf.creados.almacenes === 1 && cf.creados.tecnicos === 2 && cf.errores.length === 0, `se crea todo (${JSON.stringify(cf)})`);
     const nuevoTec = await db.persona.findFirst({ where: { empresaId: e, documento: "40000003" }, include: { almacen: true } });
     const zonaX = await db.almacen.findFirst({ where: { empresaId: e, codigo: "HUBX" } });
     ok(nuevoTec?.almacen?.codigo === "APEREZ" && nuevoTec.almacen.padreId === zonaX?.id && nuevoTec.almacen.tipo === "CONTRATISTA", "técnico nuevo con su almacén APEREZ dentro de HUB NUEVO");
     const { faltantes: f2, operaciones: on } = await revisarImportacion(u, nuevas);
-    ok(f2.almacenes.length + f2.tecnicos.length + f2.productos.length === 0, "después ya no falta nada");
-    ok(on[0].lineas[0].estado === "sin_stock" && on[1].lineasOk === 1, "la ONT sigue sin stock (entra por recepción) y el control al técnico ya pasa");
+    ok(f2.almacenes.length + f2.tecnicos.length === 0, "después ya no falta nada");
+    ok(on[0].lineas[0].estado === "producto_no_existe" && on[1].lineasOk === 1, "la ONT nueva no se crea (producto no existe) y el control al técnico ya pasa");
+    ok(!(await db.producto.findFirst({ where: { empresaId: e, sku: "777" } })), "no se creó ningún producto");
   } finally {
     await db.auditoria.deleteMany({ where: { empresaId: e } }).catch(() => {});
     await db.movimientoItem.deleteMany({ where: { movimiento: { empresaId: e } } });

@@ -12,11 +12,9 @@ import { registrar } from "@/lib/server/auditoria";
 import { crearDocumento, exigirMismaZona } from "@/lib/server/documentos";
 import { exigirPermisoDocumento } from "@/app/api/v1/documentos/esquema";
 import { crearAlmacen, crearObra, crearPersona, ErrorNegocio, normalizarCodigo } from "@/lib/server/inventario";
-import { importarProductos } from "@/lib/server/productos";
 import { reservasPorUbicacion, seriesReservadas } from "@/lib/server/reservas";
 import { limpiarNombre, normalizarNombre } from "@/lib/normalizar";
 import { dniValido, limpiarDni } from "@/lib/dni";
-import { requiereSeriePorNombre } from "@/lib/types";
 
 export interface ItemExcel { sku: string; producto: string; cantidad: number; series: string[]; requiereSerie: boolean; unidad?: string; precioUnitario?: number }
 export interface OperacionExcel {
@@ -77,7 +75,6 @@ export interface Faltantes {
   almacenes: { nombre: string; codigo: string; proyecto: string }[];
   /** Técnicos con su almacén móvil dentro de la zona de origen (o técnicos que ya existen pero sin almacén) */
   tecnicos: { nombre: string; dni: string; almacen: string; codigo: string; zona: string; zonaCodigo: string; yaExiste: boolean }[];
-  productos: { sku: string; nombre: string; udm: string; precio: number | null; requiereSerie: boolean }[];
 }
 
 const prefijoUbic = (u: string) => (u.split("/")[0] ?? "").trim().toUpperCase();
@@ -168,7 +165,7 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
   const previaDe = new Map(previas.map((p) => [p.numeroPedido!, p.referencia]));
 
   // ── Lo que falta crear (solo operaciones INT) ──
-  const faltantes: Faltantes = { almacenes: [], tecnicos: [], productos: [] };
+  const faltantes: Faltantes = { almacenes: [], tecnicos: [] };
   const vistoF = new Set<string>();
   for (const op of ops) {
     if ((op.flujo || "INT").toUpperCase() !== "INT") continue;
@@ -197,15 +194,6 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
         vistoF.add(`A|${norm(almNombre)}`);
         faltantes.almacenes.push({ nombre: almNombre, codigo: prefijoUbic(op.ubicacionDestino), proyecto: limpiarNombre(op.proyectoMacro ?? "") });
       }
-    }
-    for (const it of op.items) {
-      const sku = it.sku.trim().toUpperCase();
-      if (!sku || prodPorSku.has(sku) || vistoF.has(`P|${sku}`) || !limpiarNombre(it.producto)) continue;
-      vistoF.add(`P|${sku}`);
-      faltantes.productos.push({
-        sku, nombre: limpiarNombre(it.producto), udm: limpiarNombre(it.unidad ?? ""), precio: it.precioUnitario && it.precioUnitario > 0 ? it.precioUnitario : null,
-        requiereSerie: it.series.length > 0 || requiereSeriePorNombre(it.producto),
-      });
     }
   }
 
@@ -263,7 +251,7 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
       const p = prodPorSku.get(it.sku.trim().toUpperCase());
       if (!it.sku && !it.producto) { l.estado = "sin_sku"; l.detalle = "Sin SKU"; continue; }
       if (!Number.isInteger(it.cantidad) || it.cantidad <= 0) { l.estado = "sin_cantidad"; l.detalle = "Cantidad vacía o no válida"; continue; }
-      if (!p) { l.estado = "producto_no_existe"; l.detalle = `El SKU ${it.sku || "(vacío)"} no está en tus Productos`; continue; }
+      if (!p) { l.estado = "producto_no_existe"; l.detalle = `El SKU ${it.sku || "(vacío)"} no está registrado: los productos se añaden en Recepciones`; continue; }
       l.productoId = p.id;
       l.producto = p.nombre;
       l.requiereSerie = p.requiereSerie || series.length > 0;
@@ -349,14 +337,14 @@ export async function crearDesdeImportacion(u: UsuarioSesion, ops: OperacionExce
 }
 
 /**
- * Crea de una vez lo que el Excel menciona y no existe (SOLO ADMIN): almacenes de zona, productos y técnicos con su almacén
- * móvil dentro de la zona de origen. No crea stock ni series: el material entra siempre por una recepción.
+ * Crea de una vez lo que el Excel menciona y no existe (SOLO ADMIN): almacenes de zona y técnicos con su almacén
+ * móvil dentro de la zona de origen. NO crea productos, stock ni series: eso entra solo por Recepciones (decisión del dueño).
  */
 export async function crearFaltantes(u: UsuarioSesion, ops: OperacionExcel[]) {
-  if (u.rol !== "ADMIN") throw new ErrorNegocio("Solo el administrador puede crear almacenes, técnicos y productos desde el Excel", 403);
+  if (u.rol !== "ADMIN") throw new ErrorNegocio("Solo el administrador puede crear almacenes desde el Excel", 403);
   const { faltantes } = await revisarImportacion(u, ops);
   const empresaId = u.empresaId;
-  const creados = { almacenes: 0, tecnicos: 0, productos: 0 };
+  const creados = { almacenes: 0, tecnicos: 0 };
   const errores: string[] = [];
   const codigoLibre = async (codigo: string) =>
     codigo && normalizarCodigo(codigo).length >= 2 && !(await db.almacen.findFirst({ where: { empresaId, codigo: normalizarCodigo(codigo) }, select: { id: true } }))
@@ -379,15 +367,6 @@ export async function crearFaltantes(u: UsuarioSesion, ops: OperacionExcel[]) {
       creados.almacenes++;
       await registrar(u, "Creó", "Almacén", { id: alm.id, ref: alm.codigo ?? alm.nombre, detalle: "Desde la importación de transferencias" });
     } catch (e) { errores.push(`Almacén ${a.nombre}: ${e instanceof Error ? e.message : String(e)}`); }
-  }
-
-  if (faltantes.productos.length) {
-    const r = await importarProductos(empresaId, faltantes.productos.map((p) => ({
-      sku: p.sku, nombre: p.nombre, udm: p.udm || null, precio: p.precio, requiereSerie: p.requiereSerie,
-    })));
-    creados.productos = r.creados;
-    for (const e of r.errores) errores.push(`Producto ${e.sku}: ${e.error}`);
-    if (r.creados) await registrar(u, "Importó", "Producto", { detalle: `${r.creados} producto(s) nuevos desde la importación de transferencias` });
   }
 
   for (const t of faltantes.tecnicos) {
