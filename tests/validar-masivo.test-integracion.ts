@@ -41,7 +41,7 @@ async function main() {
     const de = (id: string) => rev.find((r) => r.id === id)!;
     ok(de(A.id).ok, "A (3 de 5) se puede validar");
     ok(!de(B.id).ok && /disponible/i.test(de(B.id).motivo ?? ""), `B no: junto con A no alcanza el stock (${de(B.id).motivo})`);
-    ok(!de(C.id).ok && /guía/i.test(de(C.id).motivo ?? ""), "C no: falta la guía");
+    ok(de(C.id).ok && de(C.id).guiaAuto, "C sin guía sí se puede: se le pondrá guía automática");
     ok(!de(D.id).ok && /serie|disponible/i.test(de(D.id).motivo ?? ""), `D no: el router no está en el origen (${de(D.id).motivo})`);
     ok(!de(E.id).ok && /confirma/i.test(de(E.id).motivo ?? ""), "E no: la entrega al técnico la confirma él");
     ok(de(F.id).ok, "F (router con su serie en el origen) se puede validar");
@@ -54,14 +54,17 @@ async function main() {
     ok(!revAlm[0].ok && /aprobar/i.test(revAlm[0].motivo ?? ""), "el almacenero no puede aprobar un borrador (falta aprobación)");
 
     const r = await validarMasivo(admin, "TRANSFERENCIA", ids);
-    ok(r.validados.length === 2 && r.validados.includes(A.id) && r.validados.includes(F.id), "se validan solo A y F");
+    ok(r.validados.length === 3 && [A.id, C.id, F.id].every((id) => r.validados.includes(id)), "se validan solo A, C y F");
+    const docC = await db.movimiento.findUnique({ where: { id: C.id } });
+    ok(docC?.documento === "GR-000001" && docC.estado === "HECHO", `C quedó con guía automática GR-000001 (${docC?.documento})`);
     const est = new Map((await db.movimiento.findMany({ where: { id: { in: ids } }, select: { id: true, estado: true } })).map((m) => [m.id, m.estado]));
     ok(est.get(A.id) === "HECHO" && est.get(F.id) === "HECHO", "A y F quedan en Hecho");
-    ok([B.id, C.id, D.id, E.id].every((id) => est.get(id) === "BORRADOR"), "los que tenían algo mal siguen en borrador, sin tocar");
+    ok(!(await db.movimiento.findUnique({ where: { id: A.id } }))?.documento?.startsWith("GR-"), "A conserva su guía G-1");
+    ok([B.id, D.id, E.id].every((id) => est.get(id) === "BORRADOR"), "los que tenían algo mal siguen en borrador, sin tocar");
     const sN = await db.stock.findUnique({ where: { ubicacionId_productoId: { ubicacionId: norte.u.id, productoId: control.id } } });
     const sS = await db.stock.findUnique({ where: { ubicacionId_productoId: { ubicacionId: sur.u.id, productoId: control.id } } });
     const eq = await db.equipo.findFirst({ where: { empresaId: e, serie: "RS-1" } });
-    ok(sN?.cantidad === 2 && sS?.cantidad === 3 && eq?.almacenId === norte.a.id, "el stock y la serie se movieron bien");
+    ok(sN?.cantidad === 1 && sS?.cantidad === 4 && eq?.almacenId === norte.a.id, "el stock y la serie se movieron bien");
     const r2 = await revisarMasivo(admin, "TRANSFERENCIA", [A.id]);
     ok(!r2[0].ok && /validado/.test(r2[0].motivo ?? ""), "un documento ya validado no se vuelve a validar");
   } finally {

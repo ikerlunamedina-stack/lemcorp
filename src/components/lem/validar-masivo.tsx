@@ -10,7 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { olvidarDatos } from "@/lib/hooks/use-datos";
 import { ESTADO_DOC, type ClaseDoc, type EstadoDoc } from "@/lib/documentos-meta";
 
-interface Revision { id: string; referencia: string | null; estado: EstadoDoc; ok: boolean; motivo: string | null; pasos: string[] }
+interface Revision { id: string; referencia: string | null; estado: EstadoDoc; ok: boolean; motivo: string | null; pasos: string[]; guiaAuto?: boolean }
 const PASO: Record<string, string> = { revision: "enviar a revisión", aprobar: "aprobar", validar: "validar" };
 
 async function post<T>(clase: ClaseDoc, body: unknown): Promise<T> {
@@ -76,6 +76,11 @@ export function ValidarMasivo({ clase, ids, onCerrar, onListo }: { clase: ClaseD
             <p className="text-[12.5px]">
               <b className="text-ok">{buenos.length}</b> se pueden validar · <b className={malos.length ? "text-danger" : ""}>{malos.length}</b> tienen algo mal y no se tocarán
             </p>
+            {buenos.some((b) => b.guiaAuto) && (
+              <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px] text-muted-foreground">
+                {buenos.filter((b) => b.guiaAuto).length} no tienen guía de remisión: Pirwa les pondrá una guía automática (GR-000001, GR-000002…) al validarlos.
+              </p>
+            )}
             <ul className="divide-y divide-border rounded-md border border-border">
               {[...malos, ...buenos].map((r) => (
                 <li key={r.id} className="flex items-start gap-2 px-3 py-2 text-[12.5px]">
@@ -86,7 +91,7 @@ export function ValidarMasivo({ clase, ids, onCerrar, onListo }: { clase: ClaseD
                       {r.estado && ESTADO_DOC[r.estado] && <StatusPill tone={ESTADO_DOC[r.estado].tone}>{ESTADO_DOC[r.estado].label}</StatusPill>}
                     </p>
                     <p className={r.ok ? "text-muted-foreground" : "text-danger"}>
-                      {r.ok ? `Listo: ${r.pasos.map((p) => PASO[p] ?? p).join(" → ")}` : r.motivo}
+                      {r.ok ? `Listo: ${r.pasos.map((p) => PASO[p] ?? p).join(" → ")}${r.guiaAuto ? " · se le pondrá guía automática" : ""}` : r.motivo}
                     </p>
                   </div>
                 </li>

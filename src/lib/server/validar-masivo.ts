@@ -2,12 +2,14 @@
 // Cada documento seleccionado pasa por los pasos que le falten (enviar a revisión → aprobar → validar) con las MISMAS reglas
 // de siempre. Antes de tocar nada se hace una PRUEBA de todos juntos dentro de una transacción que se deshace al final
 // (cada uno con su punto de guardado): así se detecta el stock que no alcanza (también entre los seleccionados), series que no
-// están en su sitio, falta de guía, etc. Los que fallan la prueba NO se tocan; solo se validan los que pasaron.
+// están en su sitio, etc. Los que fallan la prueba NO se tocan; solo se validan los que pasaron.
+// Guía de remisión (pedido del dueño): en lo masivo, a la recepción o transferencia que no la tenga se le pone una AUTOMÁTICA
+// (GR-000001, GR-000002… correlativo por empresa) justo antes de validarla; queda en el Historial.
 import type { TipoMovimiento } from "@prisma/client";
 import type { UsuarioSesion } from "@/lib/auth-shared";
 import { db } from "@/lib/db";
 import { ACCION_DOC, ENTIDAD_DOC, registrar } from "@/lib/server/auditoria";
-import { accionDocumento, tecnicoQueConfirma, type AccionDocumento } from "@/lib/server/documentos";
+import { accionDocumento, actualizarGuia, tecnicoQueConfirma, type AccionDocumento } from "@/lib/server/documentos";
 import { aplicarStock, ErrorNegocio, normalizarMovimiento, resolverContexto } from "@/lib/server/inventario";
 import { exigirDisponible } from "@/lib/server/reservas";
 import { avisoDespacho } from "@/lib/server/personal-equipo";
@@ -16,7 +18,16 @@ import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
 
 export const MAX_MASIVO = 50;
 
-export interface RevisionMasiva { id: string; referencia: string | null; estado: string; ok: boolean; motivo: string | null; pasos: AccionDocumento[] }
+export interface RevisionMasiva { id: string; referencia: string | null; estado: string; ok: boolean; motivo: string | null; pasos: AccionDocumento[]; guiaAuto: boolean }
+
+export const PREFIJO_GUIA_AUTO = "GR-";
+
+/** Siguientes guías automáticas de la empresa (GR-000001…), a partir de la mayor ya usada. */
+async function guiasAutomaticas(empresaId: string, cuantas: number) {
+  const usadas = await db.movimiento.findMany({ where: { empresaId, documento: { startsWith: PREFIJO_GUIA_AUTO } }, select: { documento: true } });
+  let n = usadas.reduce((max, m) => Math.max(max, Number(/^GR-(\d+)$/.exec(m.documento ?? "")?.[1] ?? 0)), 0);
+  return Array.from({ length: cuantas }, () => `${PREFIJO_GUIA_AUTO}${String(++n).padStart(6, "0")}`);
+}
 
 const PASOS: Record<string, AccionDocumento[]> = { BORRADOR: ["revision", "aprobar", "validar"], EN_REVISION: ["aprobar", "validar"], LISTO: ["validar"] };
 const textoError = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -38,7 +49,7 @@ export async function revisarMasivo(u: UsuarioSesion, tipo: TipoMovimiento, ids:
   // 1) Reglas que no necesitan mover nada
   for (const id of ids) {
     const d = porId.get(id);
-    const r: RevisionMasiva = { id, referencia: d?.referencia ?? null, estado: d?.estado ?? "", ok: false, motivo: null, pasos: PASOS[d?.estado ?? ""] ?? [] };
+    const r: RevisionMasiva = { id, referencia: d?.referencia ?? null, estado: d?.estado ?? "", ok: false, motivo: null, pasos: PASOS[d?.estado ?? ""] ?? [], guiaAuto: false };
     salida.push(r);
     if (!d) { r.motivo = "Documento no encontrado"; continue; }
     if (d.estado === "HECHO") { r.motivo = "Ya está validado"; continue; }
@@ -52,7 +63,7 @@ export async function revisarMasivo(u: UsuarioSesion, tipo: TipoMovimiento, ids:
       const tec = await tecnicoQueConfirma(d);
       if (tec) throw new ErrorNegocio(`Lo confirma ${tec.nombre} desde su celular cuando recibe el material`);
       if (!d.items.length) throw new ErrorNegocio("No tiene productos");
-      if ((tipo === "ENTRADA" || tipo === "TRANSFERENCIA") && !d.documento) throw new ErrorNegocio("Falta la guía de remisión");
+      r.guiaAuto = (tipo === "ENTRADA" || tipo === "TRANSFERENCIA") && !d.documento?.trim();
       const sinSerie = d.items.find((i) => i.producto.requiereSerie && i.series.length !== i.cantidad);
       if (sinSerie) throw new ErrorNegocio(`${sinSerie.producto.nombre}: lleva ${sinSerie.series.length} de ${sinSerie.cantidad} serie(s)`);
       aProbar.push({ r, d });
@@ -103,9 +114,16 @@ export async function validarMasivo(u: UsuarioSesion, tipo: TipoMovimiento, ids:
   const validados: string[] = [];
   const fallidos: { id: string; referencia: string | null; motivo: string }[] = revision.filter((r) => !r.ok).map((r) => ({ id: r.id, referencia: r.referencia, motivo: r.motivo ?? "No se puede validar" }));
   let fueraDeHorario: string | null = null;
-  for (const r of revision.filter((x) => x.ok)) {
+  const buenos = revision.filter((x) => x.ok);
+  const guias = await guiasAutomaticas(u.empresaId, buenos.filter((r) => r.guiaAuto).length);
+  for (const r of buenos) {
     let paso: AccionDocumento | null = null;
     try {
+      if (r.guiaAuto) {
+        const guia = guias.shift()!;
+        await actualizarGuia(r.id, u.empresaId, guia, tipo);
+        await registrar(u, "Completó la guía", ENTIDAD_DOC[tipo], { id: r.id, ref: r.referencia, detalle: `Guía automática ${guia} (validación masiva)` });
+      }
       for (paso of r.pasos) {
         await accionDocumento(r.id, u.empresaId, paso, tipo);
         await registrar(u, ACCION_DOC[paso] ?? paso, ENTIDAD_DOC[tipo], { id: r.id, ref: r.referencia, detalle: paso === "validar" ? "Validación masiva" : null });
