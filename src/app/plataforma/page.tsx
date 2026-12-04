@@ -7,6 +7,7 @@ import { Check, Copy, KeyRound, Loader2, MoreHorizontal, Plus, Power } from "luc
 import { AppShell } from "@/components/lem/app-shell";
 import { useAuth } from "@/components/lem/auth-provider";
 import { DataTable, Field, PageBody, StatusPill, type Columna } from "@/components/lem/corp";
+import { PrepararPersonal } from "@/components/lem/preparar-personal";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -117,6 +118,7 @@ export default function PlataformaPage() {
               </div>
               <Button size="sm" onClick={() => setAlta(true)}><Plus className="h-4 w-4" /> Nueva empresa</Button>
             </div>
+            <PrepararPersonal />
             {error && <p className="mb-3 rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-[12.5px]">No se pudo cargar: {error}</p>}
             <DataTable
               exportar="empresas-clientes"

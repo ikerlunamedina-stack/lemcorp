@@ -798,6 +798,10 @@ export function respuestaError(e: unknown) {
   if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
     return Response.json({ ok: false, error: "Registro no encontrado" }, { status: 404 });
   }
+  // Tabla que aún no existe (p. ej. la sección Personal antes de prepararla): mensaje claro en vez de "error interno"
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2021") {
+    return Response.json({ ok: false, error: "Esta sección aún no está activada en Pirwa. El dueño de la plataforma debe pulsar \"Preparar sección Personal\" en Empresas clientes." }, { status: 503 });
+  }
   console.error("[api/v1]", e);
   return Response.json({ ok: false, error: "Error interno del servidor" }, { status: 500 });
 }
