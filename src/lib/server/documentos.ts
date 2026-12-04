@@ -121,7 +121,7 @@ async function exigirAlmacenNoTecnico(
  * (Almacén Norte solo entrega a las cuadrillas del Norte; un técnico del Norte devuelve a Almacén Norte.)
  * Los técnicos sin zona asignada no tienen esta restricción.
  */
-function exigirMismaZona(
+export function exigirMismaZona(
   op: TipoOperacion,
   origen?: { nombre: string; padreId: string | null; id: string },
   destino?: { nombre: string; padreId: string | null; id: string },
