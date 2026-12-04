@@ -11,13 +11,16 @@ import type { UsuarioSesion } from "@/lib/auth-shared";
 import { registrar } from "@/lib/server/auditoria";
 import { crearDocumento, exigirMismaZona } from "@/lib/server/documentos";
 import { exigirPermisoDocumento } from "@/app/api/v1/documentos/esquema";
-import { ErrorNegocio } from "@/lib/server/inventario";
+import { crearAlmacen, crearObra, crearPersona, ErrorNegocio, normalizarCodigo } from "@/lib/server/inventario";
+import { importarProductos } from "@/lib/server/productos";
 import { reservasPorUbicacion, seriesReservadas } from "@/lib/server/reservas";
-import { normalizarNombre } from "@/lib/normalizar";
+import { limpiarNombre, normalizarNombre } from "@/lib/normalizar";
+import { dniValido, limpiarDni } from "@/lib/dni";
+import { requiereSeriePorNombre } from "@/lib/types";
 
-export interface ItemExcel { sku: string; producto: string; cantidad: number; series: string[]; requiereSerie: boolean }
+export interface ItemExcel { sku: string; producto: string; cantidad: number; series: string[]; requiereSerie: boolean; unidad?: string; precioUnitario?: number }
 export interface OperacionExcel {
-  nOperacion: string; flujo: string; tipoOperacion: string;
+  nOperacion: string; flujo: string; tipoOperacion: string; proyectoMacro?: string;
   almacenOrigen: string; ubicacionOrigen: string; almacenDestino: string; ubicacionDestino: string;
   razonSocialDestino: string; rucDniDestino: string; tecnico: string;
   guiaRemision: string; fechaTraslado: number | null; observaciones: string;
@@ -68,8 +71,19 @@ type AlmacenInfo = {
   ubicaciones: { id: string; codigo: string; ruta: string; principal: boolean }[];
 };
 
+/** Lo que el Excel menciona y no existe en la empresa (el ADMIN lo puede crear de una vez). */
+export interface Faltantes {
+  /** Almacenes de zona (origen, o destino que no es de un técnico) */
+  almacenes: { nombre: string; codigo: string; proyecto: string }[];
+  /** Técnicos con su almacén móvil dentro de la zona de origen (o técnicos que ya existen pero sin almacén) */
+  tecnicos: { nombre: string; dni: string; almacen: string; codigo: string; zona: string; zonaCodigo: string; yaExiste: boolean }[];
+  productos: { sku: string; nombre: string; udm: string; precio: number | null; requiereSerie: boolean }[];
+}
+
+const prefijoUbic = (u: string) => (u.split("/")[0] ?? "").trim().toUpperCase();
+
 /** Revisa las operaciones del Excel contra el stock real de la empresa del usuario. No escribe nada. */
-export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]): Promise<OperacionRevisada[]> {
+export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]): Promise<{ operaciones: OperacionRevisada[]; faltantes: Faltantes }> {
   const empresaId = u.empresaId;
   const [almacenesDb, personas, productos] = await Promise.all([
     db.almacen.findMany({
@@ -79,7 +93,7 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
         ubicaciones: { where: { activo: true }, select: { id: true, codigo: true, ruta: true, principal: true } },
       },
     }),
-    db.persona.findMany({ where: { empresaId, activo: true, almacenId: { not: null } }, select: { nombreNorm: true, documento: true, almacenId: true } }),
+    db.persona.findMany({ where: { empresaId, activo: true }, select: { nombreNorm: true, documento: true, almacenId: true } }),
     db.producto.findMany({ where: { empresaId, activo: true }, select: { id: true, sku: true, nombre: true, requiereSerie: true } }),
   ]);
   const almacenes: AlmacenInfo[] = almacenesDb.map((a) => ({ ...a, esTecnico: !!a.padreId || !!a.persona }));
@@ -96,14 +110,18 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
     const pref = ubic.split("/")[0]?.trim().toUpperCase();
     return pref ? almacenes.find((x) => x.codigo?.toUpperCase() === pref) : undefined;
   };
+  /** Técnico del destino por DNI o por nombre (tenga o no almacén) */
+  const personaDestino = (op: OperacionExcel) => {
+    const dni = limpiarDni(op.rucDniDestino);
+    return (dni && personas.find((x) => limpiarDni(x.documento) === dni))
+      || personas.find((x) => x.nombreNorm === norm(op.tecnico) && !!norm(op.tecnico))
+      || personas.find((x) => x.nombreNorm === norm(op.razonSocialDestino) && !!norm(op.razonSocialDestino));
+  };
   /** Destino: además, el almacén del técnico por DNI o por nombre */
   const buscarDestino = (op: OperacionExcel) => {
     const a = buscarAlmacen(op.almacenDestino, op.ubicacionDestino);
     if (a) return a;
-    const dni = op.rucDniDestino.replace(/\D/g, "");
-    const p = (dni && personas.find((x) => x.documento?.replace(/\D/g, "") === dni))
-      || personas.find((x) => x.nombreNorm === norm(op.tecnico) && !!norm(op.tecnico))
-      || personas.find((x) => x.nombreNorm === norm(op.razonSocialDestino) && !!norm(op.razonSocialDestino));
+    const p = personaDestino(op);
     return p?.almacenId ? almPorId.get(p.almacenId) : undefined;
   };
   const ubicacionDe = (a: AlmacenInfo, texto: string) => {
@@ -148,6 +166,48 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
     })
     : [];
   const previaDe = new Map(previas.map((p) => [p.numeroPedido!, p.referencia]));
+
+  // ── Lo que falta crear (solo operaciones INT) ──
+  const faltantes: Faltantes = { almacenes: [], tecnicos: [], productos: [] };
+  const vistoF = new Set<string>();
+  for (const op of ops) {
+    if ((op.flujo || "INT").toUpperCase() !== "INT") continue;
+    const origen = buscarAlmacen(op.almacenOrigen, op.ubicacionOrigen);
+    const zonaNombre = limpiarNombre(op.almacenOrigen) || prefijoUbic(op.ubicacionOrigen);
+    const zonaCodigo = prefijoUbic(op.ubicacionOrigen);
+    if (!origen && zonaNombre && !vistoF.has(`A|${norm(zonaNombre)}`)) {
+      vistoF.add(`A|${norm(zonaNombre)}`);
+      faltantes.almacenes.push({ nombre: zonaNombre, codigo: zonaCodigo, proyecto: limpiarNombre(op.proyectoMacro ?? "") });
+    }
+    if (!buscarDestino(op)) {
+      const dni = limpiarDni(op.rucDniDestino);
+      const nombreTec = limpiarNombre(op.razonSocialDestino) || limpiarNombre(op.tecnico.replace(/^[,\s]+|[,\s]+$/g, ""));
+      const esTecnico = (dni && dniValido(dni)) || tipoDeTexto(op.tipoOperacion) === "CONSIGNACION_ENTREGADA";
+      const almNombre = limpiarNombre(op.almacenDestino) || nombreTec;
+      if (esTecnico && nombreTec) {
+        const clave = `T|${dni || norm(nombreTec)}`;
+        if (!vistoF.has(clave)) {
+          vistoF.add(clave);
+          faltantes.tecnicos.push({
+            nombre: nombreTec, dni: dni && dniValido(dni) ? dni : "", almacen: almNombre, codigo: prefijoUbic(op.ubicacionDestino),
+            zona: origen?.nombre ?? zonaNombre, zonaCodigo: origen?.codigo ?? zonaCodigo, yaExiste: !!personaDestino(op),
+          });
+        }
+      } else if (almNombre && !vistoF.has(`A|${norm(almNombre)}`)) {
+        vistoF.add(`A|${norm(almNombre)}`);
+        faltantes.almacenes.push({ nombre: almNombre, codigo: prefijoUbic(op.ubicacionDestino), proyecto: limpiarNombre(op.proyectoMacro ?? "") });
+      }
+    }
+    for (const it of op.items) {
+      const sku = it.sku.trim().toUpperCase();
+      if (!sku || prodPorSku.has(sku) || vistoF.has(`P|${sku}`) || !limpiarNombre(it.producto)) continue;
+      vistoF.add(`P|${sku}`);
+      faltantes.productos.push({
+        sku, nombre: limpiarNombre(it.producto), udm: limpiarNombre(it.unidad ?? ""), precio: it.precioUnitario && it.precioUnitario > 0 ? it.precioUnitario : null,
+        requiereSerie: it.series.length > 0 || requiereSeriePorNombre(it.producto),
+      });
+    }
+  }
 
   const usado = new Map<string, number>(); // "ubicacionId|productoId" → lo que ya piden operaciones anteriores del Excel
   const seriesUsadas = new Set<string>();
@@ -248,7 +308,7 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
     }
     if (!r.error && r.lineasOk === 0) r.error = "Ninguna línea se puede transferir";
   }
-  return salida;
+  return { operaciones: salida, faltantes };
 }
 
 /**
@@ -256,7 +316,7 @@ export async function revisarImportacion(u: UsuarioSesion, ops: OperacionExcel[]
  * Guarda el Nº de operación del Excel en "Nº de pedido" para no importarla dos veces.
  */
 export async function crearDesdeImportacion(u: UsuarioSesion, ops: OperacionExcel[]) {
-  const revisadas = await revisarImportacion(u, ops);
+  const { operaciones: revisadas } = await revisarImportacion(u, ops);
   const creados: { nOperacion: string; id: string; referencia: string | null; lineas: number }[] = [];
   const fallidos: { nOperacion: string; error: string }[] = [];
   for (const r of revisadas) {
@@ -286,4 +346,70 @@ export async function crearDesdeImportacion(u: UsuarioSesion, ops: OperacionExce
     }
   }
   return { creados, fallidos };
+}
+
+/**
+ * Crea de una vez lo que el Excel menciona y no existe (SOLO ADMIN): almacenes de zona, productos y técnicos con su almacén
+ * móvil dentro de la zona de origen. No crea stock ni series: el material entra siempre por una recepción.
+ */
+export async function crearFaltantes(u: UsuarioSesion, ops: OperacionExcel[]) {
+  if (u.rol !== "ADMIN") throw new ErrorNegocio("Solo el administrador puede crear almacenes, técnicos y productos desde el Excel", 403);
+  const { faltantes } = await revisarImportacion(u, ops);
+  const empresaId = u.empresaId;
+  const creados = { almacenes: 0, tecnicos: 0, productos: 0 };
+  const errores: string[] = [];
+  const codigoLibre = async (codigo: string) =>
+    codigo && normalizarCodigo(codigo).length >= 2 && !(await db.almacen.findFirst({ where: { empresaId, codigo: normalizarCodigo(codigo) }, select: { id: true } }))
+      ? codigo : undefined;
+
+  // Proyecto donde van los almacenes nuevos: el del Excel (Proyecto Macro) si existe; si no, el primero; si no hay ninguno, se crea
+  const obraPara = async (proyecto: string) => {
+    const obras = await db.obra.findMany({ where: { empresaId, activo: true }, orderBy: { createdAt: "asc" } });
+    const o = obras.find((x) => x.nombreNorm === normalizarNombre(proyecto)) ?? obras[0];
+    if (o) return o;
+    const nueva = await crearObra({ empresaId, nombre: proyecto || "PRINCIPAL" });
+    await registrar(u, "Creó", "Proyecto", { id: nueva.id, ref: nueva.nombre, detalle: "Desde la importación de transferencias" });
+    return nueva;
+  };
+
+  for (const a of faltantes.almacenes) {
+    try {
+      const obra = await obraPara(a.proyecto);
+      const alm = await crearAlmacen({ empresaId, obraId: obra.id, nombre: a.nombre, tipo: "PRINCIPAL", codigo: await codigoLibre(a.codigo) });
+      creados.almacenes++;
+      await registrar(u, "Creó", "Almacén", { id: alm.id, ref: alm.codigo ?? alm.nombre, detalle: "Desde la importación de transferencias" });
+    } catch (e) { errores.push(`Almacén ${a.nombre}: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+
+  if (faltantes.productos.length) {
+    const r = await importarProductos(empresaId, faltantes.productos.map((p) => ({
+      sku: p.sku, nombre: p.nombre, udm: p.udm || null, precio: p.precio, requiereSerie: p.requiereSerie,
+    })));
+    creados.productos = r.creados;
+    for (const e of r.errores) errores.push(`Producto ${e.sku}: ${e.error}`);
+    if (r.creados) await registrar(u, "Importó", "Producto", { detalle: `${r.creados} producto(s) nuevos desde la importación de transferencias` });
+  }
+
+  for (const t of faltantes.tecnicos) {
+    try {
+      const zona = await db.almacen.findFirst({
+        where: { empresaId, activo: true, padreId: null, OR: [...(t.zonaCodigo ? [{ codigo: normalizarCodigo(t.zonaCodigo) }] : []), { nombreNorm: normalizarNombre(t.zona) }] },
+      });
+      if (!zona) throw new ErrorNegocio(`no existe su zona «${t.zona}»`);
+      const persona = (t.dni && (await db.persona.findFirst({ where: { empresaId, documento: t.dni } })))
+        || (await db.persona.findFirst({ where: { empresaId, nombreNorm: normalizarNombre(t.nombre) } }))
+        || (await crearPersona({ empresaId, nombre: t.nombre, documento: t.dni || undefined }));
+      if (!persona.activo) throw new ErrorNegocio(`${persona.nombre} está dado de baja`);
+      if (persona.almacenId) continue;
+      if (t.dni && !persona.documento) await db.persona.update({ where: { id: persona.id }, data: { documento: t.dni } }).catch(() => {});
+      const alm = await crearAlmacen({
+        empresaId, obraId: zona.obraId, nombre: t.almacen || persona.nombre, tipo: "CONTRATISTA", codigo: await codigoLibre(t.codigo),
+        ruc: t.dni || undefined, razonSocial: persona.nombre, padreId: zona.id,
+      });
+      await db.persona.update({ where: { id: persona.id }, data: { almacenId: alm.id } });
+      creados.tecnicos++;
+      await registrar(u, "Creó", "Técnico", { id: persona.id, ref: persona.nombre, detalle: `Con su almacén ${alm.codigo} en ${zona.nombre}, desde la importación de transferencias` });
+    } catch (e) { errores.push(`Técnico ${t.nombre}: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+  return { creados, errores };
 }

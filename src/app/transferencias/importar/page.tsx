@@ -4,13 +4,14 @@
 // en ese almacén. Lo que no cumple sale en rojo y NO se incluye. Se crean transferencias en borrador (el stock se mueve al validar).
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { AlertCircle, ArrowLeft, Boxes, PackagePlus, UserPlus, Warehouse, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { AppShell } from "@/components/lem/app-shell";
 import { KpiCard, PageBody, Panel, StatusPill } from "@/components/lem/corp";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { olvidarDatos } from "@/lib/hooks/use-datos";
-import type { OperacionExcel, OperacionRevisada } from "@/lib/server/importar-transferencias";
+import type { Faltantes, OperacionExcel, OperacionRevisada } from "@/lib/server/importar-transferencias";
+import { useAuth } from "@/components/lem/auth-provider";
 import { cn } from "@/lib/utils";
 
 const ETIQUETA: Record<string, string> = {
@@ -38,6 +39,36 @@ export default function ImportarTransferenciasPage() {
   const [abierta, setAbierta] = useState<string | null>(null);
   const [resultado, setResultado] = useState<{ creados: { nOperacion: string; id: string; referencia: string | null; lineas: number }[]; fallidos: { nOperacion: string; error: string }[] } | null>(null);
   const [soloProblemas, setSoloProblemas] = useState(false);
+  const [faltantes, setFaltantes] = useState<Faltantes | null>(null);
+  const [verFaltantes, setVerFaltantes] = useState(false);
+  const { usuario } = useAuth();
+  const esAdmin = usuario?.rol === "ADMIN";
+
+  const revisar = async (ops: OperacionExcel[]) => {
+    const rev = await postJson<{ operaciones: OperacionRevisada[]; faltantes: Faltantes }>("/api/v1/documentos/importar", { accion: "revisar", operaciones: ops });
+    setRevision(rev.operaciones);
+    setFaltantes(rev.faltantes);
+    setAbierta(rev.operaciones.find((o) => o.error || o.lineas.some((l) => l.estado !== "ok"))?.nOperacion ?? null);
+  };
+
+  const crearFaltantes = async () => {
+    setPaso("creando");
+    try {
+      const r = await postJson<{ creados: { almacenes: number; tecnicos: number; productos: number }; errores: string[] }>("/api/v1/documentos/importar", { accion: "faltantes", operaciones: excel });
+      const { almacenes, tecnicos, productos } = r.creados;
+      toast({
+        title: `Creados: ${almacenes} almacén(es), ${tecnicos} técnico(s), ${productos} producto(s)`,
+        description: r.errores.length ? `${r.errores.length} no se pudieron crear: ${r.errores.slice(0, 3).join(" · ")}` : "Ya se volvió a revisar el Excel.",
+        variant: r.errores.length ? "destructive" : undefined,
+      });
+      setPaso("revisando");
+      await revisar(excel);
+    } catch (err) {
+      toast({ title: "No se pudo crear", description: err instanceof Error ? err.message : String(err), variant: "destructive" });
+    } finally {
+      setPaso("");
+    }
+  };
 
   const subir = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -53,9 +84,7 @@ export default function ImportarTransferenciasPage() {
       if (!ops.length) throw new Error("El Excel no tiene operaciones");
       setExcel(ops);
       setPaso("revisando");
-      const rev = await postJson<{ operaciones: OperacionRevisada[] }>("/api/v1/documentos/importar", { accion: "revisar", operaciones: ops });
-      setRevision(rev.operaciones);
-      setAbierta(rev.operaciones.find((o) => o.error || o.lineas.some((l) => l.estado !== "ok"))?.nOperacion ?? null);
+      await revisar(ops);
     } catch (err) {
       toast({ title: "No se pudo revisar el Excel", description: err instanceof Error ? err.message : String(err), variant: "destructive" });
     } finally {
@@ -129,6 +158,51 @@ export default function ImportarTransferenciasPage() {
               <KpiCard label="Líneas OK" value={resumen.lineasOk} sub={`de ${resumen.total}`} />
               <KpiCard label="Líneas que no van" value={resumen.lineasMal} sub="sin stock, serie fuera, etc." />
             </div>
+
+            {faltantes && !resultado && (faltantes.almacenes.length + faltantes.tecnicos.length + faltantes.productos.length) > 0 && (
+              <Panel className="mb-4 border-warn/40" title={<><AlertCircle className="h-3.5 w-3.5 text-warn" /> El Excel tiene cosas que aún no existen en Pirwa</>}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="text-[12.5px]">
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                      {faltantes.almacenes.length > 0 && <li className="flex items-center gap-1.5"><Warehouse className="h-4 w-4 text-muted-foreground" /> <b>{faltantes.almacenes.length}</b> almacén(es) de zona</li>}
+                      {faltantes.tecnicos.length > 0 && <li className="flex items-center gap-1.5"><UserPlus className="h-4 w-4 text-muted-foreground" /> <b>{faltantes.tecnicos.length}</b> técnico(s) con su almacén</li>}
+                      {faltantes.productos.length > 0 && <li className="flex items-center gap-1.5"><PackagePlus className="h-4 w-4 text-muted-foreground" /> <b>{faltantes.productos.length}</b> producto(s)</li>}
+                    </ul>
+                    <p className="mt-1.5 max-w-2xl text-[12px] text-muted-foreground">
+                      {esAdmin
+                        ? "Se crean con los datos del Excel (nombre, DNI, código del almacén, SKU, unidad y precio). No se crea stock ni series: el material entra siempre por una recepción."
+                        : "Solo el administrador puede crearlos. Pídele que suba este mismo Excel y pulse «Crear lo que falta»."}
+                    </p>
+                    <button type="button" className="mt-1 text-[12px] text-primary underline" onClick={() => setVerFaltantes((v) => !v)}>{verFaltantes ? "Ocultar detalle" : "Ver qué se va a crear"}</button>
+                  </div>
+                  {esAdmin && (
+                    <Button type="button" onClick={() => void crearFaltantes()} disabled={paso !== ""}>
+                      {paso === "creando" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Boxes className="h-4 w-4" />}
+                      Crear lo que falta ({faltantes.almacenes.length + faltantes.tecnicos.length + faltantes.productos.length})
+                    </Button>
+                  )}
+                </div>
+                {verFaltantes && (
+                  <div className="mt-3 grid gap-3 text-[12px] lg:grid-cols-3">
+                    {faltantes.almacenes.length > 0 && (
+                      <div><p className="mb-1 font-semibold">Almacenes de zona</p>
+                        <ul className="space-y-0.5">{faltantes.almacenes.map((a) => <li key={a.nombre}>{a.nombre} {a.codigo && <code className="text-muted-foreground">{a.codigo}</code>}</li>)}</ul></div>
+                    )}
+                    {faltantes.tecnicos.length > 0 && (
+                      <div><p className="mb-1 font-semibold">Técnicos (almacén dentro de su zona)</p>
+                        <ul className="space-y-0.5">{faltantes.tecnicos.map((t) => (
+                          <li key={t.dni || t.nombre}>{t.nombre}{t.dni && <span className="text-muted-foreground"> · DNI {t.dni}</span>} <code className="text-muted-foreground">{t.codigo}</code>
+                            <span className="text-muted-foreground"> → {t.zona}</span>{t.yaExiste && <span className="text-muted-foreground"> (ya existe; solo se le crea el almacén)</span>}</li>
+                        ))}</ul></div>
+                    )}
+                    {faltantes.productos.length > 0 && (
+                      <div><p className="mb-1 font-semibold">Productos</p>
+                        <ul className="space-y-0.5">{faltantes.productos.map((p) => <li key={p.sku}><code>{p.sku}</code> {p.nombre}{p.requiereSerie && <span className="text-muted-foreground"> · con serie</span>}</li>)}</ul></div>
+                    )}
+                  </div>
+                )}
+              </Panel>
+            )}
 
             {resultado ? (
               <Panel title={<><CheckCircle2 className="h-3.5 w-3.5" /> Resultado</>} className="mb-4">
