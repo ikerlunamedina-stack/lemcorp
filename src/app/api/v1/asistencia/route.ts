@@ -5,6 +5,7 @@ import { z } from "zod";
 import { leerCuerpo } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { respuestaError } from "@/lib/server/inventario";
+import { asegurarPersonal } from "@/lib/server/preparar-personal";
 import { marcar, miAsistencia } from "@/lib/server/personal-equipo";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     return Response.json({ ok: true, ...(await miAsistencia(u)) });
   } catch (e) {
     return respuestaError(e);
@@ -22,6 +24,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const d = await leerCuerpo(req, z.object({
       tipo: z.enum(["ENTRADA", "SALIDA"]),
       lat: z.number().nullable().optional(),

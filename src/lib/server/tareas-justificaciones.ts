@@ -7,6 +7,7 @@
 import type { UsuarioSesion } from "@/lib/auth-shared";
 import { db } from "@/lib/db";
 import { ErrorNegocio } from "@/lib/server/inventario";
+import { asegurarPersonal } from "@/lib/server/preparar-personal";
 import {
   ESTADO_TAREA, PRIORIDAD_TAREA, TIPO_JUSTIFICACION, horaPeru, type EstadoTarea, type PrioridadTarea, type TipoJustificacion,
 } from "@/lib/personal-meta";
@@ -216,6 +217,7 @@ export async function justificadasEntre(empresaId: string, desde: string, hasta:
 /** Avisos de Personal: tareas propias abiertas (y vencidas) y, para logística, justificaciones por revisar y tareas vencidas del equipo. */
 export async function contarPendientesPersonal(u: Pick<UsuarioSesion, "id" | "empresaId" | "rol">) {
   try {
+    if (!(await asegurarPersonal())) return { mias: 0, miasVencidas: 0, porRevisar: 0, vencidasEquipo: 0 };
     const ahora = new Date();
     const [mias, miasVencidas, porRevisar, vencidasEquipo] = await Promise.all([
       db.tarea.count({ where: { empresaId: u.empresaId, asignadoId: u.id, estado: { in: ["PENDIENTE", "EN_CURSO"] } } }),

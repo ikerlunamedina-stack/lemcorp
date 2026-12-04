@@ -9,6 +9,7 @@ import { leerCuerpo, paramObligatorio } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { registrar } from "@/lib/server/auditoria";
 import { respuestaError } from "@/lib/server/inventario";
+import { asegurarPersonal } from "@/lib/server/preparar-personal";
 import { personasDeEmpresa } from "@/lib/server/personal-equipo";
 import { borrarTarea, cambiarTarea, crearTarea, esLogisticaPersonal, listarTareas } from "@/lib/server/tareas-justificaciones";
 import { ESTADO_TAREA, type EstadoTarea } from "@/lib/personal-meta";
@@ -27,6 +28,7 @@ const campos = {
 export async function GET(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const q = new URL(req.url).searchParams;
     const todas = q.get("todas") === "1" && esLogisticaPersonal(u);
     const [tareas, personas] = await Promise.all([
@@ -42,6 +44,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const tarea = await crearTarea(u, await leerCuerpo(req, z.object(campos)));
     await registrar(u, "Asignó", "Tarea", { id: tarea.id, ref: tarea.titulo, detalle: `A ${tarea.asignado}${tarea.fechaLimite ? ` · plazo ${tarea.fechaLimite.toISOString().slice(0, 10)}` : ""}` });
     return Response.json({ ok: true, tarea }, { status: 201 });
@@ -53,6 +56,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const { id, ...d } = await leerCuerpo(req, z.object({ id: z.string().min(1).max(80), estado: z.string().max(20).optional(), nota: z.string().max(2000).nullable().optional(), ...campos }));
     const { antes, tarea } = await cambiarTarea(u, id, d);
     const accion = d.estado && d.estado !== antes.estado
@@ -68,6 +72,7 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const t = await borrarTarea(u, paramObligatorio(req, "id"));
     await registrar(u, "Borró", "Tarea", { id: t.id, ref: t.titulo });
     return Response.json({ ok: true });

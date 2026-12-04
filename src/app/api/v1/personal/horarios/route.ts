@@ -8,6 +8,7 @@ import { leerCuerpo, paramObligatorio } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { registrar } from "@/lib/server/auditoria";
 import { respuestaError } from "@/lib/server/inventario";
+import { asegurarPersonal } from "@/lib/server/preparar-personal";
 import { borrarBloque, cambiarBloque, crearBloque, horariosDeEmpresa, personasDeEmpresa } from "@/lib/server/personal-equipo";
 import { TIPO_HORARIO_META, type TipoHorario } from "@/lib/personal-meta";
 
@@ -29,6 +30,7 @@ const describir = (b: { tipo: string; horaInicio: string; horaFin: string; rol: 
 export async function GET() {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
+    await asegurarPersonal();
     const [bloques, personas] = await Promise.all([horariosDeEmpresa(u.empresaId), personasDeEmpresa(u.empresaId)]);
     return Response.json({ ok: true, bloques, personas });
   } catch (e) {
@@ -39,6 +41,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
+    await asegurarPersonal();
     const bloque = await crearBloque(u, await leerCuerpo(req, z.object(campos)));
     await registrar(u, "Creó", "Horario del equipo", { id: bloque.id, detalle: describir(bloque) });
     return Response.json({ ok: true, bloque }, { status: 201 });
@@ -50,6 +53,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
+    await asegurarPersonal();
     const { id, ...d } = await leerCuerpo(req, z.object({ id: z.string().min(1).max(80) }).extend(z.object(campos).partial().shape));
     const bloque = await cambiarBloque(u, id, d);
     await registrar(u, "Cambió", "Horario del equipo", { id, detalle: describir(bloque) });
@@ -62,6 +66,7 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const u = await requerirUsuario("ADMIN", "SUPERVISOR");
+    await asegurarPersonal();
     const b = await borrarBloque(u, paramObligatorio(req, "id"));
     await registrar(u, "Borró", "Horario del equipo", { id: b.id, detalle: describir(b) });
     return Response.json({ ok: true });

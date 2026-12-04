@@ -46,3 +46,28 @@ export async function prepararPersonal() {
   const despues = await estadoPersonal();
   return { ...despues, creadas: antes.faltan.filter((t) => !despues.faltan.includes(t)) };
 }
+
+// ─────────── Activación automática ───────────
+// A pedido del dueño (no puede entrar para pulsar el botón): la primera vez que alguien usa Personal o la campana,
+// Pirwa crea las tablas que falten. Se revisa UNA vez por servidor (luego queda en memoria). Si dos servidores lo
+// intentan a la vez y uno choca, se vuelve a revisar: si ya están, todo bien. Nunca hace fallar la pantalla.
+let listaEnEsteServidor = false;
+let enCurso: Promise<boolean> | null = null;
+
+export function asegurarPersonal(): Promise<boolean> {
+  if (listaEnEsteServidor) return Promise.resolve(true);
+  enCurso ??= (async () => {
+    try {
+      const r = await prepararPersonal();
+      if (r.creadas.length) console.log("[personal] tablas creadas automáticamente:", r.creadas.join(", "));
+      listaEnEsteServidor = r.listo;
+    } catch (e) {
+      try { listaEnEsteServidor = (await estadoPersonal()).listo; } catch { /* sin base: se reintenta luego */ }
+      if (!listaEnEsteServidor) console.error("[personal] no se pudieron crear las tablas:", e instanceof Error ? e.message : e);
+    } finally {
+      enCurso = null;
+    }
+    return listaEnEsteServidor;
+  })();
+  return enCurso;
+}

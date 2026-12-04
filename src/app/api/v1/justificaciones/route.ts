@@ -9,6 +9,7 @@ import { leerCuerpo, paramObligatorio } from "@/lib/server/api";
 import { requerirUsuario } from "@/lib/server/auth";
 import { registrar } from "@/lib/server/auditoria";
 import { respuestaError } from "@/lib/server/inventario";
+import { asegurarPersonal } from "@/lib/server/preparar-personal";
 import { personasDeEmpresa } from "@/lib/server/personal-equipo";
 import {
   crearJustificacion, esLogisticaPersonal, listarJustificaciones, retirarJustificacion, revisarJustificacion,
@@ -23,6 +24,7 @@ const ref = (j: { tipo: string; dia: string }) => `${TIPO_JUSTIFICACION[j.tipo a
 export async function GET(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const q = new URL(req.url).searchParams;
     const todas = q.get("todas") === "1" && esLogisticaPersonal(u);
     const [justificaciones, personas] = await Promise.all([
@@ -38,6 +40,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const d = await leerCuerpo(req, z.object({ dia: z.string().max(10), tipo: z.string().max(20), motivo: z.string().max(2000), usuarioId: z.string().max(80).nullable().optional() }));
     const j = await crearJustificacion(u, d);
     await registrar(u, j.estado === "APROBADA" ? "Registró" : "Envió", "Justificación", { id: j.id, ref: ref(j), detalle: `${j.persona}: ${j.motivo}` });
@@ -50,6 +53,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const d = await leerCuerpo(req, z.object({ id: z.string().min(1).max(80), estado: z.enum(["APROBADA", "RECHAZADA", "PENDIENTE"]), respuesta: z.string().max(1000).nullable().optional() }));
     const j = await revisarJustificacion(u, d.id, d.estado, d.respuesta);
     await registrar(u, d.estado === "APROBADA" ? "Aprobó" : d.estado === "RECHAZADA" ? "Rechazó" : "Volvió a revisar", "Justificación", { id: j.id, ref: ref(j), detalle: j.respuesta });
@@ -62,6 +66,7 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const u = await requerirUsuario();
+    await asegurarPersonal();
     const j = await retirarJustificacion(u, paramObligatorio(req, "id"));
     await registrar(u, "Borró", "Justificación", { id: j.id, ref: ref(j) });
     return Response.json({ ok: true });
