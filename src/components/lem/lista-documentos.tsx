@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useDatos } from "@/lib/hooks/use-datos";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, Download, FileSpreadsheet, Plus, X } from "lucide-react";
+import { CheckCheck, Copy, Download, FileSpreadsheet, Plus, X } from "lucide-react";
+import { ValidarMasivo } from "@/components/lem/validar-masivo";
 import { useAuth } from "@/components/lem/auth-provider";
 import { AvatarIniciales, DataTable, PageBody, PageHeader, StatusPill, type Columna } from "@/components/lem/corp";
 import { Button } from "@/components/ui/button";
@@ -43,10 +44,11 @@ export function ListaDocumentos({ clase }: { clase: ClaseDoc }) {
   const cfg = CLASES[clase];
   const router = useRouter();
   const { usuario } = useAuth();
-  const { datos, error } = useDatos<{ ok: boolean; error?: string; documentos: DocFila[] }>(`/api/v1/documentos?clase=${clase}`);
+  const { datos, error, recargar } = useDatos<{ ok: boolean; error?: string; documentos: DocFila[] }>(`/api/v1/documentos?clase=${clase}`);
   const docs = datos?.documentos ?? (error ? [] : null);
   const [filtro, setFiltro] = useState<Filtro>("TODAS");
   const [sel, setSel] = useState<Set<string>>(new Set());
+  const [validando, setValidando] = useState(false);
 
   useEffect(() => {
     if (error) toast({ title: `No se pudieron cargar las ${cfg.titulo.toLowerCase()}`, description: error, variant: "destructive" });
@@ -102,6 +104,8 @@ export function ListaDocumentos({ clase }: { clase: ClaseDoc }) {
   ];
 
   const seleccionados = (docs ?? []).filter((d) => sel.has(d.id));
+  const pendientesSel = seleccionados.filter((d) => d.estado === "BORRADOR" || d.estado === "EN_REVISION" || d.estado === "LISTO");
+  const puedeValidar = !!usuario && usuario.rol !== "CONSULTA" && usuario.rol !== "TECNICO" && clase !== "ajustes";
   const exportar = (lista: DocFila[]) => {
     descargarCsv(
       `${clase}-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -132,6 +136,11 @@ export function ListaDocumentos({ clase }: { clase: ClaseDoc }) {
                   {sel.size} seleccionado(s)
                   <button type="button" onClick={() => setSel(new Set())} aria-label="Quitar selección" className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
                 </span>
+                {puedeValidar && (
+                  <Button size="sm" disabled={!pendientesSel.length} title={pendientesSel.length ? undefined : "Los seleccionados ya están validados o cancelados"} onClick={() => setValidando(true)}>
+                    <CheckCheck className="h-4 w-4" /> Validar seleccionados{pendientesSel.length ? ` (${pendientesSel.length})` : ""}
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" onClick={() => exportar(seleccionados)}><Download className="h-4 w-4" /> Exportar seleccionados</Button>
                 <Button variant="outline" size="sm" onClick={copiar}><Copy className="h-4 w-4" /> Copiar</Button>
               </>
@@ -181,6 +190,14 @@ export function ListaDocumentos({ clase }: { clase: ClaseDoc }) {
         emptyMessage={<span>Aún no hay {cfg.titulo.toLowerCase()}.{puedeCrear && <> Pulsa <strong className="text-foreground">Crear</strong> para registrar la primera.</>}</span>}
         dense
       />
+      {validando && (
+        <ValidarMasivo
+          clase={clase}
+          ids={pendientesSel.map((d) => d.id)}
+          onCerrar={() => setValidando(false)}
+          onListo={(validados) => { recargar(); if (validados.length) setSel((s) => new Set([...s].filter((id) => !validados.includes(id)))); }}
+        />
+      )}
     </PageBody>
   );
 }
