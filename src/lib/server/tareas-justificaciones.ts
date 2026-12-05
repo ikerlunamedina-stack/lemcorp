@@ -81,7 +81,8 @@ export async function crearTarea(u: Quien, d: DatosTarea) {
 /**
  * Cambia una tarea.
  * - La persona asignada: empezar (EN_CURSO), marcar hecha (HECHA, con nota) o volver a pendiente.
- * - Logística: además edita título, descripción, persona, prioridad y plazo, y cancela o reabre.
+ * - Logística: además edita título, descripción, persona, prioridad y plazo, y cancela o reabre (no empieza ni termina
+ *   tareas de otros: solo ve cómo avanzan).
  */
 export async function cambiarTarea(u: Quien, id: string, d: DatosTarea & { estado?: string; nota?: string | null }) {
   const t = await db.tarea.findFirst({ where: { id, empresaId: u.empresaId } });
@@ -103,6 +104,8 @@ export async function cambiarTarea(u: Quien, id: string, d: DatosTarea & { estad
     if (!(d.estado in ESTADO_TAREA)) throw new ErrorNegocio("Estado no válido");
     const nuevo = d.estado as EstadoTarea;
     if (nuevo === "CANCELADA" && !logistica) throw new ErrorNegocio("Solo el administrador o logística cancelan tareas", 403);
+    // Empezar y terminar lo hace SOLO quien tiene la tarea; logística sigue el avance (y puede cancelar o reabrir)
+    if ((nuevo === "EN_CURSO" || nuevo === "HECHA") && t.asignadoId !== u.id) throw new ErrorNegocio("Solo la persona asignada puede empezarla o marcarla hecha", 403);
     if ((t.estado === "HECHA" || t.estado === "CANCELADA") && !logistica) throw new ErrorNegocio("La tarea ya está cerrada: pide a logística que la reabra", 403);
     data.estado = nuevo;
     if (nuevo === "EN_CURSO" && !t.iniciadaEn) data.iniciadaEn = new Date();

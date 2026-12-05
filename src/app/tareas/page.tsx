@@ -1,7 +1,9 @@
 "use client";
 // Tareas con plazo (sección Personal).
-// - Todos (también el técnico): "Mis tareas": empezar, marcar hecha con una nota.
-// - ADMIN y logística: además "Del equipo": asignar a una persona con plazo y prioridad, editar, cancelar, reabrir y borrar.
+// - Todos (también el técnico): "Mis tareas": empezar, marcar hecha con una nota. SOLO quien tiene la tarea la empieza o la termina.
+// - ADMIN y logística (pedido del dueño: "el admin solo ve cómo va el proceso"): "Del equipo" (su vista por defecto) para
+//   asignar con plazo y prioridad y SEGUIR el avance (asignada → empezó → terminó, con fecha y hora); editar, cancelar,
+//   reabrir y borrar. No empiezan ni terminan tareas de otros.
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CalendarClock, Check, CircleDot, ListTodo, Loader2, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
@@ -54,7 +56,9 @@ function Tareas() {
   const { usuario } = useAuth();
   const logistica = usuario?.rol === "ADMIN" || usuario?.rol === "SUPERVISOR";
   const params = useSearchParams();
-  const [vista, setVista] = useState<"mias" | "equipo">(params.get("vista") === "equipo" ? "equipo" : "mias");
+  const pedida = params.get("vista");
+  const [vistaElegida, setVista] = useState<"mias" | "equipo" | null>(pedida === "equipo" || pedida === "mias" ? pedida : null);
+  const vista = vistaElegida ?? (logistica ? "equipo" : "mias");
   const deEquipo = logistica && vista === "equipo";
   const url = usuario ? (deEquipo ? "/api/v1/tareas?todas=1" : "/api/v1/tareas") : null;
   const { datos, error, cargando, recargar } = useDatos<Respuesta>(url);
@@ -180,13 +184,15 @@ function Tareas() {
                         {deEquipo && <span>· {t.asignado}{t.asignadoRol ? ` (${ROL_USUARIO_META[t.asignadoRol].label})` : ""}</span>}
                         {!deEquipo && <span>· asignó {t.creadoPor}</span>}
                       </div>
-                      {t.terminadaEn && <p className="mt-1.5 text-[11.5px] text-muted-foreground">{t.estado === "HECHA" ? "Terminada" : "Cerrada"} el {fechaHora(t.terminadaEn)}{t.nota ? ` · "${t.nota}"` : ""}</p>}
+                      {mia
+                        ? t.terminadaEn && <p className="mt-1.5 text-[11.5px] text-muted-foreground">{t.estado === "HECHA" ? "Terminada" : "Cerrada"} el {fechaHora(t.terminadaEn)}{t.nota ? ` · "${t.nota}"` : ""}</p>
+                        : <Avance t={t} />}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {abierta && (mia || logistica) && t.estado === "PENDIENTE" && (
+                      {abierta && mia && t.estado === "PENDIENTE" && (
                         <Button type="button" size="sm" variant="outline" disabled={ocupado === t.id} onClick={() => void accion(t, { estado: "EN_CURSO" }, "Tarea empezada")}><Play className="h-3.5 w-3.5" /> Empezar</Button>
                       )}
-                      {abierta && (mia || logistica) && (
+                      {abierta && mia && (
                         <Button type="button" size="sm" disabled={ocupado === t.id} onClick={() => { setTerminar(t); setNota(""); }}>
                           {ocupado === t.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Hecha
                         </Button>
@@ -276,5 +282,31 @@ function Tareas() {
         </Dialog>
       </PageBody>
     </AppShell>
+  );
+}
+
+/** Cómo va una tarea de otra persona: asignada → empezó → terminó (lo que ve logística; no la mueve). */
+function Avance({ t }: { t: Tarea }) {
+  const cancelada = t.estado === "CANCELADA";
+  const pasos = [
+    { hecho: true, texto: `Asignada el ${fechaHora(t.createdAt)}` },
+    { hecho: !!t.iniciadaEn, texto: t.iniciadaEn ? `Empezó el ${fechaHora(t.iniciadaEn)}` : "Aún no la empieza" },
+    cancelada
+      ? { hecho: true, texto: `Cancelada el ${t.terminadaEn ? fechaHora(t.terminadaEn) : "—"}`, cancelada: true }
+      : { hecho: t.estado === "HECHA", texto: t.estado === "HECHA" && t.terminadaEn ? `Terminó el ${fechaHora(t.terminadaEn)}` : "Sin terminar" },
+  ];
+  return (
+    <div className="mt-2.5">
+      <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 text-[11.5px]">
+        {pasos.map((p, i) => (
+          <li key={i} className="flex items-center gap-1">
+            {i > 0 && <span className={cn("mx-0.5 h-px w-4", p.hecho ? "bg-foreground/40" : "bg-border")} />}
+            <span className={cn("inline-block h-2 w-2 rounded-full", "cancelada" in p && p.cancelada ? "bg-danger" : p.hecho ? "bg-ok" : "border border-muted-foreground/50")} />
+            <span className={p.hecho ? "text-foreground" : "text-muted-foreground"}>{p.texto}</span>
+          </li>
+        ))}
+      </ol>
+      {t.nota && <p className="mt-1 text-[11.5px] text-muted-foreground">{cancelada ? "Motivo" : "Nota"}: &ldquo;{t.nota}&rdquo;</p>}
+    </div>
   );
 }
