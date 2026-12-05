@@ -20,8 +20,12 @@ import {
   Download,
   MapPin,
   Boxes,
+  Upload,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
+import { normalizarNombre } from "@/lib/normalizar";
+import { guardarPaquete, type GrupoPistoleo, type MacPistoleo } from "@/lib/pistoleo-recepcion";
 import { useAuth } from "@/components/lem/auth-provider";
 import { useDatos } from "@/lib/hooks/use-datos";
 import {
@@ -365,6 +369,55 @@ export function PistolearView() {
         setShowDuplicadosModal(true);
       }
     }
+  };
+
+  // "Subir al sistema": arma la recepción con lo pistoleado (producto + series) y la abre lista para confirmar.
+  const router = useRouter();
+  const subirAlSistema = () => {
+    if (pistoleoFilas.length === 0) return;
+    const catalogoNuevo = catalogo.datos?.productos;
+    if (!catalogoNuevo) { toast({ title: "Espera un momento", description: "Aún se está cargando el catálogo de productos.", variant: "destructive" }); return; }
+    const porNombre = new Map(catalogoNuevo.filter((p) => p.activo).map((p) => [normalizarNombre(p.nombre), p]));
+    const grupos = new Map<string, GrupoPistoleo>();
+    const macs: MacPistoleo[] = [];
+    const sinProducto = new Set<string>();
+    const sinSerie = new Set<string>();
+    const vistas = new Set<string>();
+    const repetidas: string[] = [];
+    for (const f of [...pistoleoFilas].reverse()) { // en el orden en que se pistolearon
+      const campos = f.camposMarcados?.length ? f.camposMarcados : camposMarcadosOrdenados;
+      const val = (c: string) => { const i = campos.indexOf(c); return i >= 0 ? f.valores[i]?.trim() || undefined : undefined; };
+      const serie = val("serie") ?? f.valores[0]?.trim();
+      if (!serie) continue;
+      const nombre = f.modeloSeleccionado || modeloSeleccionado;
+      const prod = nombre ? porNombre.get(normalizarNombre(nombre)) : undefined;
+      if (!prod) { sinProducto.add(nombre || "(sin equipo elegido)"); continue; }
+      if (!prod.requiereSerie) { sinSerie.add(prod.nombre); continue; }
+      if (vistas.has(serie.toUpperCase())) { repetidas.push(serie); continue; }
+      vistas.add(serie.toUpperCase());
+      const g = grupos.get(prod.id) ?? { productoId: prod.id, nombre: prod.nombre, series: [] };
+      g.series.push(serie);
+      grupos.set(prod.id, g);
+      const m: MacPistoleo = { serie, mac: val("mac"), cmMac: val("cmMac"), mtaMac: val("mtaMac"), ua: val("ua") };
+      if (m.mac || m.cmMac || m.mtaMac || m.ua) macs.push(m);
+    }
+    if (sinProducto.size) {
+      toast({ title: "Hay equipos que no están en Productos", description: `${[...sinProducto].slice(0, 3).join(", ")}: créalos primero en Maestros → Productos (o corrige el equipo de esas filas).`, variant: "destructive" });
+      return;
+    }
+    if (sinSerie.size) {
+      toast({ title: "Producto sin series", description: `${[...sinSerie].slice(0, 3).join(", ")} no está marcado como "lleva serie" en Maestros → Productos.`, variant: "destructive" });
+      return;
+    }
+    if (repetidas.length) {
+      toast({ title: "Series repetidas", description: `${repetidas.slice(0, 3).join(", ")}: bórralas de la lista antes de subir.`, variant: "destructive" });
+      return;
+    }
+    if (!guardarPaquete({ creado: Date.now(), grupos: [...grupos.values()], macs, filaIds: pistoleoFilas.map((f) => f.id) })) {
+      toast({ title: "No se pudo preparar la recepción", description: "Tu navegador no permite guardar datos temporales. Usa Descargar Excel.", variant: "destructive" });
+      return;
+    }
+    router.push("/recepciones/nuevo?desde=pistolear");
   };
 
   const handleClear = async () => {
@@ -848,9 +901,22 @@ export function PistolearView() {
               transition={{ type: "spring", stiffness: 300, damping: 15 }}
               className="inline-flex"
             >
-              {/* Pistolear ya no guarda en el sistema: el material entra solo por Recepción.
-                  Aquí se escanea y se descarga el Excel, que luego se pega en la recepción. */}
+              {/* Pistolear no guarda en el stock: "Subir al sistema" abre una Recepción con todo ya puesto, solo para confirmar. */}
               <Button
+                onClick={subirAlSistema}
+                disabled={pistoleoFilas.length === 0}
+                className="h-9 rounded-lg bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-40"
+              >
+                <Upload className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Subir al sistema ({pistoleoFilas.length})
+              </Button>
+            </motion.div>
+            <motion.div
+              whileTap={{ scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 300, damping: 15 }}
+              className="inline-flex"
+            >
+              <Button
+                variant="outline"
                 onClick={() => {
                   if (pistoleoFilas.length === 0) {
                     toast({ title: "No hay series para exportar", variant: "destructive" });
@@ -860,7 +926,7 @@ export function PistolearView() {
                   toast({ title: "Excel generado", description: `${pistoleoFilas.length} serie(s) exportadas. Para ingresarlas al stock, pégalas en una recepción.` });
                 }}
                 disabled={pistoleoFilas.length === 0}
-                className="h-9 rounded-lg bg-foreground px-3.5 text-[13px] font-medium text-background hover:bg-foreground/90 disabled:opacity-40"
+                className="h-9 rounded-lg border-border bg-background px-3.5 text-[13px] font-medium hover:bg-muted disabled:opacity-40"
               >
                 <Download className="mr-1.5 h-4 w-4" {...ICON_PROPS} /> Descargar Excel ({pistoleoFilas.length})
               </Button>
@@ -880,8 +946,7 @@ export function PistolearView() {
               </Button>
             </motion.div>
             <p className="basis-full text-[11.5px] text-muted-foreground">
-              Las series no se guardan en el stock desde aquí: descarga el Excel y pégalo en una{" "}
-              <a href="/recepciones/nuevo" className="font-medium text-foreground underline underline-offset-2">nueva recepción</a>.
+              Cuando termines de pistolear, pulsa <b>Subir al sistema</b>: se abre una recepción con los equipos y sus series ya puestos, solo para confirmar.
             </p>
           </div>
         </div>

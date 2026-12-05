@@ -4,7 +4,7 @@
 // Flujo: elegir proyecto → almacenes de ese proyecto → Guardar (borrador) → añadir materiales del almacén de origen
 //        → Enviar a revisión (solo lectura) → Aprobar → Validar (mueve el stock) · Cancelado.
 import { EsqueletoPagina } from "@/components/lem/esqueleto";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,6 +28,8 @@ import {
 import { normalizarNombre } from "@/lib/normalizar";
 import { esPedidoTecnico } from "@/lib/reabastecimiento-meta";
 import { extraerSeries } from "@/lib/series-excel";
+import { agregarMacsPendientes, borrarPaquete, leerPaquete, tomarMacsDe, type PaquetePistoleo } from "@/lib/pistoleo-recepcion";
+import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 // ─────────── Tipos ───────────
@@ -94,7 +96,7 @@ export function DocumentoOperacion({ clase, id, inicial }: {
   clase: ClaseDoc;
   id?: string;
   /** Valores iniciales de un documento nuevo (p. ej. "Pedir reabastecimiento" desde el stock de una cuadrilla) */
-  inicial?: { tipoOperacion?: string; origenId?: string; destinoId?: string };
+  inicial?: { tipoOperacion?: string; origenId?: string; destinoId?: string; pistoleo?: boolean };
 }) {
   const cfg = CLASES[clase];
   const router = useRouter();
@@ -136,6 +138,9 @@ export function DocumentoOperacion({ clase, id, inicial }: {
   const [seriesDe, setSeriesDe] = useState<string | null>(null);
   const [verTransporte, setVerTransporte] = useState(false);
   const [confirmarValidar, setConfirmarValidar] = useState(false);
+  // Recepción armada desde "Pistolear series" → "Subir al sistema"
+  const [pistoleo, setPistoleo] = useState<PaquetePistoleo | null>(null);
+  const pistoleoLeido = useRef(false);
 
   const tieneOrigen = cfg.origen || (esAjuste && sentido === "SALIDA");
   const tieneDestino = cfg.destino || (esAjuste && sentido === "INGRESO");
@@ -224,6 +229,20 @@ export function DocumentoOperacion({ clase, id, inicial }: {
     })));
   }
 
+  // Viene de Pistolear: productos y series ya puestos (una sola vez, cuando ya está el catálogo)
+  useEffect(() => {
+    if (!esNuevo || !inicial?.pistoleo || pistoleoLeido.current || !productos.length) return;
+    pistoleoLeido.current = true;
+    const p = leerPaquete();
+    if (!p) { toast({ title: "No hay series pistoleadas por subir", description: "Vuelve a Pistolear series y pulsa Subir al sistema." }); return; }
+    const existentes = new Set(productos.map((x) => x.id));
+    const grupos = p.grupos.filter((g) => existentes.has(g.productoId));
+    setPistoleo({ ...p, grupos });
+    setLineas(grupos.map((g) => ({ key: nuevaClave(), productoId: g.productoId, cantidad: g.series.length, series: g.series, ubicOrigenId: "", ubicDestinoId: "", precio: "" })));
+    setTipoOperacion((t) => t || "CONSIGNACION_RECIBIDA");
+    setObservacion((o) => o || `Series pistoleadas (${grupos.reduce((n, g) => n + g.series.length, 0)})`);
+  }, [esNuevo, inicial?.pistoleo, productos]);
+
   // Almacenero: su almacén por defecto
   useEffect(() => {
     if (!esNuevo || !usuario?.almacenId) return;
@@ -271,6 +290,41 @@ export function DocumentoOperacion({ clase, id, inicial }: {
   const ubicsDe = (a?: AlmacenOpt) => (a?.ubicaciones ?? []).filter((u) => u.activo);
   const principalDe = (a?: AlmacenOpt) => a?.ubicaciones.find((u) => u.principal && u.activo)?.id ?? "";
   const rutaDe = (a: AlmacenOpt | undefined, uid: string) => a?.ubicaciones.find((u) => u.id === uid)?.ruta ?? "";
+
+  // Desde Pistolear: si solo hay un almacén posible o un solo operador, quedan elegidos (para solo confirmar)
+  useEffect(() => {
+    if (!pistoleo || !esNuevo) return;
+    if (!destinoId && proyectoId) {
+      const opciones = opcionesAlmacen("destino");
+      if (opciones.length === 1) setDestinoId(opciones[0].value);
+    }
+    if (!socioId) {
+      const clientes = socios.filter((x) => x.activo && x.categoria === "CLIENTE");
+      if (clientes.length === 1) setSocioId(clientes[0].id);
+    }
+     
+  }, [pistoleo, esNuevo, proyectoId, destinoId, socioId, socios, almacenes]);
+
+  /** Las MAC/UA pistoleadas se guardan en los equipos cuando la recepción se valida (antes los equipos no existen). */
+  const guardarMacsPistoleo = async (series: string[]) => {
+    const filas = tomarMacsDe(series);
+    if (!filas.length) return;
+    try {
+      await api("/api/v1/equipos/macs", { method: "POST", body: JSON.stringify({ filas, guardar: true }) });
+    } catch (e) {
+      agregarMacsPendientes(filas);
+      avisar(e, "Las MAC no se guardaron");
+    }
+  };
+  /** Ya existe la recepción: lo pistoleado deja de estar pendiente en Pistolear. */
+  const soltarPistoleo = () => {
+    if (!pistoleo) return;
+    agregarMacsPendientes(pistoleo.macs);
+    borrarPaquete();
+    const subidas = new Set(pistoleo.filaIds);
+    useStore.setState((st) => ({ pistoleoFilas: st.pistoleoFilas.filter((f) => !subidas.has(f.id)) }));
+    setPistoleo(null);
+  };
 
   // Ubicación de cabecera por defecto: la principal del almacén (o otra si es el mismo almacén)
   useEffect(() => {
@@ -377,10 +431,11 @@ export function DocumentoOperacion({ clase, id, inicial }: {
     }
     const r = await api<{ documento: DocServidor }>(`/api/v1/documentos?clase=${clase}`, { method: "POST", body: cuerpo() });
     MEMORIA.docs.set(r.documento.id, r.documento); // la pantalla del documento se abre al instante
+    soltarPistoleo();
     if (!silencioso) toast({ title: "Operación creada", description: `${r.documento.referencia} · Borrador` });
     return r.documento.id;
      
-  }, [id, clase, tipoOperacion, sentido, origenId, destinoId, ubicOrigenId, ubicDestinoId, socioId, numeroPedido, motivo, transportistaId, placa, conductor, fechaTraslado, guia, instrucciones, observacion, lineas]);
+  }, [id, clase, tipoOperacion, sentido, origenId, destinoId, ubicOrigenId, ubicDestinoId, socioId, numeroPedido, motivo, transportistaId, placa, conductor, fechaTraslado, guia, instrucciones, observacion, lineas, pistoleo]);
 
   const ejecutar = async (nombre: string, fn: () => Promise<void>) => {
     setTrabajando(nombre);
@@ -403,8 +458,32 @@ export function DocumentoOperacion({ clase, id, inicial }: {
     toast({ title: MENSAJE_ACCION[accion], description: r.documento.referencia ?? undefined });
     // Despacho fuera del horario de despacho: se hizo igual, pero se avisa (queda en el historial)
     if (r.aviso) toast({ title: "Fuera de horario", description: r.aviso, variant: "destructive" });
+    if (accion === "validar" && clase === "recepciones") await guardarMacsPistoleo(r.documento.items.flatMap((i) => i.series));
     if (!id) { MEMORIA.docs.set(r.documento.id, r.documento); router.replace(`/${clase}/${docId}`); }
     else cargarDoc(r.documento);
+  });
+
+  // Desde Pistolear: "Confirmar" guarda y envía a revisión; un administrador o supervisor con la guía puesta lo deja en Hecho.
+  const ingresaDirecto = (usuario?.rol === "ADMIN" || usuario?.rol === "SUPERVISOR") && !!guia.trim();
+  const onConfirmarPistoleo = () => ejecutar("confirmar", async () => {
+    const docId = await guardar(true);
+    const pasos: Accion[] = ingresaDirecto ? ["revision", "aprobar", "validar"] : ["revision"];
+    let ultimo: DocServidor | null = null;
+    try {
+      for (const accion of pasos) {
+        const r = await api<{ documento: DocServidor }>(`/api/v1/documentos/${docId}`, { method: "POST", body: JSON.stringify({ accion }) });
+        ultimo = r.documento;
+      }
+      if (ultimo?.estado === "HECHO") await guardarMacsPistoleo(ultimo.items.flatMap((i) => i.series));
+      toast({
+        title: ultimo?.estado === "HECHO" ? "Recepción validada: las series ya están en el stock" : "Recepción enviada a revisión",
+        description: ultimo?.referencia ?? undefined,
+      });
+    } finally {
+      // Aunque un paso falle, la recepción ya existe: se abre para ver en qué quedó
+      if (ultimo) MEMORIA.docs.set(docId, ultimo); else MEMORIA.docs.delete(docId);
+      router.replace(`/${clase}/${docId}`);
+    }
   });
 
   if (cargando) {
@@ -553,6 +632,11 @@ export function DocumentoOperacion({ clase, id, inicial }: {
               {trabajando === "borrador" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Undo2 className="h-4 w-4" />} Regresar a borrador
             </Button>
           )}
+          {editable && esNuevo && pistoleo && (
+            <Button size="sm" disabled={!!trabajando || faltaParaRevision.length > 0 || (ingresaDirecto && faltaParaValidar.length > 0)} title={faltaParaRevision[0] ?? (ingresaDirecto ? faltaParaValidar[0] : undefined)} onClick={onConfirmarPistoleo}>
+              {trabajando === "confirmar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />} {ingresaDirecto ? "Confirmar e ingresar al stock" : "Confirmar"}
+            </Button>
+          )}
           {editable && (
             <Button size="sm" variant="outline" disabled={!!trabajando || erroresCabecera.length > 0} title={erroresCabecera[0]} onClick={onGuardar}>
               {trabajando === "guardar" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Guardar
@@ -576,6 +660,16 @@ export function DocumentoOperacion({ clase, id, inicial }: {
         </div>
       </div>
 
+      {esNuevo && pistoleo && (
+        <div className="mb-3 rounded-md border border-ok/30 bg-ok/10 px-3 py-2 text-[12.5px]">
+          Llegaron <b>{lineas.reduce((n, l) => n + l.series.length, 0)} serie(s)</b> de Pistolear en {lineas.length} producto(s), ya puestas abajo.
+          {" "}{faltaParaRevision.length
+            ? <>Falta: <b>{faltaParaRevision[0]}</b>.</>
+            : (usuario?.rol === "ADMIN" || usuario?.rol === "SUPERVISOR") && !guia.trim()
+              ? <>Pulsa <b>Confirmar</b> (queda en revisión) o pon la guía de remisión y entra directo al stock.</>
+              : <>Revisa y pulsa <b>{ingresaDirecto ? "Confirmar e ingresar al stock" : "Confirmar"}</b>.</>}
+        </div>
+      )}
       {doc?.tipoOperacion === "LIQUIDACION_OT" && (
         <div className="mb-3 rounded-md border border-info/30 bg-info/10 px-3 py-2 text-[12.5px]">
           Movimiento generado automáticamente por {(doc.ordenTrabajo ?? doc.ordenTrabajoRetiro)
